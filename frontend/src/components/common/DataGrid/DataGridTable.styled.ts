@@ -15,8 +15,6 @@ export const TableHeader = styled('th')(({ theme }) => ({
   textOverflow: 'ellipsis',
   boxSizing: 'border-box',
 
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)'
 }));
 
 export const TableCell = styled('td')(({ theme }) => ({
@@ -29,8 +27,6 @@ export const TableCell = styled('td')(({ theme }) => ({
   whiteSpace: 'nowrap',
   overflow: 'clip', // clip: caret reveal can't scroll the cell, which shifts the content
   textOverflow: 'ellipsis',
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)',
 
   '.selected-highlight &': {
     backgroundColor: `${theme.palette.action.selected}`,
@@ -95,7 +91,6 @@ export const CellContent = styled('div')(() => ({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  willChange: 'contents',
   transition: 'background-color 0.1s ease'
 }));
 
@@ -179,7 +174,6 @@ export const CellContainer = styled('div')(({ theme }) => ({
   padding: '2px 8px',
   whiteSpace: 'nowrap',
   overflow: 'clip', // clip: caret reveal can't scroll the cell, which shifts the content
-  willChange: 'contents',
   userSelect: 'none',
   '.cell-hover &, .editing &': {
     userSelect: 'text'
@@ -205,8 +199,6 @@ export const SelectTableCell = styled('td')(({ theme }) => ({
   maxWidth: '30px',
   textAlign: 'center',
   verticalAlign: 'middle',
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)',
   '.selected-highlight &': {
     backgroundColor: `${theme.palette.action.selected}`,
     color: theme.palette.text.text
@@ -243,8 +235,6 @@ export const SelectTableHeader = styled('th')(({ theme }) => ({
   width: '30px',
   textAlign: 'center',
   verticalAlign: 'middle',
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)'
 }));
 
 export const SortableTableHeader = styled(TableHeader)(() => ({

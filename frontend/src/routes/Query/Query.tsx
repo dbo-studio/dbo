@@ -266,7 +266,6 @@ export default function Query(): JSX.Element {
             </ResizableYBox>
           )
         ) : (
-          !isDataFetching &&
           !isMobile && (
             <EmptyState
               icon='sql'

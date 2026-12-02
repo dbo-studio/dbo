@@ -53,7 +53,8 @@ func (r *BaseRepository) RunRawQueryOn(ctx context.Context, db *gorm.DB, req *dt
 		return r.CommandResponseBuilder(result, endTime, err), nil
 	}
 
-	if !r.IsQuery(req.Query) {
+	// No result columns means the (last) statement returned no rows, e.g. UPDATE/INSERT.
+	if len(result.Columns) == 0 {
 		return r.CommandResponseBuilder(result, endTime, nil), nil
 	}
 

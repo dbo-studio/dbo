@@ -9,10 +9,12 @@ import {
   PanelTabItemStyled,
   PanelTabNameStyled
 } from '@/components/common/Panels/PanelTabs/PanelTabItem/PanelTabItem.styled.ts';
+import { parseObjectNodeId } from '@/core/db';
 import { TabMode } from '@/core/enums';
 import { shortcuts } from '@/core/utils';
 import { useContextMenu, useShortcut } from '@/hooks';
 import { useTabStore } from '@/store/tabStore/tab.store.ts';
+import { selectTabs } from '@/store/tabStore/tabs';
 import type { TabType } from '@/types';
 import { Tooltip } from '@mui/material';
 import type { JSX } from 'react';
@@ -45,6 +47,20 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
   const tabRef = useRef<HTMLDivElement | null>(null);
   const isSettings = tab.mode === TabMode.Settings || tab.mode === TabMode.Backup;
   const selected = selectedTabId === tab.id;
+  // Same table name open from another database/schema: show where it lives.
+  const hasNameClash = useTabStore((state) =>
+    tab.mode === TabMode.Data &&
+    selectTabs(state).some(
+      (other) =>
+        other.id !== tab.id &&
+        other.mode === TabMode.Data &&
+        other.connectionId === tab.connectionId &&
+        other.name === tab.name
+    )
+  );
+  const location = hasNameClash && tab.mode === TabMode.Data ? parseObjectNodeId(tab.nodeId) : undefined;
+  const qualifier = location ? [location.database, location.schema].filter(Boolean).join('.') : '';
+  const label = qualifier ? `${tab.name} (${qualifier})` : tab.name;
 
   const { contextMenuPosition, handleContextMenu, handleCloseContextMenu } = useContextMenu();
   const { handleSwitchTab } = useSwitchTab();
@@ -102,9 +118,9 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
               color='currentColor'
             />
           </PanelTabIconStyled>
-          <Tooltip title={tab.name} placement={'bottom'}>
+          <Tooltip title={label} placement={'bottom'}>
             <PanelTabNameStyled component={'span'} variant='subtitle2'>
-              {tab.name}
+              {label}
             </PanelTabNameStyled>
           </Tooltip>
         </PanelTabContentStyled>

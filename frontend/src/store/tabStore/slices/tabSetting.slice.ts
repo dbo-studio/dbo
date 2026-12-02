@@ -52,7 +52,7 @@ export const createTabSettingSlice: StateCreator<
 
     const findTab = tabs.find(
       (tab) =>
-        tab.mode === TabMode.Data && tab.table === table && matchConnectionId(tab.connectionId, currentConnectionId)
+        tab.mode === TabMode.Data && tab.nodeId === id && matchConnectionId(tab.connectionId, currentConnectionId)
     );
 
     if (findTab) {

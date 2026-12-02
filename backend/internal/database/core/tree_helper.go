@@ -1,7 +1,6 @@
 package databaseCore
 
 import (
-	"strings"
 	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
@@ -55,10 +54,4 @@ func (*BaseRepository) CommandResponseBuilder(queryResult *dto.RawQueryResponse,
 		},
 		Columns: newStructures,
 	}
-}
-
-func (*BaseRepository) IsQuery(query string) bool {
-	q := strings.ToLower(query)
-	// EXEC runs a stored procedure that may return rows, so keep its result set.
-	return strings.Contains(q, "select") || strings.HasPrefix(strings.TrimSpace(q), "exec")
 }

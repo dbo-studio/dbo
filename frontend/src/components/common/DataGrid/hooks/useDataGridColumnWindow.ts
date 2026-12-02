@@ -2,7 +2,9 @@ import type { ColumnType } from '@/types';
 import { type RefObject, useEffect, useMemo, useState } from 'react';
 
 /** Below this many columns every column is rendered, as before. */
-export const COLUMN_VIRTUALIZATION_THRESHOLD = 30;
+export const COLUMN_VIRTUALIZATION_THRESHOLD = 12;
+/** Viewport is quantized so a sidebar drag or scroll re-renders the grid once per step, not per pixel. */
+const VIEWPORT_STEP = 200;
 const COLUMN_OVERSCAN = 4;
 
 export type ColumnWindow = {
@@ -46,11 +48,9 @@ export function useDataGridColumnWindow({
     let frame = 0;
     const read = (): void => {
       frame = 0;
-      setViewport((prev) =>
-        prev.left === element.scrollLeft && prev.width === element.clientWidth
-          ? prev
-          : { left: element.scrollLeft, width: element.clientWidth }
-      );
+      const left = Math.floor(element.scrollLeft / VIEWPORT_STEP) * VIEWPORT_STEP;
+      const width = Math.ceil((element.scrollLeft + element.clientWidth) / VIEWPORT_STEP) * VIEWPORT_STEP - left;
+      setViewport((prev) => (prev.left === left && prev.width === width ? prev : { left, width }));
     };
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(read);

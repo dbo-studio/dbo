@@ -51,7 +51,8 @@ export default function Panels(): JSX.Element {
   const [containerWidth, setContainerWidth] = useState(0);
   useEffect(() => {
     const element = containerRef.current;
-    if (!element) return;
+    // Only the split pane needs the width; observing it otherwise re-renders the active tab on every sidebar drag frame.
+    if (!element || !split) return;
     const update = (): void => setContainerWidth(element.clientWidth);
     update();
     if (typeof ResizeObserver === 'undefined') {
