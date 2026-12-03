@@ -147,7 +147,7 @@ export default function ChatDataTable({
       data-testid='ai-data-table'
     >
       {chartable && showChart && (
-        <Suspense fallback={<CircularProgress size={16} />}>
+        <Suspense fallback={<CircularProgress aria-label={locales.loading} size={16} />}>
           <Box sx={{ m: 1, mb: 0 }}>
             <Segmented
               testId='ai-chart-type'
@@ -245,7 +245,11 @@ export default function ChatDataTable({
           <Tooltip title={locales.ai_rerun}>
             <span>
               <IconButton data-testid='ai-table-rerun' disabled={isRerunning} onClick={() => void handleRerun()}>
-                {isRerunning ? <CircularProgress size={12} /> : <CustomIcon type='refresh' size='xs' />}
+                {isRerunning ? (
+                  <CircularProgress aria-label={locales.loading} size={12} />
+                ) : (
+                  <CustomIcon type='refresh' size='xs' />
+                )}
               </IconButton>
             </span>
           </Tooltip>

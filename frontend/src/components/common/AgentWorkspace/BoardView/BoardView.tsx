@@ -7,8 +7,16 @@ import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import { questionParams, type QuestionParam } from '@/core/charts/chartSpec';
 import locales from '@/locales';
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent
+} from '@dnd-kit/core';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { ToolbarSpacerStyled, ToolbarStyled } from '@/components/base/Toolbar/Toolbar.styled';
 import { IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -54,7 +62,10 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const defaults = board.cards.reduce<Record<string, string>>((all, card) => ({ ...all, ...card.question.params }), {});
   const filters = { ...defaults, ...applied };
   const shown = { ...filters, ...draft };
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
   const { mutate: reorder } = useMutation({
     mutationFn: (cards: DashboardCardType[]) =>
       api.dashboard.reorderCards(

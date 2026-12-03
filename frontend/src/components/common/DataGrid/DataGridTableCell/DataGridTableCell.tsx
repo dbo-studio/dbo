@@ -21,6 +21,7 @@ import { isForeignKeyPickerColumn } from '../hooks/fkColumn';
 import { useCellEditing } from '../hooks/useCellEditing';
 import { useCellSelection } from '../hooks/useCellSelection';
 import type { DataGridTableCellProps } from '../types';
+import { isEnter } from '@/core/utils/keyboard';
 
 export const DataGridTableCell = memo(
   function DataGridTableCell({
@@ -210,7 +211,7 @@ export const DataGridTableCell = memo(
                 defaultValue={editorString}
                 onBlur={handleInputBlur}
                 onKeyDown={(e): void => {
-                  if (e.key === 'Enter' || e.key === 'Escape') {
+                  if (isEnter(e) || e.key === 'Escape') {
                     e.currentTarget.blur();
                   }
                 }}
@@ -280,7 +281,7 @@ export const DataGridTableCell = memo(
           defaultValue={editorString}
           onBlur={handleInputBlur}
           onKeyDown={(e): void => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
+            if (isEnter(e) || e.key === 'Escape') {
               e.currentTarget.blur();
             } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
               // Keep caret keys inside the input; the scroll container must not see them.

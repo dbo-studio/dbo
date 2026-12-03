@@ -1,4 +1,5 @@
 import { useSettingStore } from '@/store/settingStore/setting.store.ts';
+import locales from '@/locales';
 import Editor, { useMonaco, type OnMount } from '@monaco-editor/react';
 import { Box, CircularProgress } from '@mui/material';
 import { KeyCode, KeyMod } from 'monaco-editor';
@@ -97,7 +98,7 @@ export default function InlineSqlEditor({
         onChange={(v) => onChange?.(v ?? '')}
         loading={
           <Box sx={{ p: 2 }}>
-            <CircularProgress />
+            <CircularProgress aria-label={locales.loading} />
           </Box>
         }
       />

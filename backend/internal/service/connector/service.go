@@ -17,7 +17,6 @@ import (
 	"github.com/dbo-studio/dbo/pkg/cryptoutil"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/logger"
-	"golang.org/x/oauth2"
 )
 
 // IConnectorService manages the places backups are sent and the channels that
@@ -31,10 +30,6 @@ type IConnectorService interface {
 	// TestDraft checks a connector as typed in the form, before it is saved. A request id
 	// of an existing connector lets saved secrets stand in for ones left blank.
 	TestDraft(ctx context.Context, kind string, req *dto.ConnectorRequest) error
-	OAuthURL(ctx context.Context, id uint, redirect string) (string, error)
-	// OAuthExchange stores the refresh token and returns the destination's type, for the confirmation page.
-	OAuthExchange(ctx context.Context, state, code string) (string, error)
-	OAuthProviders() map[string]bool
 
 	// Upload copies a finished backup file to a destination and returns its remote reference.
 	Upload(ctx context.Context, ownerID string, destinationID uint, localPath, name string, progress func(done, total int64)) (string, error)
@@ -51,7 +46,6 @@ type service struct {
 	dashboardRepo repository.IDashboardSubscriptionRepo
 	cipherKey     []byte
 	allowInternal bool
-	desktop       bool // the built-in OAuth apps are for the desktop app only
 	logger        logger.Logger
 }
 
@@ -59,7 +53,7 @@ func NewService(repo repository.IBackupConnectorRepo, dashboardRepo repository.I
 	// With sign-in on, other people use this server: keep webhooks from being aimed at its own network.
 	allow := cfg == nil || cfg.App.Client == config.ClientDesktop || cfg.App.Auth.Mode == config.AuthModeNone
 
-	return &service{repo: repo, dashboardRepo: dashboardRepo, cipherKey: cipherKey, allowInternal: allow, desktop: cfg == nil || cfg.App.Client == config.ClientDesktop, logger: log}
+	return &service{repo: repo, dashboardRepo: dashboardRepo, cipherKey: cipherKey, allowInternal: allow, logger: log}
 }
 
 type typeSpec struct {
@@ -73,10 +67,6 @@ var specs = map[string]typeSpec{
 	TypeS3:       {model.ConnectorKindDestination, []string{"endpoint", "region", "bucket", "prefix", "insecure", "lockDays", "lockMode"}, []string{"accessKey", "secretKey"}},
 	TypeSFTP:     {model.ConnectorKindDestination, []string{"host", "port", "username", "path", "hostKey"}, []string{"password", "privateKey"}},
 	TypeFTP:      {model.ConnectorKindDestination, []string{"host", "port", "username", "path", "security"}, []string{"password"}},
-	TypeWebDAV:   {model.ConnectorKindDestination, []string{"url", "username", "path"}, []string{"password"}},
-	TypeDropbox:  {model.ConnectorKindDestination, []string{"path"}, []string{"clientId", "clientSecret", "refreshToken"}},
-	TypeOneDrive: {model.ConnectorKindDestination, []string{"path"}, []string{"clientId", "refreshToken"}},
-	TypeGDrive:   {model.ConnectorKindDestination, []string{"folderId"}, []string{"clientId", "clientSecret", "refreshToken"}},
 	TypeEmail:    {model.ConnectorKindChannel, []string{"recipients", "includeError"}, nil},
 	TypeSlack:    {model.ConnectorKindChannel, []string{"includeError"}, []string{"webhookUrl"}},
 	TypeDiscord:  {model.ConnectorKindChannel, []string{"includeError"}, []string{"webhookUrl"}},
@@ -453,110 +443,4 @@ func (s *service) Notify(ctx context.Context, ownerID string, channelIDs []uint,
 			s.logger.Error(fmt.Sprintf("notification channel %d (%s): %v", c.ID, c.Type, err))
 		}
 	}
-}
-
-// --- OAuth sign-in (Google Drive, Dropbox, OneDrive) ---
-
-type oauthState struct {
-	ID       uint   `json:"id"`
-	Owner    string `json:"owner"`
-	Redirect string `json:"redirect"`
-	Verifier string `json:"verifier"` // PKCE: proves the code goes to whoever asked for it
-	Expires  int64  `json:"exp"`
-}
-
-// oauthConfigFor picks the OAuth app for a connector. The built-in one is for the desktop app only:
-// a server has its own address, which the project cannot register ahead of time.
-func (s *service) oauthConfigFor(c *model.BackupConnector, redirect string) (*oauth2.Config, error) {
-	f, err := s.fieldsOf(c)
-	if err != nil {
-		return nil, err
-	}
-
-	if f.secret("clientId") == "" && !s.desktop {
-		return nil, errNoOAuthApp
-	}
-
-	return oauthConfig(c.Type, f, redirect)
-}
-
-// OAuthProviders says which sign-in types work with one click here, with no client ID of the user's own.
-func (s *service) OAuthProviders() map[string]bool {
-	out := map[string]bool{}
-	for t := range oauthProviders {
-		out[t] = s.desktop && BuiltinAvailable(t)
-	}
-
-	return out
-}
-
-// OAuthURL starts the consent flow. The state is encrypted and expires, so the public callback can
-// trust it without a session.
-func (s *service) OAuthURL(ctx context.Context, id uint, redirect string) (string, error) {
-	c, err := s.find(ctx, model.ConnectorKindDestination, id)
-	if err != nil {
-		return "", err
-	}
-
-	if !IsOAuthType(c.Type) {
-		return "", apperror.BadRequest(errBadType)
-	}
-
-	conf, err := s.oauthConfigFor(c, redirect)
-	if err != nil {
-		return "", apperror.BadRequest(err)
-	}
-
-	verifier := oauth2.GenerateVerifier()
-
-	raw, _ := json.Marshal(oauthState{ID: c.ID, Owner: helper.CtxOwnerID(ctx), Redirect: redirect, Verifier: verifier, Expires: time.Now().Add(10 * time.Minute).Unix()})
-
-	state, err := cryptoutil.EncryptAESGCM(s.cipherKey, raw)
-	if err != nil {
-		return "", apperror.InternalServerError(err)
-	}
-
-	opts := append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier)}, oauthProviders[c.Type].authParams...)
-
-	return conf.AuthCodeURL(state, opts...), nil
-}
-
-// OAuthExchange finishes the flow and stores the refresh token as the destination's secret.
-func (s *service) OAuthExchange(ctx context.Context, state, code string) (string, error) {
-	plain, err := cryptoutil.DecryptAESGCM(s.cipherKey, state)
-	if err != nil {
-		return "", apperror.BadRequest(errors.New("invalid state"))
-	}
-
-	var st oauthState
-	if err := json.Unmarshal(plain, &st); err != nil || time.Now().Unix() > st.Expires {
-		return "", apperror.BadRequest(errors.New("the authorization expired; start again"))
-	}
-
-	c, err := s.repo.FindByOwner(ctx, st.ID, st.Owner)
-	if err != nil || !IsOAuthType(c.Type) {
-		return "", apperror.NotFound(errNotFound)
-	}
-
-	conf, err := s.oauthConfigFor(c, st.Redirect)
-	if err != nil {
-		return "", apperror.BadRequest(err)
-	}
-
-	tok, err := conf.Exchange(ctx, code, oauth2.VerifierOption(st.Verifier))
-	if err != nil || tok.RefreshToken == "" {
-		return "", apperror.BadRequest(errors.New("the provider did not return a refresh token; try again"))
-	}
-
-	secrets, _ := s.secretsOf(c)
-	secrets["refreshToken"] = tok.RefreshToken
-
-	raw, _ := json.Marshal(secrets)
-
-	enc, err := cryptoutil.EncryptAESGCM(s.cipherKey, raw)
-	if err != nil {
-		return "", apperror.InternalServerError(err)
-	}
-
-	return c.Type, s.repo.UpdateFields(ctx, c.ID, map[string]any{"secrets_enc": enc})
 }

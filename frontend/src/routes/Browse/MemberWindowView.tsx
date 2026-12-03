@@ -39,6 +39,7 @@ import type { ColumnType } from '@/types';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useCopyToClipboard } from 'usehooks-ts';
+import { isEnter } from '@/core/utils/keyboard';
 
 const PAGE = 100;
 const SELECT_WIDTH = 30;
@@ -516,7 +517,7 @@ export default function MemberWindowView({
                         defaultValue={renames[m.key] ?? m.key}
                         onBlur={(e): void => commitKey(m, e.target.value)}
                         onKeyDown={(e): void => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
+                          if (isEnter(e)) e.currentTarget.blur();
                           if (e.key === 'Escape') setEditingKey(null);
                         }}
                       />
@@ -539,7 +540,7 @@ export default function MemberWindowView({
                           defaultValue={edits[m.key] ?? shown(m)}
                           onBlur={(e): void => commitCell(m, e.target.value)}
                           onKeyDown={(e): void => {
-                            if (e.key === 'Enter') e.currentTarget.blur();
+                            if (isEnter(e)) e.currentTarget.blur();
                             if (e.key === 'Escape') setEditing(null);
                           }}
                         />

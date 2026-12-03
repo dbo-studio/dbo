@@ -18,7 +18,9 @@ export default function ToolStatusPill({ status }: { status: AiToolStatus }): JS
       variant='outlined'
       color={COLORS[status]}
       label={locales[`ai_tool_status_${status}`]}
-      icon={status === 'running' ? <CircularProgress size={10} thickness={6} /> : undefined}
+      icon={
+        status === 'running' ? <CircularProgress aria-label={locales.loading} size={10} thickness={6} /> : undefined
+      }
       sx={{ height: 18, fontSize: variables.fontSize.xs, flexShrink: 0, '& .MuiChip-label': { px: 0.75 } }}
     />
   );

@@ -4,6 +4,7 @@ import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import type { ChatItemProps } from '../../types';
 import { ChatItemIconStyled, ChatItemStyled } from './ChatItem.styled';
 import { variables } from '@/core/theme/variables';
+import { isEnter } from '@/core/utils/keyboard';
 
 export default function ChatItem({ chat, selected, onClick, onDelete, onRename }: ChatItemProps) {
   const [draft, setDraft] = useState<string>();
@@ -22,7 +23,7 @@ export default function ChatItem({ chat, selected, onClick, onDelete, onRename }
   };
 
   const handleKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Enter') {
+    if (isEnter(e)) {
       e.preventDefault();
       commit();
     } else if (e.key === 'Escape') {

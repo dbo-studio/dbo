@@ -26,6 +26,7 @@ export default function ContextBudget(): JSX.Element {
         data-testid='ai-context-budget'
       >
         <CircularProgress
+          aria-label={locales.loading}
           variant='determinate'
           value={100}
           size={14}
@@ -33,6 +34,7 @@ export default function ContextBudget(): JSX.Element {
           sx={{ color: 'divider', position: 'absolute' }}
         />
         <CircularProgress
+          aria-label={locales.loading}
           variant='determinate'
           value={Math.max(ratio * 100, 4)}
           size={14}

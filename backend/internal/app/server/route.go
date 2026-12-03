@@ -231,8 +231,6 @@ func (r *Server) routing() {
 		},
 	}))
 	public.Post("/dashboards/:token", r.handlers.DashboardShare.View)
-	// Google sends the browser here after consent; the encrypted state identifies the owner.
-	public.Get("/backup-destinations/oauth/callback", r.handlers.BackupDestination.OAuthCallback)
 
 	// The one outgoing mail account the schedules send through; an instance admin sets it.
 	api.Get("/subscriptions/smtp", r.handlers.DashboardSubscription.GetSMTP)
@@ -284,8 +282,6 @@ func (r *Server) routing() {
 	destinations.Patch("/:id", r.handlers.BackupDestination.Update)
 	destinations.Delete("/:id", r.handlers.BackupDestination.Delete)
 	destinations.Post("/:id/test", r.handlers.BackupDestination.Test)
-	destinations.Get("/oauth/providers", r.handlers.BackupDestination.OAuthProviders)
-	destinations.Post("/:id/oauth/url", r.handlers.BackupDestination.AuthURL)
 
 	channels := api.Group("notification-channels")
 	channels.Get("/", r.handlers.NotificationChannel.List)

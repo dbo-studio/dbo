@@ -17,6 +17,7 @@ import {
   toggleContextOption
 } from '../../utils/contextOptions';
 import ContextPicker from '../ContextPicker/ContextPicker';
+import { isEnter } from '@/core/utils/keyboard';
 
 /** The + in the composer footer: attach tables, views and the like to the next message. */
 export default function ContextAdd({ autocomplete }: ChatContextProps): JSX.Element {
@@ -60,7 +61,7 @@ export default function ContextAdd({ autocomplete }: ChatContextProps): JSX.Elem
       setActiveIndex((active + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % Math.max(options.length, 1));
     } else if (e.key === 'Escape') {
       closePicker();
-    } else if (e.key === 'Enter' && options[active]) {
+    } else if (isEnter(e) && options[active]) {
       e.preventDefault();
       handlePick(options[active]);
     }

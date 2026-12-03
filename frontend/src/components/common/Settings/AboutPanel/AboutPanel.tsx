@@ -30,7 +30,7 @@ export default function AboutPanel(): JSX.Element {
           <a
             href={constants.releasesUrl}
             target='_blank'
-            rel='noreferrer'
+            rel='noopener noreferrer'
             style={{
               textDecoration: 'none',
               color: theme.palette.text.link
@@ -50,7 +50,7 @@ export default function AboutPanel(): JSX.Element {
           <a
             href={constants.reportIssueUrl}
             target='_blank'
-            rel='noreferrer'
+            rel='noopener noreferrer'
             style={{
               textDecoration: 'none',
               marginRight: theme.spacing(1),

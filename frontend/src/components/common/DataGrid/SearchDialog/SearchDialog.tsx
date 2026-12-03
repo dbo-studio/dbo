@@ -6,6 +6,7 @@ import type { JSX } from 'react';
 import { useEffect, useRef } from 'react';
 import { SearchBarContainer, SearchMatchCountStyled } from '../DataGrid.styled';
 import type { SearchDialogProps } from '../types';
+import { isEnter } from '@/core/utils/keyboard';
 
 export default function SearchDialog({ open, onClose, search }: SearchDialogProps): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -23,7 +24,7 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'Enter') {
+    if (isEnter(e)) {
       search.nextMatch();
     }
 
@@ -62,14 +63,24 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
             gap: 0.5
           }}
         >
-          <IconButton onClick={search.previousMatch} disabled={search.matches.length === 0} sx={{ padding: '4px' }}>
+          <IconButton
+            aria-label={locales.previous_page}
+            onClick={search.previousMatch}
+            disabled={search.matches.length === 0}
+            sx={{ padding: '4px' }}
+          >
             <CustomIcon type='arrowUp' size='xs' />
           </IconButton>
-          <IconButton onClick={search.nextMatch} disabled={search.matches.length === 0} sx={{ padding: '4px' }}>
+          <IconButton
+            aria-label={locales.next_page}
+            onClick={search.nextMatch}
+            disabled={search.matches.length === 0}
+            sx={{ padding: '4px' }}
+          >
             <CustomIcon type='arrowDown' size='xs' />
           </IconButton>
 
-          <IconButton onClick={handleClose} sx={{ padding: '4px' }}>
+          <IconButton aria-label={locales.close} onClick={handleClose} sx={{ padding: '4px' }}>
             <CustomIcon type='close' size='xs' />
           </IconButton>
         </Box>

@@ -5,7 +5,22 @@ export const globalStyles = (theme: Theme): Interpolation<Theme> => {
   return {
     html: {
       overscrollBehavior: 'none',
-      height: '100%'
+      height: '100%',
+      colorScheme: theme.palette.mode
+    },
+    '@media (prefers-reduced-motion: reduce)': {
+      '*:not(.MuiCircularProgress-root, .MuiCircularProgress-svg, .MuiCircularProgress-circle), *::before, *::after': {
+        animation: 'none !important',
+        transition: 'none !important'
+      }
+    },
+    '@media (forced-colors: active)': {
+      ':focus-visible': {
+        outline: '2px solid Highlight !important'
+      },
+      '.MuiChip-root, .MuiButtonBase-root': {
+        border: '1px solid ButtonText'
+      }
     },
     '#root': {
       height: '100%'

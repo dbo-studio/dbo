@@ -95,7 +95,7 @@ export default function DiagramCanvas(): JSX.Element {
       <DiagramCanvasStyled data-testid='diagram-canvas'>
         {isLoading && viewGraph.nodes.length === 0 ? (
           <DiagramLoadingStyled>
-            <CircularProgress size={30} />
+            <CircularProgress aria-label={locales.loading} size={30} />
           </DiagramLoadingStyled>
         ) : viewGraph.nodes.length === 0 ? (
           <EmptyState

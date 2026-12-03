@@ -39,6 +39,7 @@ import {
 import NotificationsPanel from './NotificationsPanel/NotificationsPanel';
 import ShortcutPanel from './ShortcutPanel/ShortcutPanel';
 import type { MenuPanelTabType } from './types';
+import { isEnter } from '@/core/utils/keyboard';
 
 const SECTION_CONTENT: Record<number, JSX.Element> = {
   0: <GeneralPanel />,
@@ -179,7 +180,7 @@ export default function Settings(): JSX.Element {
       setActiveResultIndex((i) => (i - 1 + searchResults.length) % searchResults.length);
       return;
     }
-    if (e.key === 'Enter') {
+    if (isEnter(e)) {
       e.preventDefault();
       openSearchResult(activeResultIndex);
       return;
@@ -294,7 +295,7 @@ export default function Settings(): JSX.Element {
                   tabIndex={0}
                   onClick={(): void => openSearchResult(index)}
                   onKeyDown={(e): void => {
-                    if (e.key === 'Enter') {
+                    if (isEnter(e)) {
                       openSearchResult(index);
                     }
                   }}

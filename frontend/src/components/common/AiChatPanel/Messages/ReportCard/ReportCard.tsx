@@ -50,7 +50,7 @@ export default function ReportCard({ report }: { report: ChartReport }): JSX.Ele
         </Button>
       </Stack>
       <AgentCardBodyStyled>
-        <Suspense fallback={<CircularProgress size={16} />}>
+        <Suspense fallback={<CircularProgress aria-label={locales.loading} size={16} />}>
           <ChartView rows={report.rows} columns={report.columns} spec={report.spec} height={180} />
         </Suspense>
       </AgentCardBodyStyled>

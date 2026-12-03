@@ -46,7 +46,7 @@ export default function MermaidView({ code, fallback }: MermaidViewProps): JSX.E
     );
   }
 
-  if (!svg) return <CircularProgress size={16} sx={{ m: 1.5 }} />;
+  if (!svg) return <CircularProgress aria-label={locales.loading} size={16} sx={{ m: 1.5 }} />;
 
   return (
     <Box

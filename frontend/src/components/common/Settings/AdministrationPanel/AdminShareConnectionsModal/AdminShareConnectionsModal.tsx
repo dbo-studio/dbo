@@ -209,7 +209,7 @@ export default function AdminShareConnectionsModal({
             <ShareModalSectionPanelStyled data-testid='admin-share-existing-panel'>
               {isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress size={20} />
+                  <CircularProgress aria-label={locales.loading} size={20} />
                 </Box>
               ) : existingConnections.length === 0 ? (
                 <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
@@ -297,7 +297,7 @@ export default function AdminShareConnectionsModal({
             <ShareModalPickerPanelStyled data-testid='admin-share-picker-panel'>
               {isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress size={20} />
+                  <CircularProgress aria-label={locales.loading} size={20} />
                 </Box>
               ) : connections.length === 0 ? (
                 <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>

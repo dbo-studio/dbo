@@ -41,7 +41,7 @@ export default function Data(): JSX.Element {
           <DataGrid rows={rows} columns={activeColumns} loading={isGridLoading} editable={selectedTab?.editable} />
         ) : isGridLoading ? (
           <DataLoadingStyled>
-            <CircularProgress size={30} />
+            <CircularProgress aria-label={locales.loading} size={30} />
           </DataLoadingStyled>
         ) : (
           <EmptyState icon='grid' title={locales.data_empty_title} description={locales.data_empty_description} />

@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon.tsx';
+import locales from '@/locales';
 import { useDataStore } from '@/store/dataStore/data.store.ts';
 import { useTabStore } from '@/store/tabStore/tab.store.ts';
 import { IconButton } from '@mui/material';
@@ -17,7 +18,7 @@ export default function RemoveSortButton({ sort }: RemoveSortButtonProps): JSX.E
   };
 
   return (
-    <IconButton className='remove-sort-btn' onClick={handleRemoveSort}>
+    <IconButton aria-label={locales.delete} className='remove-sort-btn' onClick={handleRemoveSort}>
       <CustomIcon type='mines' size='xs' />
     </IconButton>
   );

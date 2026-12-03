@@ -3,6 +3,7 @@ import { useTabStore } from '@/store/tabStore/tab.store.ts';
 import type { EventFor, FilterType } from '@/types';
 import { Box, Checkbox, InputBase } from '@mui/material';
 import { type JSX, useCallback, useState } from 'react';
+import { isEnter } from '@/core/utils/keyboard';
 
 import SelectInput from '@/components/base/SelectInput/SelectInput.tsx';
 import { SelectInputOption } from '@/components/base/SelectInput/types.ts';
@@ -85,7 +86,7 @@ export default function FilterItem({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'Enter') {
+    if (isEnter(e)) {
       commitValue(e.currentTarget.value);
       apply();
     }

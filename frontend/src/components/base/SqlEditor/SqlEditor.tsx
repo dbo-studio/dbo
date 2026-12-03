@@ -175,7 +175,7 @@ export default function SqlEditor({
         onChange={handleEditorChange}
         loading={
           <Box sx={{ p: 2 }}>
-            <CircularProgress />
+            <CircularProgress aria-label={locales.loading} />
           </Box>
         }
       />

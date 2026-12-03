@@ -9,6 +9,7 @@ import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import { type JSX, type UIEvent, useEffect, useRef, useState } from 'react';
 import MessageRow, { type PubSubReceived } from './PubSubTool/MessageRow/MessageRow';
 import StatusPill from './PubSubTool/StatusPill/StatusPill';
+import { isEnter } from '@/core/utils/keyboard';
 
 type ToolProps = { connectionId: number };
 
@@ -111,7 +112,7 @@ export default function PubSubTool({ connectionId }: ToolProps): JSX.Element {
             disabled={running}
             onChange={(e): void => setChannel(e.target.value)}
             onKeyDown={(e): void => {
-              if (e.key === 'Enter' && channel.trim() && !running) start();
+              if (isEnter(e) && channel.trim() && !running) start();
             }}
             inputProps={{ 'aria-label': 'pubsub-channels' }}
           />
@@ -216,7 +217,7 @@ export default function PubSubTool({ connectionId }: ToolProps): JSX.Element {
             value={pubMessage}
             onChange={(e): void => setPubMessage(e.target.value)}
             onKeyDown={(e): void => {
-              if (e.key === 'Enter' && pubChannel.trim()) void publish();
+              if (isEnter(e) && pubChannel.trim()) void publish();
             }}
             inputProps={{ 'aria-label': 'pubsub-publish-message' }}
           />

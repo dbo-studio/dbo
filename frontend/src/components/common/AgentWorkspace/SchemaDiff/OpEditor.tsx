@@ -79,6 +79,7 @@ export default function OpEditor({ op, onSave, onCancel }: OpEditorProps): JSX.E
             >
               <ColumnFields column={column} canChangeName withPrimary onChange={(next) => setColumn(index, next)} />
               <IconButton
+                aria-label={locales.delete}
                 onClick={() => setDraft({ ...draft, columns: columns.filter((_, i) => i !== index) })}
                 data-testid='ai-diff-edit-remove-column'
               >

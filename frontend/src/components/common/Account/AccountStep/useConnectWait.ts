@@ -36,7 +36,7 @@ export function useConnectWait(
     let stopped = false;
 
     const timer = window.setInterval(() => {
-      if (busy || stopped) {
+      if (busy || stopped || document.hidden) {
         return;
       }
       if (Date.now() - startedAt > GIVE_UP_MS) {

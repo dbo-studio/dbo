@@ -3,7 +3,7 @@ import locales from '@/locales';
 import { Box, IconButton, InputAdornment, Typography, useTheme } from '@mui/material';
 import { Eye, EyeOff } from 'lucide-react';
 import type React from 'react';
-import { type JSX, useState } from 'react';
+import { type JSX, useId, useState } from 'react';
 import { FieldInputInputStyled, FieldInputLabelRowStyled } from './FieldInput.styled';
 import type { FieldInputProps } from './types';
 
@@ -32,6 +32,11 @@ export default function FieldInput({
   ...props
 }: FieldInputProps & { ref?: React.Ref<HTMLInputElement> }): JSX.Element {
   const theme = useTheme();
+  const autoId = useId();
+  const inputId = props.id ?? autoId;
+  // Callers that pass a real autocomplete token (username, current-password...) opt in to password managers.
+  const allowsAutofill = !!props.autoComplete && props.autoComplete !== 'off';
+  const helperId = `${inputId}-helper`;
   const [value, setValue] = useState(() => valueProp as string);
   const [revealed, setRevealed] = useState(false);
   // Every password field gets an eye; callers that bring their own end adornment keep it.
@@ -62,7 +67,7 @@ export default function FieldInput({
       }}
     >
       <FieldInputLabelRowStyled>
-        <Typography color={'textText'} variant='caption'>
+        <Typography color={'textText'} variant='caption' component='label' htmlFor={inputId}>
           {label}
         </Typography>
         <Typography color={'textText'} variant='caption'>
@@ -88,7 +93,6 @@ export default function FieldInput({
             <InputAdornment position='end'>
               <IconButton
                 edge='end'
-                tabIndex={-1}
                 aria-label={revealed ? locales.ai_key_hide : locales.ai_key_show}
                 aria-pressed={revealed}
                 disabled={props.disabled}
@@ -102,10 +106,16 @@ export default function FieldInput({
             props.endAdornment
           )
         }
-        inputProps={{ ...PASSWORD_MANAGER_OFF, ...props.inputProps }}
+        id={inputId}
+        inputProps={{
+          ...(allowsAutofill ? {} : PASSWORD_MANAGER_OFF),
+          ...(helpertext ? { 'aria-describedby': helperId } : {}),
+          ...props.inputProps
+        }}
       />
       {helpertext && (
         <Typography
+          id={helperId}
           color={helpertone === 'success' ? 'success.main' : helpertone === 'muted' ? 'textSecondary' : 'error'}
           variant='caption'
           sx={{

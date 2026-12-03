@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import locales from '@/locales';
 import type { IconTypes } from '@/components/base/CustomIcon/types';
 import ConnectionItemContextMenu from '@/components/common/Connections/ConnectionItem/ConnectionItemContextMenu/ConnectionItemContextMenu';
 import { getConnectionAlias } from '@/core/db/connectionAliases';
@@ -59,7 +60,7 @@ export default function ConnectionRow({
           </Typography>
         </SwitcherTextStyled>
         {loading ? (
-          <CircularProgress size={14} />
+          <CircularProgress aria-label={locales.loading} size={14} />
         ) : locked ? (
           <CustomIcon type='lock' size='s' />
         ) : (

@@ -93,7 +93,7 @@ export default function BoardCard({
         <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }}>
           {card.question.name}
         </Typography>
-        {isFetching && <CircularProgress size={12} />}
+        {isFetching && <CircularProgress aria-label={locales.loading} size={12} />}
         {data && !editing && (
           <>
             <Typography variant='caption' color='textSubdued' data-testid='ai-board-card-updated'>
@@ -152,7 +152,7 @@ export default function BoardCard({
           <ChartView rows={data.rows} columns={columns} spec={card.question.chart} height={200} />
         </Box>
       ) : (
-        <CircularProgress size={16} />
+        <CircularProgress aria-label={locales.loading} size={16} />
       )}
     </BoardCardRootStyled>
   );

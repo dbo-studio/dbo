@@ -1,6 +1,6 @@
 import locales from '@/locales';
 import type { EventFor } from '@/types';
-import { Box, InputAdornment, InputBase } from '@mui/material';
+import { Box, IconButton, InputAdornment, InputBase } from '@mui/material';
 import { type JSX, type KeyboardEvent, type Ref, useState } from 'react';
 import CustomIcon from '../CustomIcon/CustomIcon';
 
@@ -40,6 +40,9 @@ export default function Search({ onChange, placeholder, value, inputRef, onKeyDo
         onKeyDown={onKeyDown}
         fullWidth={true}
         placeholder={placeholder ?? locales.search}
+        type='search'
+        sx={{ '& input::-webkit-search-cancel-button': { display: 'none' } }}
+        inputProps={{ 'aria-label': placeholder ?? locales.search }}
         startAdornment={
           <InputAdornment position='start'>
             <CustomIcon type='search' size='xs' />
@@ -47,8 +50,10 @@ export default function Search({ onChange, placeholder, value, inputRef, onKeyDo
         }
         endAdornment={
           current.length > 0 && (
-            <InputAdornment position='end' onClick={handleClear} sx={{ cursor: 'pointer' }}>
-              <CustomIcon type='close' size='xs' />
+            <InputAdornment position='end'>
+              <IconButton aria-label={locales.close} onClick={handleClear}>
+                <CustomIcon type='close' size='xs' />
+              </IconButton>
             </InputAdornment>
           )
         }

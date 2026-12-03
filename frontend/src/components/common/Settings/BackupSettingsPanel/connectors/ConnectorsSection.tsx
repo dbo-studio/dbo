@@ -13,7 +13,6 @@ import {
   CardStyled,
   SectionHeadStyled
 } from '@/components/common/BackupPanel/BackupPanel.styled';
-import { authorizeConnector } from './authorize';
 import ConnectorForm from './ConnectorForm';
 import ConnectorIcon from './ConnectorIcon';
 import ConnectorTypeTile from './ConnectorTypeTile';
@@ -35,6 +34,9 @@ export default function ConnectorsSection({
   const queryKey = ['backup-connectors', kind];
   const { data: items = [] } = useQuery({ queryKey, queryFn: () => api.backup.connectors(kind) });
   const [editing, setEditing] = useState<Editing>(null);
+  // Something is always open: the first connector, or the new-connector form with the first type selected.
+  const active: Editing =
+    editing ?? (items[0] ? { connector: items[0] } : { type: CONNECTOR_TYPES.find((t) => t.kind === kind)?.type });
 
   const refresh = (): void => void queryClient.invalidateQueries({ queryKey });
 
@@ -56,18 +58,16 @@ export default function ConnectorsSection({
         .catch(() => undefined);
     });
 
-  const form = editing ? (
+  const form = active ? (
     <ConnectorForm
-      key={editing.connector?.id ?? 'new'}
+      key={active.connector?.id ?? 'new'}
       kind={kind}
-      connector={editing.connector}
-      initialType={editing.type}
+      connector={active.connector}
+      initialType={active.type}
       onClose={() => setEditing(null)}
-      onSaved={(saved) => {
+      onSaved={() => {
         setEditing(null);
         refresh();
-        // A new sign-in destination is useless until approved, so take the user straight there.
-        if (specOf(saved.type)?.oauth && !saved.secretsSet.refreshToken) void authorizeConnector(saved);
       }}
     />
   ) : null;
@@ -105,9 +105,8 @@ export default function ConnectorsSection({
         <CardStyled>
           {items.map((item) => {
             const spec = specOf(item.type);
-            const needsAuth = spec?.oauth === true && !item.secretsSet.refreshToken;
 
-            if (editing?.connector?.id === item.id) {
+            if (active?.connector?.id === item.id) {
               return (
                 <Box key={item.id} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
                   {form}
@@ -129,20 +128,7 @@ export default function ConnectorsSection({
                   </Typography>
                 </CardRowMainStyled>
                 {!item.enabled && <Chip label={locales.connector_disabled} />}
-                {spec?.oauth && (
-                  <Chip
-                    color={needsAuth ? 'default' : 'success'}
-                    label={needsAuth ? locales.connector_authorize : locales.connector_authorized}
-                  />
-                )}
-                {needsAuth && (
-                  <Button variant='outlined' onClick={() => void authorizeConnector(item)}>
-                    {locales.connector_authorize}
-                  </Button>
-                )}
-                <Button onClick={() => void test(item)} disabled={needsAuth}>
-                  {locales.connector_test}
-                </Button>
+                <Button onClick={() => void test(item)}>{locales.connector_test}</Button>
                 <Button onClick={() => setEditing({ connector: item })}>{locales.connector_edit}</Button>
                 <Button color='error' onClick={() => remove(item)}>
                   {locales.delete}
@@ -153,7 +139,7 @@ export default function ConnectorsSection({
         </CardStyled>
       )}
 
-      {editing && !editing.connector ? form : addGrid}
+      {active && !active.connector ? form : addGrid}
     </>
   );
 }

@@ -127,7 +127,7 @@ test.describe("AI Agent Workspace", () => {
           const items = sessions.getByTestId("ai-history-item");
           await expect(items).toHaveCount(1);
 
-          await workspace.getByRole("button", { name: /new chat/i }).click();
+          await workspace.getByRole("button", { name: "New chat", exact: true }).click();
           await expect(items).toHaveCount(2);
           await expect(message("hello workspace")).toHaveCount(0);
           await composer.fill("second chat");

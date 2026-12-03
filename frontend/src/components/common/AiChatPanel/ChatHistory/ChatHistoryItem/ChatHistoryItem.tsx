@@ -1,7 +1,8 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import { buttonProps } from '@/core/utils/keyboard';
 import locales from '@/locales';
 import { Box, Tooltip, Typography } from '@mui/material';
-import type { MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { relativeTime } from '../../utils/relativeTime';
 import { ChatHistoryItemStyled } from '../ChatHistory.styled';
 import { ChatHistoryItemProps } from '../types';
@@ -15,6 +16,19 @@ const stop =
     handler();
   };
 
+const action = (label: string, handler: () => void) => ({
+  role: 'button',
+  tabIndex: 0,
+  'aria-label': label,
+  onClick: stop(handler),
+  onKeyDown: (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
+    handler();
+  }
+});
+
 export default function ChatHistoryItem({
   item,
   onClick,
@@ -27,6 +41,7 @@ export default function ChatHistoryItem({
     <ChatHistoryItemStyled
       direction='row'
       onClick={onClick}
+      {...buttonProps(onClick)}
       className={selected ? 'is-selected' : undefined}
       data-testid='ai-history-item'
       data-selected={selected}
@@ -48,17 +63,20 @@ export default function ChatHistoryItem({
       </Box>
       <Box className='history-actions'>
         <Tooltip title={item.pinned ? locales.ai_history_unpin : locales.ai_history_pin}>
-          <span data-testid='ai-history-pin' onClick={stop(onTogglePin)}>
+          <span
+            data-testid='ai-history-pin'
+            {...action(item.pinned ? locales.ai_history_unpin : locales.ai_history_pin, onTogglePin)}
+          >
             <CustomIcon type={item.pinned ? 'pinOff' : 'pin'} size='xs' />
           </span>
         </Tooltip>
         <Tooltip title={locales.ai_history_export}>
-          <span data-testid='ai-history-export' onClick={stop(onExport)}>
+          <span data-testid='ai-history-export' {...action(locales.ai_history_export, onExport)}>
             <CustomIcon type='download' size='xs' />
           </span>
         </Tooltip>
         <Tooltip title={locales.ai_history_delete}>
-          <span data-testid='ai-history-delete' onClick={stop(onDelete)}>
+          <span data-testid='ai-history-delete' {...action(locales.ai_history_delete, onDelete)}>
             <CustomIcon type='close' size='xs' />
           </span>
         </Tooltip>

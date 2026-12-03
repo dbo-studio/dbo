@@ -53,7 +53,7 @@ export default function DiagramSource(): JSX.Element {
   if (isLoading && isEmpty) {
     return (
       <DiagramSourceLoadingStyled>
-        <CircularProgress size={30} />
+        <CircularProgress aria-label={locales.loading} size={30} />
       </DiagramSourceLoadingStyled>
     );
   }

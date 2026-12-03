@@ -1,4 +1,5 @@
 import { PROVIDER_NAMES } from '@/core/ai/providerNames';
+import { onTabListKeyDown } from '@/core/utils/keyboard';
 import { canManageAiSettings } from '@/core/auth/permissions';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
@@ -22,7 +23,7 @@ export default function AiProvidersPanel(): JSX.Element {
 
   return (
     <>
-      <AiProviderListStyled role='tablist' aria-label={locales.ai_providers_heading}>
+      <AiProviderListStyled role='tablist' aria-label={locales.ai_providers_heading} onKeyDown={onTabListKeyDown}>
         {providers?.map((item) => {
           const status = providerStatus(item);
           return (
@@ -31,6 +32,7 @@ export default function AiProvidersPanel(): JSX.Element {
               role='tab'
               selected={item.id === selected?.id}
               aria-selected={item.id === selected?.id}
+              tabIndex={item.id === selected?.id ? 0 : -1}
               onClick={() => setSelectedId(item.id)}
               data-testid={`ai-provider-${item.type}`}
             >

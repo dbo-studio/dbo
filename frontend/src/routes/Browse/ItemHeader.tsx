@@ -3,6 +3,7 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import locales from '@/locales';
 import { Box, Button, Chip, IconButton, Popover, TextField, Tooltip, Typography } from '@mui/material';
 import { type JSX, useState } from 'react';
+import { isEnter } from '@/core/utils/keyboard';
 
 type Props = {
   item: NoSQLItem;
@@ -105,7 +106,7 @@ export default function ItemHeader({ item, canRename, canTtl, onRename, onTtl }:
             value={value}
             onChange={(e): void => setValue(e.target.value)}
             onKeyDown={(e): void => {
-              if (e.key === 'Enter') submit();
+              if (isEnter(e)) submit();
             }}
             slotProps={{ htmlInput: { 'aria-label': editor?.kind === 'ttl' ? 'ttl-input' : 'rename-input' } }}
           />

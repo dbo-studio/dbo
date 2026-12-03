@@ -6,6 +6,7 @@ import locales from '@/locales';
 import { Box, InputBase, Stack } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import type { JSX } from 'react';
+import { isEnter } from '@/core/utils/keyboard';
 
 type ParamInputProps = {
   param: QuestionParam;
@@ -65,7 +66,7 @@ export default function ParamInput({
       value={props.current}
       onChange={(event) => props.set(event.target.value)}
       onBlur={() => onCommit(value)}
-      onKeyDown={(event) => event.key === 'Enter' && onCommit(value)}
+      onKeyDown={(event) => isEnter(event) && onCommit(value)}
       inputProps={{ 'aria-label': props.label, 'data-testid': props.id }}
     />
   );

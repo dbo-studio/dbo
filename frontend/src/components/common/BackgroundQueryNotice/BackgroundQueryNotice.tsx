@@ -18,7 +18,10 @@ export default function BackgroundQueryNotice({ tabId }: { tabId: string }): JSX
 
   useEffect(() => {
     if (!query) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => {
+      // No re-render once per second for a tab nobody is looking at.
+      if (document.visibilityState === 'visible') setNow(Date.now());
+    }, 1000);
 
     return () => window.clearInterval(timer);
   }, [query]);
@@ -41,7 +44,7 @@ export default function BackgroundQueryNotice({ tabId }: { tabId: string }): JSX
       sx={{ display: 'grid', placeItems: 'center', flex: 1, minWidth: 0, height: '100%', minHeight: 160, p: 2 }}
     >
       <Box sx={{ textAlign: 'center', maxWidth: 420 }}>
-        <CircularProgress size={22} />
+        <CircularProgress aria-label={locales.loading} size={22} />
         <Typography variant='subtitle2' sx={{ mt: 1.5 }}>
           {locales.background_query_title}
         </Typography>

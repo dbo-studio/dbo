@@ -102,7 +102,7 @@ test.describe("AI Agent Workspace sessions", () => {
         });
 
         await test.step("A second chat answers while the first is still running", async () => {
-          await workspace.getByRole("button", { name: /new chat/i }).click();
+          await workspace.getByRole("button", { name: "New chat", exact: true }).click();
           await expect(items).toHaveCount(2);
           // The new chat has no running turn of its own.
           await expect(page.getByTestId("ai-chat-cancel")).toHaveCount(0);
@@ -130,14 +130,14 @@ test.describe("AI Agent Workspace sessions", () => {
         });
 
         await test.step("A turn that finishes in the background is marked done until opened", async () => {
-          await workspace.getByRole("button", { name: /new chat/i }).click();
+          await workspace.getByRole("button", { name: "New chat", exact: true }).click();
           await expect(items).toHaveCount(3);
           await send("slow");
           await expect(page.getByTestId("ai-chat-cancel")).toBeVisible({
             timeout: 15000,
           });
 
-          await workspace.getByRole("button", { name: /new chat/i }).click();
+          await workspace.getByRole("button", { name: "New chat", exact: true }).click();
           await expect(items).toHaveCount(4);
           release();
 

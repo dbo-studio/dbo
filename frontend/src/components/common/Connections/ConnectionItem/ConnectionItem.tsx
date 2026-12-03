@@ -1,5 +1,7 @@
 'use no memo';
 
+import locales from '@/locales';
+import { buttonProps } from '@/core/utils/keyboard';
 import { useContextMenu } from '@/hooks';
 import { Box, CircularProgress, Tooltip } from '@mui/material';
 import type { JSX } from 'react';
@@ -37,11 +39,12 @@ export default function ConnectionItem({
         selected={selected}
         onContextMenu={overlay ? undefined : handleContextMenu}
         onClick={overlay ? undefined : handleClick}
+        {...(overlay ? {} : buttonProps(handleClick))}
       >
         <CustomIcon type={engineIcon} size='m' />
         {loading ? (
           <Box>
-            <CircularProgress size={15} color='primary' />
+            <CircularProgress aria-label={locales.loading} size={15} color='primary' />
           </Box>
         ) : (
           <Tooltip title={connection.name} enterDelay={500}>

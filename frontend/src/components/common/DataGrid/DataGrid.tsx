@@ -1,4 +1,5 @@
 import { CircularProgress } from '@mui/material';
+import locales from '@/locales';
 import { RefObject, useCallback, useRef, useState, type JSX } from 'react';
 import {
   DataGridLoadingOverlayStyled,
@@ -125,15 +126,23 @@ export default function DataGrid({
       <SearchDialog open={isSearchDialogOpen} onClose={() => setIsSearchDialogOpen(false)} search={search} />
       <TableContainer
         ref={tableContainerRef}
-        sx={{ position: 'relative', flex: 1, minHeight: 0, outline: 'none' }}
+        sx={{
+          position: 'relative',
+          flex: 1,
+          minHeight: 0,
+          outline: 'none',
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 }
+        }}
         tabIndex={0}
+        aria-label={locales.data}
+        aria-busy={loading}
         onKeyDown={onKeyDown}
         onContextMenu={handleEmptyContextMenu}
         data-testid='data-grid-container'
       >
         {loading && (
           <DataGridLoadingOverlayStyled>
-            <CircularProgress size={30} />
+            <CircularProgress aria-label={locales.loading} size={30} />
           </DataGridLoadingOverlayStyled>
         )}
         <VirtualTableWrapper height={totalSize + HEADER_HEIGHT}>

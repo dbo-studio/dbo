@@ -27,7 +27,7 @@ export const ActivityItemStyled = styled(ButtonBase, {
   color: selected ? theme.palette.text.link : theme.palette.text.secondary,
   background: selected ? theme.palette.action.selected : 'transparent',
   '&:hover': { background: theme.palette.action.hover, color: theme.palette.text.primary },
-  '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}` },
+  '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 },
   // The active area is marked at the bar's edge, where the eye already is.
   '&::before': {
     content: '""',

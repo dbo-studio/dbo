@@ -17,7 +17,7 @@ export default function PinnedPlan(): JSX.Element | null {
 
   return (
     <PinnedPlanStyled data-testid='ai-plan-pinned'>
-      <CircularProgress size={10} thickness={6} />
+      <CircularProgress aria-label={locales.loading} size={10} thickness={6} />
       <Typography variant='caption' color='textSubdued' sx={{ flexShrink: 0 }}>
         {locales.ai_plan_title.replace('{done}', String(done)).replace('{total}', String(plan.steps.length))}
       </Typography>

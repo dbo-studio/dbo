@@ -174,7 +174,7 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
     id: 'backup.destinations',
     sectionId: 8,
     label: locales.backup_nav_destinations,
-    keywords: ['backup', 'destination', 's3', 'folder', 'drive', 'dropbox', 'sftp', 'ftp', 'webdav']
+    keywords: ['backup', 'destination', 's3', 'folder', 'sftp', 'ftp']
   },
   {
     id: 'backup.tools',

@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon.tsx';
+import locales from '@/locales';
 import { useTabStore } from '@/store/tabStore/tab.store.ts';
 import { IconButton } from '@mui/material';
 import type { JSX } from 'react';
@@ -15,7 +16,7 @@ export default function RemoveFilterButton({ filter, apply }: RemoveFilterButton
   };
 
   return (
-    <IconButton className='remove-filter-btn' onClick={handleRemoveFilter}>
+    <IconButton aria-label={locales.delete} className='remove-filter-btn' onClick={handleRemoveFilter}>
       <CustomIcon type='mines' size='xs' />
     </IconButton>
   );

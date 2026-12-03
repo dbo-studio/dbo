@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import { buttonProps } from '@/core/utils/keyboard';
 import type { IconTypes } from '@/components/base/CustomIcon/types';
 import SyntaxHighlighter from '@/components/base/SyntaxHighlighter/SyntaxHighlighter';
 import locales from '@/locales';
@@ -78,7 +79,10 @@ export default function ToolCallCard({
       data-status={trace.status}
       sx={{ containerType: 'inline-size' }}
     >
-      <AgentCardHeaderStyled onClick={() => setExpanded((prev) => !prev)}>
+      <AgentCardHeaderStyled
+        onClick={() => setExpanded((prev) => !prev)}
+        {...buttonProps(() => setExpanded((prev) => !prev), expanded)}
+      >
         <CustomIcon type={TOOL_ICONS[trace.name] ?? 'code'} size='xs' />
         <Typography variant='caption' sx={{ fontWeight: 500, flexShrink: 0 }} data-testid='ai-tool-step'>
           {describeToolStep(trace)}

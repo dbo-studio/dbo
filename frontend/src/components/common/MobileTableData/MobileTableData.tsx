@@ -153,7 +153,11 @@ export default function MobileTableData(): JSX.Element {
         ) : (
           <>
             <IconButton aria-label={locales.refresh} onClick={refreshOrStop}>
-              {isDataFetching ? <CircularProgress size={16} /> : <CustomIcon type='refresh' size='s' />}
+              {isDataFetching ? (
+                <CircularProgress aria-label={locales.loading} size={16} />
+              ) : (
+                <CustomIcon type='refresh' size='s' />
+              )}
             </IconButton>
             <MobileTableDataPaginationStyled>
               <StatusBarPagination />

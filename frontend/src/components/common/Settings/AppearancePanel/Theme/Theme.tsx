@@ -36,7 +36,7 @@ export default function Theme(): JSX.Element {
         <Typography variant='body1'>{locales.application_theme}</Typography>
       </Box>
       <Divider />
-      <ThemeSelectorStyled>
+      <ThemeSelectorStyled role='radiogroup' aria-label={locales.application_theme}>
         <ThemeItem selected={theme.isDark !== false} onClick={(): void => handleToggle(true)} isDark={true} />
         <ThemeItem selected={!theme.isDark} onClick={(): void => handleToggle(false)} isDark={false} />
       </ThemeSelectorStyled>

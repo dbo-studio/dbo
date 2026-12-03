@@ -1,7 +1,6 @@
 import api from '@/api';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import ConnectorDialog from '@/components/common/Settings/BackupSettingsPanel/connectors/ConnectorDialog';
-import { authorizeConnector } from '@/components/common/Settings/BackupSettingsPanel/connectors/authorize';
 import { specOf } from '@/components/common/Settings/BackupSettingsPanel/connectors/connectorTypes';
 import locales from '@/locales';
 import { Typography } from '@mui/material';
@@ -40,7 +39,6 @@ export default function DestinationPicker({
           .filter((d) => d.enabled)
           .map((d) => {
             const spec = specOf(d.type);
-            const needsAuth = spec?.oauth === true && !d.secretsSet.refreshToken;
             return (
               <Tile
                 key={d.id}
@@ -49,8 +47,7 @@ export default function DestinationPicker({
                 onClick={() => onChange(d.id)}
                 icon={<CustomIcon type={spec?.icon ?? 'cloud'} size='s' />}
                 title={d.name}
-                sub={needsAuth ? locales.backup_dest_needs_auth : spec?.label}
-                warn={needsAuth}
+                sub={spec?.label}
               />
             );
           })}
@@ -73,7 +70,6 @@ export default function DestinationPicker({
             setAdding(false);
             void queryClient.invalidateQueries({ queryKey: ['backup-connectors', 'destination'] });
             onChange(saved.id);
-            if (specOf(saved.type)?.oauth && !saved.secretsSet.refreshToken) void authorizeConnector(saved);
           }}
         />
       )}

@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import { buttonProps } from '@/core/utils/keyboard';
 import locales from '@/locales';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { alpha, Box, darken, lighten, IconButton, Tooltip, Typography, useTheme, type Theme } from '@mui/material';
@@ -56,6 +57,7 @@ export default function HistoryItem({ history, selected, onClick, context }: His
       selected={selected}
       data-testid='history-item'
       onClick={onClick}
+      {...buttonProps(() => open())}
       onDoubleClick={() => open()}
       onContextMenu={(e) => {
         onClick();

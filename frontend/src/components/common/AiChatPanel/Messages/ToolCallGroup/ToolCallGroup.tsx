@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import { buttonProps } from '@/core/utils/keyboard';
 import locales from '@/locales';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import type { AiAgentItem } from '@/types';
@@ -86,8 +87,15 @@ export default function ToolCallGroup({ items, live = false }: { items: AiAgentI
   return (
     <>
       <AgentCardStyled data-testid='ai-tool-group' data-density={density}>
-        <AgentCardHeaderStyled onClick={() => setExpanded((prev) => !prev)}>
-          {running ? <CircularProgress size={12} thickness={5} /> : <CustomIcon type='bot' size='xs' />}
+        <AgentCardHeaderStyled
+          onClick={() => setExpanded((prev) => !prev)}
+          {...buttonProps(() => setExpanded((prev) => !prev), expanded)}
+        >
+          {running ? (
+            <CircularProgress aria-label={locales.loading} size={12} thickness={5} />
+          ) : (
+            <CustomIcon type='bot' size='xs' />
+          )}
           <Typography variant='caption' sx={{ fontWeight: 500, flex: 1, minWidth: 0 }} noWrap>
             {latest ? describeToolStep(latest) : ''}
           </Typography>

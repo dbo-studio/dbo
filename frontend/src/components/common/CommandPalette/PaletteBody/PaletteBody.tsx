@@ -12,6 +12,7 @@ import {
   PaletteSearchStyled
 } from '../CommandPalette.styled';
 import { useCommands } from '../useCommands';
+import { isEnter } from '@/core/utils/keyboard';
 
 export default function PaletteBody({ onClose }: { onClose: () => void }): JSX.Element {
   const [query, setQuery] = useState('');
@@ -38,7 +39,7 @@ export default function PaletteBody({ onClose }: { onClose: () => void }): JSX.E
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActive(Math.max(index - 1, 0));
-    } else if (event.key === 'Enter') {
+    } else if (isEnter(event)) {
       event.preventDefault();
       run(index);
     }

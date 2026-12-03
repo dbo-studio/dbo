@@ -56,7 +56,7 @@ export default function SplashScreen({ message, errorMessage, onRetry }: SplashS
             </>
           ) : (
             <>
-              <CircularProgress size={28} thickness={4} />
+              <CircularProgress aria-label={locales.loading} size={28} thickness={4} />
               {message ? (
                 <Typography color='text.secondary' variant='body2'>
                   {message}

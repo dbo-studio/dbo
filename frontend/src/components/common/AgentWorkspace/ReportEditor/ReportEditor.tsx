@@ -153,7 +153,9 @@ export default function ReportEditor({
             variant='contained'
             disabled={isPending || !sql.trim()}
             onClick={() => run()}
-            startIcon={isPending ? <CircularProgress size={12} color='inherit' /> : undefined}
+            startIcon={
+              isPending ? <CircularProgress aria-label={locales.loading} size={12} color='inherit' /> : undefined
+            }
             data-testid='ai-report-run'
           >
             {locales.ai_report_run}

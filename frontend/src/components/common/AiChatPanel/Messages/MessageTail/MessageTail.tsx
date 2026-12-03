@@ -71,7 +71,7 @@ export default function MessageTail({
 
       {loading && streaming.status !== 'streaming' && (
         <LoadingRowStyled>
-          <CircularProgress size={14} thickness={5} />
+          <CircularProgress aria-label={locales.loading} size={14} thickness={5} />
           <Typography variant='body2' color='textSubdued'>
             {locales.thinking}...
           </Typography>

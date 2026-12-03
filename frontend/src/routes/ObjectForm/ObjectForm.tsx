@@ -1,4 +1,5 @@
 import { useAiBridge } from '@/hooks/useAiBridge';
+import locales from '@/locales';
 import { useCurrentConnection } from '@/hooks';
 import { useSelectedTab } from '@/hooks/useSelectedTab';
 import { useFormObjectStore } from '@/store/formObject/formObject.store';
@@ -80,7 +81,7 @@ export default function ObjectForm(): React.JSX.Element {
       )}
       {(isLoadingTabs || isLoading) && (
         <ObjectFormLoadingStyled>
-          <CircularProgress size={30} />
+          <CircularProgress aria-label={locales.loading} size={30} />
         </ObjectFormLoadingStyled>
       )}
       {!isLoadingTabs && !isLoading && (

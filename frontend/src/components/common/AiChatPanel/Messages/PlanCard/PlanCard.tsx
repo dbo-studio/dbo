@@ -7,7 +7,7 @@ import { AgentCardBodyStyled, AgentCardStyled } from '../AgentCards.styled';
 
 const StepIcon = ({ status }: { status: AiPlanStep['status'] }): JSX.Element => {
   if (status === 'done') return <CustomIcon type='check' size='xs' />;
-  if (status === 'in_progress') return <CircularProgress size={12} />;
+  if (status === 'in_progress') return <CircularProgress aria-label={locales.loading} size={12} />;
   return <Box sx={{ width: 12, height: 12, border: 1, borderColor: 'divider', borderRadius: '50%' }} />;
 };
 

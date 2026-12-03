@@ -11,8 +11,6 @@ export type FieldSpec = {
   options?: { label: string; value: string }[];
   placeholder?: string;
   required?: boolean;
-  /** Tucked under "Advanced": only needed when the user brings their own OAuth app. */
-  advanced?: boolean;
 };
 
 export type ConnectorTypeSpec = {
@@ -22,8 +20,6 @@ export type ConnectorTypeSpec = {
   description: string;
   icon: keyof typeof IconTypes;
   fields: FieldSpec[];
-  /** Signs in through the provider's page instead of a password. */
-  oauth?: boolean;
 };
 
 const includeError: FieldSpec = { key: 'includeError', label: locales.connector_include_error, input: 'bool' };
@@ -64,24 +60,6 @@ export const CONNECTOR_TYPES: ConnectorTypeSpec[] = [
     ]
   },
   {
-    type: 'webdav',
-    kind: 'destination',
-    label: locales.connector_webdav,
-    description: locales.connector_webdav_hint,
-    icon: 'cloud',
-    fields: [
-      {
-        key: 'url',
-        label: locales.connector_url,
-        placeholder: 'https://cloud.example.com/remote.php/dav/files/me',
-        required: true
-      },
-      { key: 'username', label: locales.connector_username },
-      { key: 'password', label: locales.connector_password, secret: true },
-      { key: 'path', label: locales.connector_remote_path, placeholder: 'backups' }
-    ]
-  },
-  {
     type: 'sftp',
     kind: 'destination',
     label: locales.connector_sftp,
@@ -117,44 +95,6 @@ export const CONNECTOR_TYPES: ConnectorTypeSpec[] = [
           { label: locales.connector_security_explicit, value: 'explicit' }
         ]
       }
-    ]
-  },
-  {
-    type: 'gdrive',
-    kind: 'destination',
-    label: locales.connector_gdrive,
-    description: locales.connector_gdrive_hint,
-    icon: 'cloud',
-    oauth: true,
-    fields: [
-      { key: 'folderId', label: locales.connector_folder_id },
-      { key: 'clientId', label: locales.connector_client_id, secret: true, advanced: true },
-      { key: 'clientSecret', label: locales.connector_client_secret, secret: true, advanced: true }
-    ]
-  },
-  {
-    type: 'dropbox',
-    kind: 'destination',
-    label: locales.connector_dropbox,
-    description: locales.connector_dropbox_hint,
-    icon: 'cloud',
-    oauth: true,
-    fields: [
-      { key: 'path', label: locales.connector_remote_path, placeholder: 'backups' },
-      { key: 'clientId', label: locales.connector_app_key, secret: true, advanced: true },
-      { key: 'clientSecret', label: locales.connector_app_secret, secret: true, advanced: true }
-    ]
-  },
-  {
-    type: 'onedrive',
-    kind: 'destination',
-    label: locales.connector_onedrive,
-    description: locales.connector_onedrive_hint,
-    icon: 'cloud',
-    oauth: true,
-    fields: [
-      { key: 'path', label: locales.connector_remote_path, placeholder: 'backups' },
-      { key: 'clientId', label: locales.connector_app_id, secret: true, advanced: true }
     ]
   },
   {
@@ -220,12 +160,8 @@ export const CONNECTOR_TYPES: ConnectorTypeSpec[] = [
 export const CONNECTOR_COLORS: Record<string, string> = {
   folder: '#F59E0B',
   s3: '#E8590C',
-  webdav: '#0EA5A4',
   sftp: '#475569',
   ftp: '#64748B',
-  gdrive: '#1FA463',
-  dropbox: '#0061FF',
-  onedrive: '#0078D4',
   email: '#EA4335',
   slack: '#4A154B',
   discord: '#5865F2',
@@ -237,8 +173,6 @@ export const CONNECTOR_COLORS: Record<string, string> = {
 /** Types with a real logo in public/icons (brand_<name>.svg). */
 export const CONNECTOR_BRAND_LOGOS: Record<string, string> = {
   s3: 'amazons3',
-  gdrive: 'googledrive',
-  dropbox: 'dropbox',
   slack: 'slack',
   discord: 'discord',
   telegram: 'telegram'

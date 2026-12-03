@@ -47,7 +47,7 @@ export function TotpSetupModal({
       >
         {isLoading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-            <CircularProgress size={28} />
+            <CircularProgress aria-label={locales.loading} size={28} />
           </Box>
         ) : setup ? (
           <TotpSetupPanel

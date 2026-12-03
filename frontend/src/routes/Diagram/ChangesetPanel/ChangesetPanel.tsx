@@ -35,7 +35,11 @@ export default function ChangesetPanel({ changesetId }: { changesetId: number })
             disabled={review.isPreviewing}
             onClick={() => void review.openPreview()}
             data-testid='diagram-changeset-accept'
-            startIcon={review.isPreviewing ? <CircularProgress size={14} color='inherit' /> : undefined}
+            startIcon={
+              review.isPreviewing ? (
+                <CircularProgress aria-label={locales.loading} size={14} color='inherit' />
+              ) : undefined
+            }
           >
             {locales.ai_review_apply}
           </Button>

@@ -38,6 +38,7 @@ import {
   WEEKDAY_LABELS
 } from './temporalDraft';
 import type { DateTimePickerProps } from './types';
+import { isEnter } from '@/core/utils/keyboard';
 
 export default function DateTimePicker({
   mode,
@@ -228,7 +229,7 @@ export default function DateTimePicker({
     },
     onBlur: handleInputBlur,
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>): void => {
-      if (e.key === 'Enter') {
+      if (isEnter(e)) {
         e.currentTarget.blur();
       }
       if (e.key === 'Escape') {

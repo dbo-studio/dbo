@@ -64,6 +64,7 @@ export default function ChangePasswordGateScreen(): JSX.Element {
             <Box>
               <FieldInput
                 name='password'
+                autoComplete='new-password'
                 type='password'
                 label={locales.auth_new_password}
                 value={field.state.value}
@@ -84,6 +85,7 @@ export default function ChangePasswordGateScreen(): JSX.Element {
             <Box>
               <FieldInput
                 name='confirm'
+                autoComplete='new-password'
                 type='password'
                 label={locales.auth_confirm_password}
                 value={field.state.value}

@@ -1,4 +1,5 @@
 import { variables } from '@/core/theme/variables';
+import { onTabListKeyDown } from '@/core/utils/keyboard';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import SelectionIndicator from '@/components/base/SelectionIndicator/SelectionIndicator';
 import ResizableYBox from '@/components/base/ResizableBox/ResizableYBox';
@@ -82,13 +83,15 @@ export default function BottomPanel(): JSX.Element | null {
             flexShrink: 0
           }}
           role='tablist'
+          onKeyDown={onTabListKeyDown}
         >
           <SelectionIndicator rootRef={tabsRef} variant='tint' />
           {tabs.map((t) => (
             <Box
               key={t.id}
               role='tab'
-              tabIndex={0}
+              id={`bottom-tab-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
               aria-selected={tab === t.id}
               data-testid={`bottom-tab-${t.id}`}
               onClick={(): void => updateUI({ bottomPanel: { ...panel, tab: t.id } })}

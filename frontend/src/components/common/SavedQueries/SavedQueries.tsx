@@ -86,7 +86,7 @@ export default function SavedQueries(): JSX.Element {
             >
               <Search onChange={(name): void => setSearch(name)} />
             </Box>
-            <IconButton onClick={() => void handleRefresh()}>
+            <IconButton aria-label={locales.refresh} onClick={() => void handleRefresh()}>
               <CustomIcon size='s' type={'refresh'} />
             </IconButton>
           </SavedQueriesToolbarStyled>

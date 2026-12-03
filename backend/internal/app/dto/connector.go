@@ -26,10 +26,6 @@ type (
 		Config     map[string]any  `json:"config"`
 		SecretsSet map[string]bool `json:"secretsSet"`
 	}
-
-	ConnectorAuthURLResponse struct {
-		URL string `json:"url"`
-	}
 )
 
 func (req ConnectorRequest) Validate() error {

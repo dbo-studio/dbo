@@ -1,4 +1,6 @@
 import api from '@/api';
+import { buttonProps } from '@/core/utils/keyboard';
+import locales from '@/locales';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { Box, IconButton, InputBase, Typography } from '@mui/material';
@@ -91,10 +93,15 @@ export default function SavedQueryItem({
               {query.createdAt}
             </Typography>
           </Box>
-          <IconButton type='button' onClick={handleDiscardChanges}>
+          <IconButton type='button' aria-label={locales.discard_changes} onClick={handleDiscardChanges}>
             <CustomIcon type='close' size='xs' />
           </IconButton>
-          <IconButton type='submit' loading={isPending} disabled={query.name === name || isPending}>
+          <IconButton
+            type='submit'
+            aria-label={locales.save}
+            loading={isPending}
+            disabled={query.name === name || isPending}
+          >
             <CustomIcon type='check' size='xs' />
           </IconButton>
         </Box>
@@ -103,6 +110,7 @@ export default function SavedQueryItem({
           <Box
             onDoubleClick={handleRun}
             onClick={(): void => onClick()}
+            {...buttonProps(() => onClick())}
             sx={{
               flex: 1,
               mr: 1
@@ -115,6 +123,7 @@ export default function SavedQueryItem({
           </Box>
           <IconButton
             type='button'
+            aria-label={locales.more_actions}
             onClick={(e) => {
               context(e);
               onClick();

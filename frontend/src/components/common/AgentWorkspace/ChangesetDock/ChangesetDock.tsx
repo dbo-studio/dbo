@@ -60,7 +60,9 @@ export default function ChangesetDock({ review, onReview }: ChangesetDockProps):
         disabled={review.isPreviewing}
         onClick={() => void review.openPreview()}
         data-testid='ai-dock-apply-all'
-        startIcon={review.isPreviewing ? <CircularProgress size={14} color='inherit' /> : undefined}
+        startIcon={
+          review.isPreviewing ? <CircularProgress aria-label={locales.loading} size={14} color='inherit' /> : undefined
+        }
       >
         {locales.ai_changes_apply_all}
       </Button>

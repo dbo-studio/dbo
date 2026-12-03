@@ -4,6 +4,7 @@ import type { TreeNodeType } from '@/types/Tree';
 import { IconButton } from '@mui/material';
 import { type JSX, useState } from 'react';
 import { NodeRenameInput } from '../ObjectTreeView.styled';
+import { isEnter } from '@/core/utils/keyboard';
 
 const FOCUS_HANDOFF_MS = 600;
 const RENAME_BUTTON_SX = { p: 0, width: 18, height: 18, flexShrink: 0 };
@@ -53,7 +54,7 @@ export default function RenameField({ node, onCommit, onCancel }: RenameFieldPro
         onKeyDown={(event): void => {
           // Keep typed characters away from the tree's type-ahead and shortcuts.
           event.stopPropagation();
-          if (event.key === 'Enter') finish(true);
+          if (isEnter(event)) finish(true);
           else if (event.key === 'Escape') finish(false);
         }}
       />

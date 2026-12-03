@@ -1,6 +1,6 @@
 import { useScopedSelectAll } from '@/hooks';
 import { Box, Divider, Typography, useTheme } from '@mui/material';
-import { type JSX, useRef } from 'react';
+import { type JSX, useId, useRef } from 'react';
 import { ModalBodyStyled, ModalStyled, ModalWrapperStyled } from './Modal.styled';
 import ModalFooter from './ModalFooter/ModalFooter';
 import type { ModalProps } from './types';
@@ -18,6 +18,7 @@ export default function Modal({
   zIndex
 }: ModalProps): JSX.Element {
   const theme = useTheme();
+  const titleId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   useScopedSelectAll(containerRef, open);
 
@@ -28,7 +29,15 @@ export default function Modal({
       disableEnforceFocus={disableEnforceFocus}
       sx={zIndex ? { zIndex } : undefined}
     >
-      <ModalWrapperStyled ref={containerRef} padding={padding} compact={compact} size={size}>
+      <ModalWrapperStyled
+        ref={containerRef}
+        padding={padding}
+        compact={compact}
+        size={size}
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby={title ? titleId : undefined}
+      >
         {title && (
           <Box
             data-select-all-skip
@@ -37,7 +46,7 @@ export default function Modal({
               userSelect: 'none'
             }}
           >
-            <Typography color={'textTitle'} variant='h6'>
+            <Typography id={titleId} color={'textTitle'} variant='h6'>
               {title}
             </Typography>
             <Divider />

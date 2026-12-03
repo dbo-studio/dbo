@@ -56,7 +56,9 @@ export default function QueryPreviewModal({
             disabled={isExecuting || queries.length === 0 || !confirmed}
             onClick={onConfirm}
             data-testid={`${testIdPrefix}-execute`}
-            startIcon={isExecuting ? <CircularProgress size={14} color='inherit' /> : undefined}
+            startIcon={
+              isExecuting ? <CircularProgress aria-label={locales.loading} size={14} color='inherit' /> : undefined
+            }
           >
             {locales.object_form_execute_queries}
           </Button>

@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import locales from '@/locales';
 import { IconButton, Stack, TableCell, TableRow } from '@mui/material';
 import React, { memo } from 'react';
 import type { ArrayRowProps } from '../../types';
@@ -32,7 +33,11 @@ function ArrayRow({
       })}
       <TableCell>
         <Stack direction='row' spacing={1}>
-          <IconButton onClick={onDelete} data-testid={`object-form-delete-row-${rowIndex}`}>
+          <IconButton
+            aria-label={locales.remove_row}
+            onClick={onDelete}
+            data-testid={`object-form-delete-row-${rowIndex}`}
+          >
             <CustomIcon type='delete' />
           </IconButton>
         </Stack>

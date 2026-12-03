@@ -34,7 +34,7 @@ export default function DeleteHistoryIcon(): JSX.Element {
   };
 
   return (
-    <IconButton onClick={handleOpenConfirm}>
+    <IconButton aria-label={locales.delete} onClick={handleOpenConfirm}>
       <CustomIcon size='s' type={'delete'} />
     </IconButton>
   );

@@ -4,8 +4,8 @@ import FieldInput from '@/components/base/FieldInput/FieldInput';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import locales from '@/locales';
-import { Box, Button, Checkbox, Collapse, FormControlLabel, Typography } from '@mui/material';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { Box, Button, Checkbox, FormControlLabel, Typography } from '@mui/material';
+import { useMutation } from '@tanstack/react-query';
 import { type JSX, useState } from 'react';
 import { toast } from 'sonner';
 import ConnectorTypeTile from './ConnectorTypeTile';
@@ -28,18 +28,8 @@ export default function ConnectorForm({ kind, connector, initialType, onClose, o
   const [config, setConfig] = useState<Record<string, string | number | boolean>>(connector?.config ?? {});
   const [secrets, setSecrets] = useState<Record<string, string>>({});
 
-  const { data: builtIn = {} } = useQuery({
-    queryKey: ['backup-oauth-providers'],
-    queryFn: api.backup.oauthProviders,
-    enabled: kind === 'destination'
-  });
-  const hasOwnApp = Boolean(secrets.clientId || connector?.secretsSet.clientId);
-  // Without a built-in sign-in, the user's own OAuth app is the only way in, so it cannot stay hidden.
-  const needsOwnApp = spec.oauth === true && !builtIn[spec.type] && !hasOwnApp;
-  const [showAdvanced, setShowAdvanced] = useState(connector?.secretsSet.clientId === true);
 
   const missing =
-    needsOwnApp ||
     spec.fields.some((f) => {
       if (!f.required) return false;
       return f.secret ? !secrets[f.key] && !connector?.secretsSet[f.key] : !config[f.key];
@@ -137,17 +127,14 @@ export default function ConnectorForm({ kind, connector, initialType, onClose, o
       >
         {locales.save}
       </Button>
-      {/* A sign-in destination needs a saved, approved record, so it can only be tested after that. */}
-      {(!spec.oauth || connector?.secretsSet.refreshToken) && (
-        <Button
-          variant='outlined'
-          onClick={() => test()}
-          disabled={!name.trim() || missing || isTesting || isPending}
-          data-testid='connector-test'
-        >
-          {locales.connector_test}
-        </Button>
-      )}
+      <Button
+        variant='outlined'
+        onClick={() => test()}
+        disabled={!name.trim() || missing || isTesting || isPending}
+        data-testid='connector-test'
+      >
+        {locales.connector_test}
+      </Button>
       <Button onClick={onClose}>{locales.cancel}</Button>
     </Box>
   );
@@ -191,33 +178,7 @@ export default function ConnectorForm({ kind, connector, initialType, onClose, o
         onChange={(e) => setName(e.target.value)}
         margin='none'
       />
-      {spec.fields.filter((f) => !f.advanced).map(renderField)}
-      {spec.fields.some((f) => f.advanced) && (
-        <>
-          <Button
-            sx={{ alignSelf: 'flex-start' }}
-            onClick={() => setShowAdvanced((v) => !v)}
-            data-testid='connector-advanced'
-          >
-            {locales.connector_advanced}
-          </Button>
-          <Collapse in={showAdvanced || needsOwnApp} unmountOnExit>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-              {needsOwnApp && (
-                <Typography variant='caption' color='error'>
-                  {locales.connector_advanced_required}
-                </Typography>
-              )}
-              {spec.fields.filter((f) => f.advanced).map(renderField)}
-            </Box>
-          </Collapse>
-        </>
-      )}
-      {spec.oauth && !connector && (
-        <Typography variant='caption' color='textSecondary'>
-          {locales.connector_authorize_hint}
-        </Typography>
-      )}
+      {spec.fields.map(renderField)}
       {footer}
     </Box>
   );

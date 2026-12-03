@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import { buttonProps } from '@/core/utils/keyboard';
 import locales from '@/locales';
 import { Collapse } from '@mui/material';
 import { useState, type JSX } from 'react';
@@ -16,7 +17,11 @@ export default function ThinkingMessageLive({ content }: ThinkingMessageProps): 
 
   return (
     <ThinkingMessageStyled $isLive data-testid='ai-thinking'>
-      <ThinkingMessageHeaderStyled $collapsed={collapsed} onClick={() => setCollapsed((prev) => !prev)}>
+      <ThinkingMessageHeaderStyled
+        $collapsed={collapsed}
+        onClick={() => setCollapsed((prev) => !prev)}
+        {...buttonProps(() => setCollapsed((prev) => !prev), !collapsed)}
+      >
         <LivePulseDotStyled />
         <ThinkingMessageCaptionStyled variant='caption' color='textSubdued'>
           {`${locales.thinking}...`}

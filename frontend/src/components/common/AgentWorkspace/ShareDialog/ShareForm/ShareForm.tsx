@@ -81,7 +81,7 @@ export default function ShareForm({ board, onClose }: { board: DashboardType; on
     >
       {!data ? (
         <ShareLoadingStyled>
-          <CircularProgress size={20} />
+          <CircularProgress aria-label={locales.loading} size={20} />
         </ShareLoadingStyled>
       ) : !available ? (
         <Typography variant='body2' color='textSubdued' data-testid='share-unavailable'>

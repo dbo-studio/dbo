@@ -158,7 +158,7 @@ export function useDataGridKeyboard({ containerRef, rows, tableColumns, columnSi
     const r1 = start ? start.r1 : cursor.row;
     const c1 = Math.max(firstCol, start ? start.c1 : cursor.col);
     const r2 = Math.min(lastRow, r1 + data.length - 1);
-    const targetNames = names.slice(c1, c1 + Math.max(...data.map((r) => r.length)));
+    const targetNames = names.slice(c1, c1 + data.reduce((m, r) => Math.max(m, r.length), 0));
     applyCells(state, r1, r2, targetNames, (i, j) => data[i]?.[j] ?? '');
   }, [canWrite, store, getCursor, names, firstCol, lastRow]);
 

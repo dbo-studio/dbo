@@ -42,7 +42,7 @@ export default function MobileConnectionList({ onOpenCurrent }: MobileConnection
 
   const renderStatus = (connection: ConnectionType): JSX.Element | null => {
     if (activatingConnectionId === connection.id) {
-      return <CircularProgress size={16} />;
+      return <CircularProgress aria-label={locales.loading} size={16} />;
     }
     return connection.isActive ? <ConnectionStatusDotStyled aria-label={locales.mobile_connected} /> : null;
   };

@@ -326,7 +326,7 @@ export default function MongoQuery(): JSX.Element {
               setValue(next);
               updateQuery(next, tab?.id);
             }}
-            loading={<CircularProgress sx={{ m: 2 }} />}
+            loading={<CircularProgress aria-label={locales.loading} sx={{ m: 2 }} />}
           />
         </QueryEditorBoxStyled>
         <ResizableYBox height={280} direction='btt'>

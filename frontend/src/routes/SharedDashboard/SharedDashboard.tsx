@@ -32,7 +32,7 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
   if (isLoading) {
     return (
       <Box sx={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
-        <CircularProgress size={20} />
+        <CircularProgress aria-label={locales.loading} size={20} />
       </Box>
     );
   }

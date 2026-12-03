@@ -24,7 +24,7 @@ export const StatusItemStyled = styled(ButtonBase)(({ theme }) => ({
   fontSize: 'inherit',
   color: 'inherit',
   '&:hover': { background: theme.palette.action.hover, color: theme.palette.text.primary },
-  '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}` }
+  '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 }
 }));
 
 export const StatusDotStyled = styled('span', {

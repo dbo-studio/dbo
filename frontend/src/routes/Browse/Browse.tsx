@@ -61,6 +61,7 @@ import ItemView from './ItemView';
 import { StatusBarStyled } from '@/components/common/DataGridStatusBar/StatusBar.styled';
 import { StatusBarActionsStackStyled } from '@/components/common/DataGridStatusBar/StatusBarActions.styled';
 import { shortcuts } from '@/core/utils';
+import { isEnter } from '@/core/utils/keyboard';
 
 const chordLabel = (label: string, command: string[]): string => `${label} (${command.join('+')})`;
 
@@ -692,7 +693,7 @@ export default function Browse(): JSX.Element {
             value={newId}
             onChange={(e): void => setNewId(e.target.value)}
             onKeyDown={(e): void => {
-              if (e.key === 'Enter' && (newId || idOptional)) void insert().then(() => setCreateAnchor(null));
+              if (isEnter(e) && (newId || idOptional)) void insert().then(() => setCreateAnchor(null));
             }}
             inputProps={{ 'aria-label': 'new-item-id' }}
           />

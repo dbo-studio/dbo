@@ -70,7 +70,7 @@ export default function DataGridTableHeaderRow({
   }, [selectedTab, updateSelectedTab]);
 
   const handleColumnSort = useCallback(
-    (column: string, e: React.MouseEvent) => {
+    (column: string, e: Pick<React.SyntheticEvent, 'target' | 'stopPropagation'>) => {
       const target = e.target as HTMLElement;
 
       if (target.closest('[data-resizer]') || target.closest('input')) return;
@@ -149,6 +149,26 @@ export default function DataGridTableHeaderRow({
             <SortableTableHeader
               key={column.name}
               onClick={sortable ? (e) => handleColumnSort(column.name, e) : undefined}
+              scope='col'
+              aria-sort={
+                !sortable
+                  ? undefined
+                  : columnSort?.operator === 'ASC'
+                    ? 'ascending'
+                    : columnSort?.operator === 'DESC'
+                      ? 'descending'
+                      : 'none'
+              }
+              tabIndex={sortable ? 0 : undefined}
+              onKeyDown={
+                sortable
+                  ? (e): void => {
+                      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                      e.preventDefault();
+                      handleColumnSort(column.name, e);
+                    }
+                  : undefined
+              }
               onContextMenu={(e): void => {
                 e.preventDefault();
                 e.stopPropagation();

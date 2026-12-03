@@ -21,7 +21,7 @@ export default function Dashboard(): JSX.Element {
   if (isLoading) {
     return (
       <Box sx={{ display: 'grid', placeItems: 'center', height: '100%' }}>
-        <CircularProgress size={20} />
+        <CircularProgress aria-label={locales.loading} size={20} />
       </Box>
     );
   }

@@ -12,7 +12,9 @@ type Props = {
 export default function ChartHeatmap({ xKey, columns, rows }: Props): JSX.Element {
   const values = rows.flatMap((row) => columns.slice(1).map((column) => Number(row[column] ?? NaN)));
   const finite = values.filter(Number.isFinite);
-  const [low, high] = [Math.min(...finite), Math.max(...finite)];
+  // Spreading a large array into Math.min/max overflows the call stack.
+  const low = finite.reduce((a, b) => Math.min(a, b), Infinity);
+  const high = finite.reduce((a, b) => Math.max(a, b), -Infinity);
 
   return (
     <ChartHeatmapRoot data-testid='ai-chart' data-type='heatmap'>

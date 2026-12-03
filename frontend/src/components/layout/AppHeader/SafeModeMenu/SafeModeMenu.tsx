@@ -255,7 +255,7 @@ export default function SafeModeMenu(): JSX.Element {
             onClick={handleOpen}
           >
             {isPending ? (
-              <CircularProgress size={18} />
+              <CircularProgress aria-label={locales.loading} size={18} />
             ) : (
               <CustomIcon type={isSilent ? 'lockOpen' : 'lock'} size='m' color={iconColor} />
             )}

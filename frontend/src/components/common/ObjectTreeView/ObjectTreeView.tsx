@@ -19,6 +19,7 @@ import {
 import ObjectTreeVirtualBody from './ObjectTreeVirtualBody';
 import RenameField from './RenameField/RenameField';
 import { findNode, useObjectTreeView } from './useObjectTreeView';
+import { isEnter } from '@/core/utils/keyboard';
 
 export default function ObjectTreeView(): JSX.Element {
   const {
@@ -108,7 +109,7 @@ export default function ObjectTreeView(): JSX.Element {
                 onClick={(): void => open(node)}
                 onContextMenu={(event): void => handleRowContextMenu(event, node, true)}
                 onKeyDown={(event): void => {
-                  if (event.key === 'Enter') open(node);
+                  if (isEnter(event)) open(node);
                   if (event.key === 'F2') edit(node, true);
                 }}
               >

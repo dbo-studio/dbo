@@ -13,6 +13,7 @@ import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ContextMenuType } from '@/types';
 import { EDIT_TYPES, type EditType, editText, isEditType, toWire, validFieldName } from './docTreeValue';
+import { isEnter } from '@/core/utils/keyboard';
 
 type Props = {
   connectionId: number;
@@ -475,7 +476,7 @@ export default function DocTreeView({ connectionId, containerId, itemId, editabl
             value={addValue}
             onChange={(e): void => setAddValue(e.target.value)}
             onKeyDown={(e): void => {
-              if (e.key === 'Enter') void applyAdd();
+              if (isEnter(e)) void applyAdd();
               if (e.key === 'Escape') cancelAdd();
             }}
             inputProps={{ 'aria-label': 'new-field-value', dir: 'auto' }}
@@ -562,7 +563,7 @@ export default function DocTreeView({ connectionId, containerId, itemId, editabl
               onChange={(e): void => setEditing({ ...editing, draft: e.target.value })}
               onKeyDown={(e): void => {
                 if (e.key === 'Escape') cancelEdit();
-                if (e.key === 'Enter') void applyEdit(node);
+                if (isEnter(e)) void applyEdit(node);
               }}
               inputProps={{ 'aria-label': 'field-value', dir: editing.type === 'string' ? 'auto' : 'ltr' }}
             />

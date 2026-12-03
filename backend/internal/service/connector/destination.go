@@ -9,14 +9,10 @@ import (
 
 // Destination types a backup can be sent to.
 const (
-	TypeFolder   = "folder"
-	TypeS3       = "s3"
-	TypeSFTP     = "sftp"
-	TypeFTP      = "ftp"
-	TypeGDrive   = "gdrive"
-	TypeWebDAV   = "webdav"
-	TypeDropbox  = "dropbox"
-	TypeOneDrive = "onedrive"
+	TypeFolder = "folder"
+	TypeS3     = "s3"
+	TypeSFTP   = "sftp"
+	TypeFTP    = "ftp"
 )
 
 // Channel types a backup result can be announced on.
@@ -92,14 +88,6 @@ func OpenDestination(ctx context.Context, connType string, f fields) (Destinatio
 		return newSFTP(f)
 	case TypeFTP:
 		return newFTP(f)
-	case TypeGDrive:
-		return newGDrive(ctx, f)
-	case TypeWebDAV:
-		return newWebDAV(f)
-	case TypeDropbox:
-		return newDropbox(ctx, f)
-	case TypeOneDrive:
-		return newOneDrive(ctx, f)
 	default:
 		return nil, ErrUnknownType
 	}
