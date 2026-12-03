@@ -79,6 +79,7 @@ export const createDataQuerySlice: StateCreator<
     editableReason: undefined,
     drivingTable: undefined,
     queryPaginated: false,
+    totalRows: undefined,
     clearPendingTerminalCommand: (): void => {
       set({ pendingTerminalCommand: undefined }, undefined, 'clearPendingTerminalCommand');
     },
@@ -213,7 +214,8 @@ export const createDataQuerySlice: StateCreator<
         set(
           {
             lastQueryResult: summary,
-            queryPaginated: false
+            queryPaginated: false,
+            totalRows: res.total
           },
           undefined,
           'runQuerySuccess'

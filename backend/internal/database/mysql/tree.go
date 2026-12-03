@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
+	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/samber/lo"
 )
@@ -37,19 +39,27 @@ func buildRoot(ctx context.Context, r *MySQLRepository) (*contract.TreeNode, err
 		Children:    make([]contract.TreeNode, 0),
 	}
 
-	// Always list all databases. Connection.Options.database is only the dial default;
-	// filtering the tree to that DB hid newly created databases (e.g. Create database).
 	databases, err := r.databases(ctx, true)
 	if err != nil {
 		return nil, apperror.DriverError(err)
 	}
 
+	names := make([]string, 0, len(databases))
 	for _, db := range databases {
 		if isMySQLSystemSchema(db.Name) {
 			continue
 		}
 
-		root.Children = append(root.Children, databaseTreeNode(r, db.Name))
+		names = append(names, db.Name)
+	}
+
+	visible, err := databaseCore.VisibleDatabaseNames(ctx, r.base.Cache(), r.base.Connection().ID, databaseConnection.DefaultMysqlDatabase(r.base.Connection()), names)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, name := range visible {
+		root.Children = append(root.Children, databaseTreeNode(r, name))
 	}
 
 	return root, nil

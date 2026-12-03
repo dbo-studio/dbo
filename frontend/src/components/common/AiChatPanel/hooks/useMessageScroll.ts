@@ -46,6 +46,22 @@ export function useMessageScroll(messages: AiMessageType[]) {
     }
   }, [markUserIntent]);
 
+  const scrollToNode = useCallback((node: HTMLElement) => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    let top = 0;
+    let current: HTMLElement | null = node;
+    while (current && current !== container) {
+      top += current.offsetTop;
+      const parent: Element | null = current.offsetParent;
+      current = parent instanceof HTMLElement ? parent : null;
+    }
+    isNearBottomRef.current = false;
+    setShowScrollButton(true);
+    ignoreScrollUntilRef.current = Date.now() + 600;
+    container.scrollTo({ top, behavior: 'smooth' });
+  }, []);
+
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const container = messagesContainerRef.current;
     if (!container) return;
@@ -105,6 +121,7 @@ export function useMessageScroll(messages: AiMessageType[]) {
     showScrollButton,
     setShowScrollButton,
     scrollToBottom,
+    scrollToNode,
     markUserIntent,
     handleScroll,
     onPointerDown

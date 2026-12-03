@@ -179,6 +179,15 @@ func (s IConnectionServiceImpl) Update(ctx context.Context, connectionID int32, 
 		if err := s.cache.DeleteByPrefix(ctx, cache.ConnectionPrefix(connection.ID)); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}
+
+		// The tree response is cached apart from the connection prefix. A saved database must rebuild it.
+		if err := s.cache.DeleteByPrefix(ctx, cache.TreeCachePrefix(ownerID, connection.ID)); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+
+		if err := s.cache.DeleteByPrefix(ctx, cache.AutoCompleteCachePrefix(ownerID, connection.ID)); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
 	}
 
 	if lo.FromPtrOr(req.IsActive, false) && access.isOwner() {

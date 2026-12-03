@@ -14,7 +14,12 @@
     "fs:default",
     "dialog:allow-open",
     "core:window:default",
+    "opener:default",
     "opener:allow-default-urls",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://*" }, { "url": "mailto:*" }]
+    },
     "notification:default",
     "autostart:allow-enable",
     "autostart:allow-disable",

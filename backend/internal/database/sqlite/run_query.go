@@ -38,6 +38,12 @@ func (r *SQLiteRepository) RunQuery(ctx context.Context, req *dto.RunQueryReques
 		return nil
 	})
 
+	var total int64
+
+	g.Go(func() error {
+		return r.base.DB().WithContext(gctx).Raw(r.countQuery(req, node)).Scan(&total).Error
+	})
+
 	g.Go(func() error {
 		result, err := r.getColumns(ctx, node.Table, req.Columns, true)
 		if err != nil {
@@ -66,24 +72,14 @@ func (r *SQLiteRepository) RunQuery(ctx context.Context, req *dto.RunQueryReques
 		Query:   query,
 		Columns: columnListToResponse(columns),
 		Data:    queryResults,
+		Total:   &total,
 	}, nil
 }
 
-func (r *SQLiteRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+func (r *SQLiteRepository) fromWhere(req *dto.RunQueryRequest, node contract.DBNode) string {
 	var sb strings.Builder
 
-	selectColumns := "*"
-
-	if len(req.Columns) > 0 {
-		quoted := make([]string, len(req.Columns))
-		for i, col := range req.Columns {
-			quoted[i] = databaseCore.QuoteSQLiteIdent(col)
-		}
-
-		selectColumns = strings.Join(quoted, ", ")
-	}
-
-	_, _ = fmt.Fprintf(&sb, "SELECT %s FROM %s", selectColumns, databaseCore.QuoteSQLiteIdent(node.Table))
+	_, _ = fmt.Fprintf(&sb, "FROM %s", databaseCore.QuoteSQLiteIdent(node.Table))
 
 	if len(req.Filters) > 0 {
 		sb.WriteString(" WHERE ")
@@ -100,6 +96,30 @@ func (r *SQLiteRepository) runQueryGenerator(ctx context.Context, req *dto.RunQu
 			}
 		}
 	}
+
+	return sb.String()
+}
+
+// countQuery counts the rows the grid filters match, ignoring sort and page.
+func (r *SQLiteRepository) countQuery(req *dto.RunQueryRequest, node contract.DBNode) string {
+	return "SELECT COUNT(*) " + r.fromWhere(req, node)
+}
+
+func (r *SQLiteRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+	var sb strings.Builder
+
+	selectColumns := "*"
+
+	if len(req.Columns) > 0 {
+		quoted := make([]string, len(req.Columns))
+		for i, col := range req.Columns {
+			quoted[i] = databaseCore.QuoteSQLiteIdent(col)
+		}
+
+		selectColumns = strings.Join(quoted, ", ")
+	}
+
+	_, _ = fmt.Fprintf(&sb, "SELECT %s %s", selectColumns, r.fromWhere(req, node))
 
 	if len(req.Sorts) > 0 {
 		sb.WriteString(" ORDER BY ")

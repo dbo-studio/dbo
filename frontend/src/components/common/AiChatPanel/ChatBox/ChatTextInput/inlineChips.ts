@@ -87,6 +87,29 @@ export function deleteMentionTrigger(mention: MentionInText): void {
   mention.node.deleteData(mention.at, Math.max(0, offset - mention.at));
 }
 
+/** Focus ring without a range: WebKit will not insert text into an empty composer. */
+export function selectAll(root: HTMLElement): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(root);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+export function ensureCaret(root: HTMLElement): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const node = sel.anchorNode;
+  if (sel.rangeCount > 0 && node && (node === root || root.contains(node))) return;
+
+  const range = document.createRange();
+  range.selectNodeContents(root);
+  range.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 export function placeCaretAfter(node: Node): void {
   const parent = node.parentNode;
   if (!parent) return;
@@ -105,6 +128,65 @@ export function placeCaretAfter(node: Node): void {
   sel?.addRange(range);
 }
 
+function isChip(node: Node | null): node is HTMLElement {
+  return node instanceof HTMLElement && node.getAttribute('data-testid') === 'ai-context-chip';
+}
+
+function isSpacer(node: Node | null): node is Text {
+  return node?.nodeType === Node.TEXT_NODE && (node.textContent ?? '').split(ZWSP).join('') === '';
+}
+
+/** Chip sitting against the caret, ignoring the zero-width space that holds the caret. */
+function chipTouchingCaret(range: Range, direction: 'backward' | 'forward'): HTMLElement | null {
+  const container = range.startContainer;
+  const offset = range.startOffset;
+  let node: Node | null;
+
+  if (container.nodeType === Node.TEXT_NODE) {
+    const text = container.textContent ?? '';
+    const beside = direction === 'backward' ? text.slice(0, offset) : text.slice(offset);
+    if (beside.split(ZWSP).join('') !== '') return null;
+    node = direction === 'backward' ? container.previousSibling : container.nextSibling;
+  } else {
+    node = direction === 'backward' ? (container.childNodes[offset - 1] ?? null) : (container.childNodes[offset] ?? null);
+  }
+
+  while (isSpacer(node)) {
+    node = direction === 'backward' ? node.previousSibling : node.nextSibling;
+  }
+
+  return isChip(node) ? node : null;
+}
+
+/** One key removes the chip. The browser otherwise skips it, then deletes it on the next press. */
+export function deleteAdjacentChip(root: HTMLElement, direction: 'backward' | 'forward'): boolean {
+  const sel = window.getSelection();
+  if (!sel?.rangeCount || !sel.isCollapsed) return false;
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.startContainer)) return false;
+
+  const chip = chipTouchingCaret(range, direction);
+  if (!chip?.parentNode) return false;
+
+  const parent = chip.parentNode;
+  if (isSpacer(chip.previousSibling)) chip.previousSibling.remove();
+  if (isSpacer(chip.nextSibling)) chip.nextSibling.remove();
+  const after = chip.nextSibling;
+  chip.remove();
+
+  const caret = document.createRange();
+  if (after?.parentNode) {
+    caret.setStartBefore(after);
+  } else {
+    caret.selectNodeContents(parent);
+    caret.collapse(false);
+  }
+  caret.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(caret);
+  return true;
+}
+
 export function insertChipAtCaret(chip: HTMLElement): void {
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount) return;
@@ -120,10 +202,6 @@ export function insertChipAtStart(root: HTMLElement, chip: HTMLElement): void {
 
 export function editorChips(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[data-testid="ai-context-chip"]')];
-}
-
-export function hasChip(root: HTMLElement, name: string): boolean {
-  return editorChips(root).some((chip) => chip.getAttribute('data-chip') === name);
 }
 
 /** Keep pills; drop typed text (send / clear). */

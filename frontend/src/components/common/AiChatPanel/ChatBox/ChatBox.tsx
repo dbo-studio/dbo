@@ -8,13 +8,28 @@ import ContextAdd from './ChatContext/ContextAdd';
 import ContextBudget from './ContextBudget';
 import PinnedPlan from './PinnedPlan';
 import QueuedMessage from './QueuedMessage';
-import { useEffect } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import ChatTextInput from './ChatTextInput/ChatTextInput';
+import { ensureCaret } from './ChatTextInput/inlineChips';
 import ModeBar from '../ModeBar/ModeBar';
 import Providers from './Providers/Providers';
+import type { AutoCompleteType } from '@/types';
+
+// Stand-in while the autocomplete query loads, so the context row and + do not pop in.
+const NO_AUTOCOMPLETE: AutoCompleteType = { databases: [], views: [], schemas: [], tables: [], columns: {} };
+
+function focusComposer(event: MouseEvent<HTMLElement>): void {
+  if (event.target !== event.currentTarget) return;
+  // preventDefault keeps the caret from jumping to a button; focus() alone leaves no range.
+  event.preventDefault();
+  const box = event.currentTarget.querySelector<HTMLElement>('[role="textbox"]');
+  if (!box) return;
+  box.focus();
+  ensureCaret(box);
+}
 
 export default function ChatBox({
-  autocomplete,
+  autocomplete = NO_AUTOCOMPLETE,
   loading,
   onSend,
   onCancel,
@@ -60,17 +75,13 @@ export default function ChatBox({
   }, [isEdit, loading, queued, settled, chatId, onSend]);
 
   // Setting AI up lives in the empty state and in Settings; there is nothing to type into before then.
+  // Providers load async; hold the box's space so the composer does not pop in.
+  if (providers === undefined) return <ChatBoxStyled aria-busy sx={{ minHeight: 112 }} data-testid='ai-composer-loading' />;
   if (!aiReady) return null;
 
   return (
     <ChatBoxStyled
-      onMouseDown={(e) => {
-        // Clicks on the padding or empty footer space land in the textarea, like every chat composer.
-        if (e.target === e.currentTarget) {
-          e.preventDefault();
-          e.currentTarget.querySelector<HTMLElement>('[role="textbox"]')?.focus();
-        }
-      }}
+      onMouseDown={(e) => focusComposer(e)}
     >
       {!isEdit && <PinnedPlan />}
       {!isEdit && queued !== undefined && (
@@ -78,14 +89,9 @@ export default function ChatBox({
       )}
       <ComposerFieldStyled
         data-testid='ai-composer-field'
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) {
-            e.preventDefault();
-            e.currentTarget.querySelector<HTMLElement>('[role="textbox"]')?.focus();
-          }
-        }}
+        onMouseDown={(e) => focusComposer(e)}
       >
-        {autocomplete && <ChatContext autocomplete={autocomplete} />}
+        <ChatContext autocomplete={autocomplete} />
         <ChatTextInput
           loading={loading}
           onSend={send}
@@ -96,7 +102,7 @@ export default function ChatBox({
         />
       </ComposerFieldStyled>
       <ComposerFooterStyled>
-        {autocomplete && <ContextAdd autocomplete={autocomplete} />}
+        <ContextAdd autocomplete={autocomplete} />
         <ModeBar />
         <Providers />
         <ContextBudget />

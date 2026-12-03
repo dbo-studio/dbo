@@ -4,6 +4,8 @@ import { useSelectedTab } from '@/hooks/useSelectedTab';
 import { useDataStore } from '@/store/dataStore/data.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import type { DataTabType, EditorTabType } from '@/types';
+import locales from '@/locales';
+import { Typography } from '@mui/material';
 import type { JSX } from 'react';
 
 export default function StatusBarPagination(): JSX.Element {
@@ -13,6 +15,7 @@ export default function StatusBarPagination(): JSX.Element {
   const updateSelectedTab = useTabStore((state) => state.updateSelectedTab);
   const toggleReRunQuery = useDataStore((state) => state.toggleReRunQuery);
   const runRawQuery = useDataStore((state) => state.runRawQuery);
+  const totalRows = useDataStore((state) => state.totalRows);
 
   const isQueryMode = selectedTab?.mode === TabMode.Query;
   const pagination = (selectedTab as DataTabType | EditorTabType | undefined)?.pagination ?? { page: 1, limit: 100 };
@@ -27,15 +30,33 @@ export default function StatusBarPagination(): JSX.Element {
     toggleReRunQuery();
   };
 
+  const total = isQueryMode ? undefined : totalRows;
+  const from = total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const to = Math.min(pagination.page * pagination.limit, total ?? 0);
+
   return (
-    <PaginationControls
-      page={pagination.page}
-      limit={pagination.limit}
-      disabled={isDataFetching}
-      canNext={!(isQueryMode && (rows?.length ?? 0) < pagination.limit)}
-      onPrev={(): void => go({ page: Math.max(1, pagination.page - 1), limit: pagination.limit })}
-      onNext={(): void => go({ page: pagination.page + 1, limit: pagination.limit })}
-      onLimit={(limit): void => go({ page: pagination.page, limit })}
-    />
+    <>
+      {total !== undefined && (
+        <Typography color='textText' variant='body2' data-testid='total-rows' noWrap sx={{ mr: 1 }}>
+          {locales.rows_range_of_total
+            .replace('{{from}}', from.toLocaleString())
+            .replace('{{to}}', to.toLocaleString())
+            .replace('{{total}}', total.toLocaleString())}
+        </Typography>
+      )}
+      <PaginationControls
+        page={pagination.page}
+        limit={pagination.limit}
+        disabled={isDataFetching}
+        canNext={
+          total === undefined
+            ? !(isQueryMode && (rows?.length ?? 0) < pagination.limit)
+            : pagination.page * pagination.limit < total
+        }
+        onPrev={(): void => go({ page: Math.max(1, pagination.page - 1), limit: pagination.limit })}
+        onNext={(): void => go({ page: pagination.page + 1, limit: pagination.limit })}
+        onLimit={(limit): void => go({ page: pagination.page, limit })}
+      />
+    </>
   );
 }

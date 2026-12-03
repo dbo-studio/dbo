@@ -234,4 +234,53 @@ test.describe("AI chat composer and message polish", () => {
       });
     });
   });
+
+  test("right-click menus copy message text and edit the composer", async ({ page, context }, testInfo) => {
+    const suffix = uniqueTestSuffix(testInfo);
+    const connectionName = `ai-ctxmenu-${suffix}`;
+    const dbPath = `/tmp/dbo-e2e-ai-ctxmenu-${suffix}.db`;
+    ensureSqliteDbFile(dbPath);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+
+    await withConnectionCleanup(page, connectionName, async () => {
+      const connectionPage = new ConnectionPage(page);
+      await page.route("**/api/ai/chat/stream", async (route) => {
+        const body = route.request().postDataJSON() as { message: string };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/x-ndjson",
+          body: ndjson([done([message("explanation", `echo: ${body.message}`)])]),
+        });
+      });
+      await clearActiveAiProfile(page);
+      await connectionPage.goto();
+      await connectionPage.waitForReady();
+      await connectionPage.setupConnection(getDbConfig("sqlite", connectionName, dbPath));
+      await openAssistant(page);
+      const composer = page.getByPlaceholder(/ask anything/i);
+
+      await test.step("Message menu copies the selected text", async () => {
+        await send(page, "menu probe");
+        const reply = page.getByText("echo: menu probe");
+        await expect(reply).toBeVisible({ timeout: 15000 });
+        // The <p> spans the row, so click on the first word, not the empty centre.
+        const onWord = { position: { x: 12, y: 10 } };
+        await reply.dblclick(onWord);
+        await reply.click({ button: "right", ...onWord });
+        await page.getByTestId("context-menu-item-copy").click();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("echo");
+      });
+
+      await test.step("Composer menu pastes and selects all", async () => {
+        await composer.click({ button: "right" });
+        await page.getByTestId("context-menu-item-paste").click();
+        await expect(composer).toHaveAttribute("data-composer-text", /echo/);
+        await composer.click({ button: "right" });
+        await page.getByTestId("context-menu-item-select-all").click();
+        await composer.click({ button: "right" });
+        await page.getByTestId("context-menu-item-cut").click();
+        await expect(composer).toHaveAttribute("data-composer-text", "");
+      });
+    });
+  });
 });

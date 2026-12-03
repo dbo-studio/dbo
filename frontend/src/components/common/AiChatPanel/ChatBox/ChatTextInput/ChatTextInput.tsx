@@ -14,13 +14,16 @@ import {
 } from '../../utils/contextOptions';
 import { useCurrentConnection } from '@/hooks';
 import { useSwitchConnection } from '@/hooks/useSwitchConnection';
+import { copyText, useTextContextMenu } from '../../TextContextMenu';
 import ContextPicker from '../ContextPicker/ContextPicker';
 import { ChatTextInputStyled } from './ChatTextInput.styled';
 import {
   composerIsEmpty,
   createInlineChip,
   deleteMentionTrigger,
-  hasChip,
+  deleteAdjacentChip,
+  ensureCaret,
+  selectAll,
   insertChipAtCaret,
   mentionAtCaret,
   readComposer,
@@ -83,15 +86,15 @@ export default function ChatTextInput({
   useLayoutEffect(() => {
     const root = editorRef.current;
     if (!root) return;
-    if (composerIsEmpty(root) && draft) {
-      lastTextRef.current = draft;
-      root.append(document.createTextNode(draft));
-    } else if (draft !== lastTextRef.current) {
+    if (draft !== lastTextRef.current || readComposer(root).text !== draft) {
+      const focused = document.activeElement === root;
       lastTextRef.current = draft;
       stripTextKeepChips(root);
       if (draft !== '') {
         root.append(document.createTextNode(draft));
       }
+      // A re-render drops the text node and the caret; put both back or the next key does nothing.
+      if (focused) ensureCaret(root);
     }
     reconcileChips(root, context.tables, context.views, locales.ai_context_remove);
     root.dataset.empty = composerIsEmpty(root) ? 'true' : 'false';
@@ -99,7 +102,10 @@ export default function ChatTextInput({
   }, [draft, context.tables, context.views]);
 
   useLayoutEffect(() => {
-    if (autoFocus) editorRef.current?.focus();
+    const root = editorRef.current;
+    if (!autoFocus || !root) return;
+    root.focus();
+    ensureCaret(root);
   }, [autoFocus]);
 
   const applyMention = (option: ContextOption) => {
@@ -123,10 +129,9 @@ export default function ChatTextInput({
     }
 
     if (option.kind === 'table' || option.kind === 'view') {
-      if (!hasChip(root, option.label)) {
-        const chip = createInlineChip(option.kind, option.label, locales.ai_context_remove);
-        insertChipAtCaret(chip);
-      }
+      // The same table can be mentioned again; the context list still keeps one copy.
+      const chip = createInlineChip(option.kind, option.label, locales.ai_context_remove);
+      insertChipAtCaret(chip);
       setMentionQuery(null);
       syncFromEditor();
       root.focus();
@@ -145,11 +150,45 @@ export default function ChatTextInput({
     lastTextRef.current = text;
   };
 
+  const insertText = (text: string): void => {
+    const sel = window.getSelection();
+    if (!text || !sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(text));
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    syncFromEditor();
+  };
+
+  const { onContextMenu, menu } = useTextContextMenu({
+    getRoot: () => editorRef.current,
+    editable: {
+      cut: () => {
+        const sel = window.getSelection();
+        copyText(sel?.toString() ?? '');
+        sel?.getRangeAt(0).deleteContents();
+        syncFromEditor();
+      },
+      paste: () => {
+        editorRef.current?.focus();
+        void navigator.clipboard.readText().then(insertText, () => undefined);
+      }
+    }
+  });
+
   const mentionOpen = mentionQuery !== null && mentionOptions.length > 0;
   const selectedOption = Math.min(activeOption, mentionOptions.length - 1);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing) return;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyA') {
+      e.preventDefault();
+      const editor = editorRef.current;
+      if (editor) selectAll(editor);
+      return;
+    }
     if (mentionOpen) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -165,6 +204,14 @@ export default function ChatTextInput({
       if (e.key === 'Escape') {
         e.preventDefault();
         setMentionQuery(null);
+        return;
+      }
+    }
+    if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'Backspace' || e.key === 'Delete')) {
+      const editor = editorRef.current;
+      if (editor && deleteAdjacentChip(editor, e.key === 'Backspace' ? 'backward' : 'forward')) {
+        e.preventDefault();
+        syncFromEditor();
         return;
       }
     }
@@ -214,7 +261,8 @@ export default function ChatTextInput({
   };
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0, position: 'relative' }}>
+    <Box sx={{ flex: '1 1 140px', minWidth: 0, position: 'relative' }}>
+      {menu}
       {mentionQuery !== null && (
         <Box sx={{ position: 'absolute', bottom: '100%', insetInlineStart: 0, zIndex: 10, mb: 1 }}>
           <ContextPicker
@@ -244,6 +292,10 @@ export default function ChatTextInput({
           const mention = mentionAtCaret(root);
           setMentionQuery(mention ? mention.query : null);
         }}
+        onFocus={() => {
+          const root = editorRef.current;
+          if (root) ensureCaret(root);
+        }}
         onClick={(e) => {
           const target = e.target as HTMLElement;
           const remove = target.closest('[data-testid="ai-context-chip-remove"]');
@@ -261,17 +313,9 @@ export default function ChatTextInput({
         }}
         onPaste={(e) => {
           e.preventDefault();
-          const text = e.clipboardData.getData('text/plain');
-          const sel = window.getSelection();
-          if (!sel || !sel.rangeCount) return;
-          const range = sel.getRangeAt(0);
-          range.deleteContents();
-          range.insertNode(document.createTextNode(text));
-          range.collapse(false);
-          sel.removeAllRanges();
-          sel.addRange(range);
-          syncFromEditor();
+          insertText(e.clipboardData.getData('text/plain'));
         }}
+        onContextMenu={onContextMenu}
         onBlur={() => setMentionQuery(null)}
       />
     </Box>

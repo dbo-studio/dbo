@@ -38,7 +38,7 @@ export default function BackgroundQueryNotice({ tabId }: { tabId: string }): JSX
   return (
     <Box
       data-testid='background-query'
-      sx={{ display: 'grid', placeItems: 'center', height: '100%', minHeight: 160, p: 2 }}
+      sx={{ display: 'grid', placeItems: 'center', flex: 1, minWidth: 0, height: '100%', minHeight: 160, p: 2 }}
     >
       <Box sx={{ textAlign: 'center', maxWidth: 420 }}>
         <CircularProgress size={22} />

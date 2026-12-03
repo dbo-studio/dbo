@@ -31,6 +31,8 @@ type (
 		Query   string           `json:"query"`
 		Data    []map[string]any `json:"data"`
 		Columns []Column         `json:"columns"`
+		// Total is the number of rows the filters match across all pages; nil when the driver does not count.
+		Total *int64 `json:"total,omitempty"`
 	}
 
 	FilterDto struct {

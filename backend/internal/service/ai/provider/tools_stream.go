@@ -110,13 +110,10 @@ func (p *BaseProvider) StreamChatWithTools(
 		return nil, nil, err
 	}
 
-	finishReason := ""
+	// Some OpenAI-compatible hosts (Qwen via AvalAI) send the calls and then
+	// finish with "stop" or an empty reason. The calls are still the turn.
+	var toolCalls []ToolCall
 	if len(accumulator.Choices) > 0 {
-		finishReason = string(accumulator.Choices[0].FinishReason)
-	}
-
-	if finishReason == "tool_calls" && len(accumulator.Choices) > 0 {
-		toolCalls := make([]ToolCall, 0, len(accumulator.Choices[0].Message.ToolCalls))
 		for _, tc := range accumulator.Choices[0].Message.ToolCalls {
 			if tc.Function.Name == "" {
 				continue
@@ -128,7 +125,9 @@ func (p *BaseProvider) StreamChatWithTools(
 				Arguments: tc.Function.Arguments,
 			})
 		}
+	}
 
+	if len(toolCalls) > 0 {
 		return &ChatResponse{
 			Role:     model.AiChatMessageRoleAssistant,
 			Content:  "",

@@ -19,7 +19,7 @@ import { CHART_TYPES, numericColumns, questionParams } from '@/core/charts/chart
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
-import { Box, Button, CircularProgress, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, FormControlLabel, InputBase, Stack, Switch, Typography } from '@mui/material';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState, type JSX } from 'react';
 
@@ -140,11 +140,12 @@ export default function ReportEditor({
     <Stack spacing={1.5} data-testid='ai-report-editor'>
       <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <FieldInput
+          {/* InputBase, not FieldInput: that adds an empty label row whose margin pushes the field off the buttons. */}
+          <InputBase
+            fullWidth
             value={edited.title}
             onChange={(event) => setEdited({ ...edited, title: event.target.value })}
             inputProps={{ 'aria-label': locales.ai_report_name, 'data-testid': 'ai-report-title' }}
-            mb={0}
           />
         </Box>
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>

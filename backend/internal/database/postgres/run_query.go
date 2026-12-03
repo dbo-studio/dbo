@@ -43,6 +43,12 @@ func (r *PostgresRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequ
 		return nil
 	})
 
+	var total int64
+
+	g.Go(func() error {
+		return conn.WithContext(gctx).Raw(r.countQuery(req, node)).Scan(&total).Error
+	})
+
 	g.Go(func() error {
 		result, err := r.columns(gctx, &node.Database, &node.Table, &node.Schema, req.Columns, true, true)
 		if err != nil {
@@ -71,24 +77,14 @@ func (r *PostgresRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequ
 		Query:   query,
 		Columns: columnListToResponse(columns),
 		Data:    queryResults,
+		Total:   &total,
 	}, nil
 }
 
-func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+func (r *PostgresRepository) fromWhere(req *dto.RunQueryRequest, node contract.DBNode) string {
 	var sb strings.Builder
 
-	selectColumns := "*"
-
-	if len(req.Columns) > 0 {
-		quoted := make([]string, len(req.Columns))
-		for i, col := range req.Columns {
-			quoted[i] = databaseCore.QuotePGIdent(col)
-		}
-
-		selectColumns = strings.Join(quoted, ", ")
-	}
-
-	_, _ = fmt.Fprintf(&sb, "SELECT %s FROM %s", selectColumns, databaseCore.QuotePGIdent(node.Table))
+	_, _ = fmt.Fprintf(&sb, "FROM %s", databaseCore.QuotePGIdent(node.Table))
 
 	if len(req.Filters) > 0 {
 		sb.WriteString(" WHERE ")
@@ -105,6 +101,30 @@ func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.Run
 			}
 		}
 	}
+
+	return sb.String()
+}
+
+// countQuery counts the rows the grid filters match, ignoring sort and page.
+func (r *PostgresRepository) countQuery(req *dto.RunQueryRequest, node contract.DBNode) string {
+	return "SELECT COUNT(*) " + r.fromWhere(req, node)
+}
+
+func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+	var sb strings.Builder
+
+	selectColumns := "*"
+
+	if len(req.Columns) > 0 {
+		quoted := make([]string, len(req.Columns))
+		for i, col := range req.Columns {
+			quoted[i] = databaseCore.QuotePGIdent(col)
+		}
+
+		selectColumns = strings.Join(quoted, ", ")
+	}
+
+	_, _ = fmt.Fprintf(&sb, "SELECT %s %s", selectColumns, r.fromWhere(req, node))
 
 	if len(req.Sorts) > 0 {
 		sb.WriteString(" ORDER BY ")

@@ -8,6 +8,7 @@ import ChatBox from '../ChatBox/ChatBox';
 import { useAiChatController } from '../hooks/useAiChatController';
 import { useMessageScroll } from '../hooks/useMessageScroll';
 import { MessagesProps } from '../types';
+import { useTextContextMenu } from '../TextContextMenu';
 import { groupTurns, toRenderBlocks } from '../utils/agentTrace';
 import ChatEmptyState from './ChatEmptyState/ChatEmptyState';
 import MessageBlock from './MessageBlock/MessageBlock';
@@ -45,10 +46,12 @@ export default function Messages({
     showScrollButton,
     setShowScrollButton,
     scrollToBottom,
+    scrollToNode,
     markUserIntent,
     handleScroll,
     onPointerDown
   } = useMessageScroll(messages);
+  const { onContextMenu, menu } = useTextContextMenu({ getRoot: () => messagesContainerRef.current });
   const blocks = useMemo(() => toRenderBlocks(messages), [messages]);
   const turns = useMemo(() => groupTurns(blocks), [blocks]);
   const lastUserIndex = useMemo(() => messages.map((message) => message.role).lastIndexOf('user'), [messages]);
@@ -94,8 +97,11 @@ export default function Messages({
       onTouchMove={markUserIntent}
       onKeyDown={markUserIntent}
       onPointerDown={onPointerDown}
+      onContextMenu={onContextMenu}
+      data-selectable
       data-testid='ai-messages'
     >
+      {menu}
       {showLoadMore && onLoadMore && (
         <LoadMoreStyled component='button' variant='caption' onClick={onLoadMore}>
           {locales.load_more}
@@ -126,7 +132,15 @@ export default function Messages({
                     />
                   </StickyComposerStyled>
                 ) : (
-                  <StickyComposerStyled data-testid='ai-sticky-user'>
+                  <StickyComposerStyled
+                    data-testid='ai-sticky-user'
+                    onClick={(event) => {
+                      if (window.getSelection()?.toString()) return;
+                      if (event.target instanceof Element && event.target.closest('button, a')) return;
+                      const turn = event.currentTarget.parentElement;
+                      if (turn) scrollToNode(turn);
+                    }}
+                  >
                     <MessageBlock block={user} baseline={undefined} showModelLabel={showModelLabel} />
                   </StickyComposerStyled>
                 ))}

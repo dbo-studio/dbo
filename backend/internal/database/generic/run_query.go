@@ -47,6 +47,11 @@ func (r *Repository) RunQuery(ctx context.Context, req *dto.RunQueryRequest) (*d
 		return nil, err
 	}
 
+	var total int64
+	if err := db.Raw("SELECT COUNT(*) " + r.fromWhere(req, namespace, table)).Scan(&total).Error; err != nil {
+		return nil, err
+	}
+
 	mapped := make(map[string]string, len(columns))
 	for _, c := range columns {
 		mapped[c.Name] = r.mapType(c.DataType)
@@ -61,18 +66,14 @@ func (r *Repository) RunQuery(ctx context.Context, req *dto.RunQueryRequest) (*d
 		Query:   query,
 		Columns: r.columnsToResponse(ctx, namespace, table, columns, req.Columns, editable),
 		Data:    rows,
+		Total:   &total,
 	}, nil
 }
 
-func (r *Repository) selectQuery(req *dto.RunQueryRequest, namespace, table string, columns []ColumnInfo) string {
-	selected := "*"
-	if len(req.Columns) > 0 {
-		selected = strings.Join(lo.Map(req.Columns, func(c string, _ int) string { return r.d.Quote(c) }), ", ")
-	}
-
+func (r *Repository) fromWhere(req *dto.RunQueryRequest, namespace, table string) string {
 	var sb strings.Builder
 
-	_, _ = fmt.Fprintf(&sb, "SELECT %s FROM %s", selected, r.qualified(namespace, table))
+	_, _ = fmt.Fprintf(&sb, "FROM %s", r.qualified(namespace, table))
 
 	if len(req.Filters) > 0 {
 		sb.WriteString(" WHERE ")
@@ -90,6 +91,19 @@ func (r *Repository) selectQuery(req *dto.RunQueryRequest, namespace, table stri
 			}
 		}
 	}
+
+	return sb.String()
+}
+
+func (r *Repository) selectQuery(req *dto.RunQueryRequest, namespace, table string, columns []ColumnInfo) string {
+	selected := "*"
+	if len(req.Columns) > 0 {
+		selected = strings.Join(lo.Map(req.Columns, func(c string, _ int) string { return r.d.Quote(c) }), ", ")
+	}
+
+	var sb strings.Builder
+
+	_, _ = fmt.Fprintf(&sb, "SELECT %s %s", selected, r.fromWhere(req, namespace, table))
 
 	order := ""
 

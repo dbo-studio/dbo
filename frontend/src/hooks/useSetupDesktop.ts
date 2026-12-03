@@ -184,9 +184,12 @@ const disableDefaultContextMenu = (): void => {
   };
 
   const preventSelectStart = (e: Event): void => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-      return;
-    }
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    // Chat questions, answers, and the composer are text the user copies.
+    const host = target instanceof HTMLElement ? target : target.parentElement;
+    if (host?.isContentEditable || host?.closest('[data-selectable]')) return;
     e.preventDefault();
   };
 

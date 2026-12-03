@@ -56,6 +56,8 @@ export type RunQueryResponseType = {
   query: string;
   data: RowType[];
   columns: ColumnType[];
+  /** Rows the filters match across all pages (table data only). */
+  total?: number;
   editable?: boolean;
   nodeId?: string;
   editableReason?: string;

@@ -1,7 +1,7 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import locales from '@/locales';
 import { useTabStore } from '@/store/tabStore/tab.store';
-import { alpha, Box, IconButton, Tooltip, Typography, useTheme } from '@mui/material';
+import { alpha, Box, darken, lighten, IconButton, Tooltip, Typography, useTheme, type Theme } from '@mui/material';
 import { type JSX, type MouseEvent, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useCopyToClipboard } from 'usehooks-ts';
@@ -11,6 +11,12 @@ import { HistoryItemStyled } from './HistoryItem.styled';
 
 function useKindColor(kind: StatementKind): string {
   const { palette } = useTheme();
+  const base = kindBase(kind, palette);
+  // The main hues are too pale to read as text on their own tint: darken in light mode, lighten in dark.
+  return palette.mode === 'dark' ? lighten(base, 0.3) : darken(base, 0.45);
+}
+
+function kindBase(kind: StatementKind, palette: Theme['palette']): string {
   switch (kind) {
     case 'read':
       return palette.info.main;
@@ -74,7 +80,7 @@ export default function HistoryItem({ history, selected, onClick, context }: His
           fontWeight: 600,
           lineHeight: 1.4,
           color,
-          bgcolor: alpha(color, 0.12)
+          bgcolor: alpha(color, 0.14)
         }}
       >
         {verb || '—'}

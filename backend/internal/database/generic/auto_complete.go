@@ -5,6 +5,8 @@ import (
 	"sync"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
+	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
+	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/samber/lo"
 	"golang.org/x/sync/errgroup"
 )
@@ -30,6 +32,13 @@ func (r *Repository) AutoComplete(ctx context.Context, req *dto.AutoCompleteRequ
 	namespaces, err := r.d.Namespaces(ctx, r.base.DB().WithContext(ctx))
 	if err != nil {
 		return nil, err
+	}
+
+	if !r.d.NamespaceIsSchema() {
+		namespaces, err = databaseCore.VisibleDatabaseNames(ctx, r.base.Cache(), r.base.Connection().ID, databaseConnection.DefaultMysqlDatabase(r.base.Connection()), namespaces)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	var (

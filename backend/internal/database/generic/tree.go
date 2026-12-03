@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
+	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/samber/lo"
 )
@@ -81,6 +83,14 @@ func (r *Repository) buildRoot(ctx context.Context) (*contract.TreeNode, error) 
 	namespaces, err := r.d.Namespaces(ctx, r.base.DB().WithContext(ctx))
 	if err != nil {
 		return nil, apperror.DriverError(err)
+	}
+
+	// SQL Server namespaces are schemas inside the connected database. ClickHouse namespaces are databases.
+	if !r.d.NamespaceIsSchema() {
+		namespaces, err = databaseCore.VisibleDatabaseNames(ctx, r.base.Cache(), conn.ID, databaseConnection.DefaultMysqlDatabase(conn), namespaces)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	for _, ns := range namespaces {

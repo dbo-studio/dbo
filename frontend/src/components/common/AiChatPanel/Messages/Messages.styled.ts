@@ -9,6 +9,8 @@ export const MessagesStyled = styled(Box)(({ theme }) => ({
   minHeight: 0,
   overflowY: 'auto',
   position: 'relative',
+  userSelect: 'text',
+  WebkitUserSelect: 'text',
   padding: `${theme.spacing(1)} ${theme.spacing(0.5)}`,
   scrollPaddingBottom: theme.spacing(2)
 }));

@@ -118,6 +118,7 @@ func (s *AiServiceImpl) runAgentLoop(
 	var (
 		finalResp *aiProvider.ChatResponse
 		traces    []model.AiChatMessage
+		nudged    bool
 	)
 
 	for round := 0; round < maxRounds; round++ {
@@ -127,6 +128,18 @@ func (s *AiServiceImpl) runAgentLoop(
 		}
 
 		if len(toolCalls) == 0 {
+			// Thinking models often stop after the thought, with no answer and no call.
+			if !nudged && (resp == nil || strings.TrimSpace(resp.Content) == "") {
+				nudged = true
+				providerReq.ExtraMessages = append(providerReq.ExtraMessages, openai.UserMessage(
+					"You stopped without answering or calling a tool. Continue: call a tool if you need the database, otherwise answer the user.",
+				))
+				continue
+			}
+
+			if resp != nil && strings.TrimSpace(resp.Content) == "" {
+				resp.Content = "I stopped before answering. Send the message again and I will continue."
+			}
 			finalResp = resp
 			break
 		}
