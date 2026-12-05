@@ -41,9 +41,7 @@ export function useTextContextMenu({ editable, getRoot }: Props): {
   };
 
   const items: MenuType[] = [
-    ...(editable
-      ? [{ name: locales.cut, action: editable.cut, disabled: !selected, closeAfterAction: true }]
-      : []),
+    ...(editable ? [{ name: locales.cut, action: editable.cut, disabled: !selected, closeAfterAction: true }] : []),
     {
       name: locales.copy,
       disabled: !selected,

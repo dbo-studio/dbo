@@ -48,15 +48,16 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
   const isSettings = tab.mode === TabMode.Settings || tab.mode === TabMode.Backup;
   const selected = selectedTabId === tab.id;
   // Same table name open from another database/schema: show where it lives.
-  const hasNameClash = useTabStore((state) =>
-    tab.mode === TabMode.Data &&
-    selectTabs(state).some(
-      (other) =>
-        other.id !== tab.id &&
-        other.mode === TabMode.Data &&
-        other.connectionId === tab.connectionId &&
-        other.name === tab.name
-    )
+  const hasNameClash = useTabStore(
+    (state) =>
+      tab.mode === TabMode.Data &&
+      selectTabs(state).some(
+        (other) =>
+          other.id !== tab.id &&
+          other.mode === TabMode.Data &&
+          other.connectionId === tab.connectionId &&
+          other.name === tab.name
+      )
   );
   const location = hasNameClash && tab.mode === TabMode.Data ? parseObjectNodeId(tab.nodeId) : undefined;
   const qualifier = location ? [location.database, location.schema].filter(Boolean).join('.') : '';

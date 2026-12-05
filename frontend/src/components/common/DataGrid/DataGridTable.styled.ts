@@ -13,8 +13,7 @@ export const TableHeader = styled('th')(({ theme }) => ({
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
-  boxSizing: 'border-box',
-
+  boxSizing: 'border-box'
 }));
 
 export const TableCell = styled('td')(({ theme }) => ({
@@ -234,7 +233,7 @@ export const SelectTableHeader = styled('th')(({ theme }) => ({
   maxWidth: '30px',
   width: '30px',
   textAlign: 'center',
-  verticalAlign: 'middle',
+  verticalAlign: 'middle'
 }));
 
 export const SortableTableHeader = styled(TableHeader)(() => ({

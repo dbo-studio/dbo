@@ -148,7 +148,8 @@ function chipTouchingCaret(range: Range, direction: 'backward' | 'forward'): HTM
     if (beside.split(ZWSP).join('') !== '') return null;
     node = direction === 'backward' ? container.previousSibling : container.nextSibling;
   } else {
-    node = direction === 'backward' ? (container.childNodes[offset - 1] ?? null) : (container.childNodes[offset] ?? null);
+    node =
+      direction === 'backward' ? (container.childNodes[offset - 1] ?? null) : (container.childNodes[offset] ?? null);
   }
 
   while (isSpacer(node)) {

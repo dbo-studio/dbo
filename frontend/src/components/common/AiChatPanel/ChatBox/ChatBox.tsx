@@ -76,21 +76,17 @@ export default function ChatBox({
 
   // Setting AI up lives in the empty state and in Settings; there is nothing to type into before then.
   // Providers load async; hold the box's space so the composer does not pop in.
-  if (providers === undefined) return <ChatBoxStyled aria-busy sx={{ minHeight: 112 }} data-testid='ai-composer-loading' />;
+  if (providers === undefined)
+    return <ChatBoxStyled aria-busy sx={{ minHeight: 112 }} data-testid='ai-composer-loading' />;
   if (!aiReady) return null;
 
   return (
-    <ChatBoxStyled
-      onMouseDown={(e) => focusComposer(e)}
-    >
+    <ChatBoxStyled onMouseDown={(e) => focusComposer(e)}>
       {!isEdit && <PinnedPlan />}
       {!isEdit && queued !== undefined && (
         <QueuedMessage message={queued} onCancel={() => setQueued(chatId, undefined)} onSendNow={onCancel} />
       )}
-      <ComposerFieldStyled
-        data-testid='ai-composer-field'
-        onMouseDown={(e) => focusComposer(e)}
-      >
+      <ComposerFieldStyled data-testid='ai-composer-field' onMouseDown={(e) => focusComposer(e)}>
         <ChatContext autocomplete={autocomplete} />
         <ChatTextInput
           loading={loading}

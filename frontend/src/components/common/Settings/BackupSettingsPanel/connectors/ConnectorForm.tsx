@@ -28,12 +28,10 @@ export default function ConnectorForm({ kind, connector, initialType, onClose, o
   const [config, setConfig] = useState<Record<string, string | number | boolean>>(connector?.config ?? {});
   const [secrets, setSecrets] = useState<Record<string, string>>({});
 
-
-  const missing =
-    spec.fields.some((f) => {
-      if (!f.required) return false;
-      return f.secret ? !secrets[f.key] && !connector?.secretsSet[f.key] : !config[f.key];
-    });
+  const missing = spec.fields.some((f) => {
+    if (!f.required) return false;
+    return f.secret ? !secrets[f.key] && !connector?.secretsSet[f.key] : !config[f.key];
+  });
 
   const request = (): ConnectorRequestType => ({ type: spec.type, name: name.trim(), config, secrets });
 
