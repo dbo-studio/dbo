@@ -1,15 +1,15 @@
 import type { FontEntry, FontFaceSpec } from './types';
 
 const ARABIC_FALLBACK = '"Vazirmatn"';
-/** Arabic + Persian letters; with this range the face can lead the stack. */
+/** Arabic + Persian letters; kept after the primary font so its vertical metrics never drive line boxes. */
 const ARABIC_UNICODE_RANGE = 'U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF';
 
 function appStack(cssFamily: string): string {
-  return `${ARABIC_FALLBACK}, "${cssFamily}", sans-serif`;
+  return `"${cssFamily}", ${ARABIC_FALLBACK}, sans-serif`;
 }
 
 function editorStack(cssFamily: string): string {
-  return `${ARABIC_FALLBACK}, "${cssFamily}", monospace`;
+  return `"${cssFamily}", ${ARABIC_FALLBACK}, monospace`;
 }
 
 function variableFaces(id: string): FontFaceSpec[] {
@@ -59,7 +59,7 @@ export const SYSTEM_UI_FONT: FontEntry = {
   id: 'system-ui',
   label: 'System UI',
   cssFamily: 'system-ui',
-  stack: `${ARABIC_FALLBACK}, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
+  stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", ${ARABIC_FALLBACK}, sans-serif`
 };
 
 export const ARABIC_FALLBACK_FONT: FontEntry = {
