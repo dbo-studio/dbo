@@ -4,7 +4,7 @@ import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import SyntaxHighlighter from '@/components/base/SyntaxHighlighter/SyntaxHighlighter';
 import locales from '@/locales';
-import { Alert, Box, Button, Chip, FormControlLabel, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Button, Chip, FormControlLabel, IconButton, Stack, Switch, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -16,7 +16,6 @@ import { monoChipSx } from './McpStatusRow/McpStatusRow.styled';
 
 export default function McpPanel() {
   const queryClient = useQueryClient();
-  const [token, setToken] = useState<string | undefined>();
   const [selectedClient, setSelectedClient] = useState<McpClientId>('claude-code');
 
   const { data: status } = useQuery({
@@ -24,10 +23,11 @@ export default function McpPanel() {
     queryFn: api.mcp.getStatus
   });
 
+  const token = status?.token;
+
   const updateMutation = useMutation({
     mutationFn: api.mcp.update,
     onSuccess: (res) => {
-      setToken(res.enabled ? res.token : undefined);
       void queryClient.invalidateQueries({ queryKey: ['mcp-status'] });
       toast.success(res.enabled ? locales.mcp_enable : locales.mcp_disable);
     },
@@ -38,9 +38,12 @@ export default function McpPanel() {
 
   const regenerateMutation = useMutation({
     mutationFn: api.mcp.regenerateToken,
-    onSuccess: (res) => {
-      setToken(res.token);
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['mcp-status'] });
       toast.success(locales.mcp_regenerate_token);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
     }
   });
 
@@ -64,9 +67,13 @@ export default function McpPanel() {
     []
   );
 
-  const handleCopyConfig = (value: string): void => {
-    void navigator.clipboard.writeText(value);
-    toast.success(locales.copied);
+  const handleCopy = async (value: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(locales.copied);
+    } catch {
+      toast.error(locales.mcp_copy_failed);
+    }
   };
 
   return (
@@ -112,7 +119,12 @@ export default function McpPanel() {
 
           {status.tokenMasked && (
             <McpStatusRow label={locales.mcp_token_label}>
-              <Chip variant='outlined' label={status.tokenMasked} sx={monoChipSx} />
+              <Chip variant='outlined' label={token ?? status.tokenMasked} sx={monoChipSx} />
+              {token && (
+                <IconButton onClick={() => void handleCopy(token)} aria-label={locales.copy}>
+                  <CustomIcon type='copy' size='xs' />
+                </IconButton>
+              )}
             </McpStatusRow>
           )}
 
@@ -143,8 +155,14 @@ export default function McpPanel() {
 
           <McpConfigSectionStyled>
             <McpConfigHeaderStyled>
-              <Box></Box>
-              <IconButton onClick={() => handleCopyConfig(selectedConfig.value)} aria-label={locales.copied}>
+              <Typography variant='caption' color='text.secondary'>
+                {token ? locales.mcp_config_ready : locales.mcp_config_placeholder}
+              </Typography>
+              <IconButton
+                disabled={!token}
+                onClick={() => void handleCopy(selectedConfig.value)}
+                aria-label={locales.copy}
+              >
                 <CustomIcon type='copy' size='xs' />
               </IconButton>
             </McpConfigHeaderStyled>
@@ -159,7 +177,11 @@ export default function McpPanel() {
       )}
 
       {status?.enabled && (
-        <Button variant='outlined' onClick={() => void regenerateMutation.mutateAsync()}>
+        <Button
+          variant='outlined'
+          disabled={regenerateMutation.isPending}
+          onClick={() => void regenerateMutation.mutateAsync()}
+        >
           {locales.mcp_regenerate_token}
         </Button>
       )}

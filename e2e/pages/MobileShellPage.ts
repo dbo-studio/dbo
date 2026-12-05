@@ -45,7 +45,10 @@ export class MobileShellPage extends BasePage {
   }
 
   get moreActionsButton(): Locator {
-    return this.page.getByRole("button", { name: "More actions" });
+    // The query screen also renders an editor toolbar "More actions" (editor-more-actions); only the header one opens the shell sheet.
+    return this.page
+      .getByRole("button", { name: "More actions" })
+      .and(this.page.locator(':not([data-testid="editor-more-actions"])'));
   }
 
   /** Controls that only make sense on desktop and must not render inside the phone shell. */

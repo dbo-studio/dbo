@@ -6,6 +6,7 @@ export type McpStatus = {
   port: number;
   proxyUrl: string;
   tokenMasked?: string;
+  token?: string;
   defaultConnectionId?: number;
   healthy: boolean;
 };

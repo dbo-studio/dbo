@@ -296,7 +296,7 @@ func NewRepository(db *gorm.DB, aiCipherKey []byte) *Repository {
 		NotificationRepo:           NewNotificationRepo(db),
 		DashboardSubscriptionRepo:  NewDashboardSubscriptionRepo(db),
 		AiProviderRepo:             NewAiProviderRepo(db, aiCipherKey),
-		McpSettingsRepo:            NewMcpSettingsRepo(db),
+		McpSettingsRepo:            NewMcpSettingsRepo(db, aiCipherKey),
 		SafeModePasswordRepo:       NewSafeModePasswordRepo(db),
 		NoSQLRecycleRepo:           NewNoSQLRecycleRepo(db),
 		TotpLoginChallengeRepo:     NewTotpLoginChallengeRepo(db),

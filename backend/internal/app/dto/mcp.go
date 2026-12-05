@@ -7,6 +7,7 @@ type (
 		Port                int    `json:"port"`
 		ProxyURL            string `json:"proxyUrl"`
 		TokenMasked         string `json:"tokenMasked,omitempty"`
+		Token               string `json:"token,omitempty"`
 		DefaultConnectionID *uint  `json:"defaultConnectionId,omitempty"`
 		Healthy             bool   `json:"healthy"`
 	}

@@ -15,11 +15,21 @@ type IMcpSettingsRepo interface {
 }
 
 type McpSettingsRepo struct {
-	db *gorm.DB
+	db        *gorm.DB
+	cipherKey []byte
 }
 
-func NewMcpSettingsRepo(db *gorm.DB) IMcpSettingsRepo {
-	return &McpSettingsRepo{db: db}
+func NewMcpSettingsRepo(db *gorm.DB, cipherKey []byte) IMcpSettingsRepo {
+	return &McpSettingsRepo{db: db, cipherKey: cipherKey}
+}
+
+// reveal fills Token from the encrypted column; rows created before it existed stay empty.
+func (r *McpSettingsRepo) reveal(s *model.McpSettings) *model.McpSettings {
+	if plain := decryptAIKey(r.cipherKey, s.TokenEnc); plain != nil {
+		s.Token = *plain
+	}
+
+	return s
 }
 
 func (r *McpSettingsRepo) FindByOwner(ctx context.Context, ownerID string) (*model.McpSettings, error) {
@@ -34,7 +44,7 @@ func (r *McpSettingsRepo) FindByOwner(ctx context.Context, ownerID string) (*mod
 		return nil, err
 	}
 
-	return &settings, nil
+	return r.reveal(&settings), nil
 }
 
 func (r *McpSettingsRepo) FindByTokenHash(ctx context.Context, tokenHash string) (*model.McpSettings, error) {
@@ -53,6 +63,17 @@ func (r *McpSettingsRepo) FindByTokenHash(ctx context.Context, tokenHash string)
 }
 
 func (r *McpSettingsRepo) Upsert(ctx context.Context, settings *model.McpSettings) (*model.McpSettings, error) {
+	if settings.Token != "" {
+		enc, err := encryptAIKey(r.cipherKey, &settings.Token)
+		if err != nil {
+			return nil, err
+		}
+
+		settings.TokenEnc = enc
+	} else {
+		settings.TokenEnc = nil
+	}
+
 	existing, err := r.FindByOwner(ctx, settings.OwnerID)
 	if err != nil {
 		return nil, err

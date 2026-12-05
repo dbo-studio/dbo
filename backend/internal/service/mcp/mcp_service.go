@@ -77,14 +77,18 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 	}
 
 	if req.Enabled {
-		token, hash, err := generateToken()
-		if err != nil {
-			return nil, err
-		}
-
 		settings.Enabled = true
 
-		settings.TokenHash = &hash
+		// Keep a readable token so toggling or reopening never forces a rotation.
+		if settings.Token == "" {
+			token, hash, err := generateToken()
+			if err != nil {
+				return nil, err
+			}
+
+			settings.Token, settings.TokenHash = token, &hash
+		}
+
 		if req.DefaultConnectionID != nil {
 			settings.DefaultConnectionID = req.DefaultConnectionID
 		}
@@ -95,11 +99,12 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 
 		status := s.buildStatus(settings)
 
-		return &dto.McpUpdateResponse{Token: token, McpStatusResponse: *status}, nil
+		return &dto.McpUpdateResponse{Token: settings.Token, McpStatusResponse: *status}, nil
 	}
 
 	settings.Enabled = false
 	settings.TokenHash = nil
+	settings.Token = ""
 
 	if _, err := s.settingsRepo.Upsert(ctx, settings); err != nil {
 		return nil, err
@@ -129,7 +134,7 @@ func (s *McpServiceImpl) RegenerateToken(ctx context.Context) (*dto.McpRegenerat
 		return nil, err
 	}
 
-	settings.TokenHash = &hash
+	settings.TokenHash, settings.Token = &hash, token
 	if _, err := s.settingsRepo.Upsert(ctx, settings); err != nil {
 		return nil, err
 	}
@@ -188,6 +193,7 @@ func (s *McpServiceImpl) buildStatus(settings *model.McpSettings) *dto.McpStatus
 		Port:                settings.Port,
 		ProxyURL:            cfg.MCPPublicURL(),
 		TokenMasked:         masked,
+		Token:               settings.Token,
 		DefaultConnectionID: settings.DefaultConnectionID,
 		Healthy:             settings.Enabled,
 	}
