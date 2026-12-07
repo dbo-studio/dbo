@@ -1,5 +1,6 @@
 import type { SqlEditorProps, SqlEditorRef } from '@/components/base/SqlEditor/types.ts';
 import { getEditorFontFamily } from '@/core/fonts';
+import { focusAssistant } from '@/hooks/useAiBridge';
 import { shortcuts, tools } from '@/core/utils';
 import locales from '@/locales';
 import { useSettingStore } from '@/store/settingStore/setting.store.ts';
@@ -43,6 +44,14 @@ export default function SqlEditor({
       keybindings: shortcuts.runQuery.monaco ?? [],
       run: (): void => onRunQuery(editorInstance.getValue()),
       label: shortcuts.runQuery.label
+    });
+
+    // Monaco binds Ctrl/Cmd+L to "expand line selection" and swallows the key before the app sees it.
+    editorInstance.addAction({
+      id: shortcuts.focusAssistant.id,
+      keybindings: shortcuts.focusAssistant.monaco ?? [],
+      run: focusAssistant,
+      label: shortcuts.focusAssistant.label
     });
 
     if (shortcuts.formatSql.monaco) {

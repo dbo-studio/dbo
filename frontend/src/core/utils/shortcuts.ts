@@ -100,6 +100,7 @@ export const webShortcuts: { [key: string]: ShortcutType } = {
     group: 'app',
     label: locales.focus_assistant,
     command: [modKey(), 'L'],
+    monaco: [KeyMod.CtrlCmd | KeyCode.KeyL],
     shortcut: (event: KeyboardEvent) => isMod(event) && !event.shiftKey && !event.altKey && event.code === 'KeyL'
   },
   toggleBottomPanel: {
@@ -258,6 +259,7 @@ export const desktopShortcuts: { [key: string]: ShortcutType } = {
     group: 'app',
     label: locales.focus_assistant,
     command: [modKey(), 'L'],
+    monaco: [KeyMod.CtrlCmd | KeyCode.KeyL],
     shortcut: (event: KeyboardEvent) => isMod(event) && !event.shiftKey && !event.altKey && event.code === 'KeyL'
   },
   toggleBottomPanel: {

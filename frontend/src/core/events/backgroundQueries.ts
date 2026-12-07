@@ -22,7 +22,7 @@ export async function storeQueryResult(tabId: string, kind: 'run' | 'raw', res: 
           editableReason: res.editableReason,
           drivingTable: res.drivingTable
         }
-      : { gridEditable: !!tab?.editable, updatableNodeId: tab?.nodeId };
+      : { gridEditable: !!tab?.editable, updatableNodeId: tab?.nodeId, totalRows: res.total };
 
   await Promise.all([
     indexedDBService.saveRows(tabId, res.data),

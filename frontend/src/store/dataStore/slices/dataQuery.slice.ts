@@ -127,7 +127,8 @@ export const createDataQuerySlice: StateCreator<
           gridEditable: meta.gridEditable,
           updatableNodeId: meta.updatableNodeId,
           editableReason: meta.editableReason,
-          drivingTable: meta.drivingTable
+          drivingTable: meta.drivingTable,
+          totalRows: meta.totalRows
         },
         undefined,
         'updateGridMeta'
@@ -179,7 +180,9 @@ export const createDataQuerySlice: StateCreator<
         await get().clearGridChanges();
         await get().updateGridMeta({
           gridEditable: tab.editable,
-          updatableNodeId: tab.nodeId
+          updatableNodeId: tab.nodeId,
+          // This tab's own last count (a tab switch clears it): keeps it on screen while the new one loads.
+          totalRows: get().totalRows
         });
 
         const answer = await withSafeModeRetry((confirmed) => execute(!!confirmed));
@@ -201,6 +204,12 @@ export const createDataQuerySlice: StateCreator<
         const res = answer;
         useTabStore.getState().updateQuery(res.query, tab.id);
 
+        await get().updateGridMeta({
+          gridEditable: tab.editable,
+          updatableNodeId: tab.nodeId,
+          totalRows: res.total
+        });
+
         await Promise.all([
           get().updateRows(res.data),
           get().updateColumns(res.columns),
@@ -214,8 +223,7 @@ export const createDataQuerySlice: StateCreator<
         set(
           {
             lastQueryResult: summary,
-            queryPaginated: false,
-            totalRows: res.total
+            queryPaginated: false
           },
           undefined,
           'runQuerySuccess'

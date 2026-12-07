@@ -37,7 +37,8 @@ const createDataStore = (paneId: PaneId | 'scoped'): StoreApi<DataState> =>
               gridEditable: false,
               updatableNodeId: undefined,
               editableReason: undefined,
-              drivingTable: undefined
+              drivingTable: undefined,
+              totalRows: undefined
             },
             undefined,
             'clearGridMetaBeforeLoad'
@@ -83,7 +84,8 @@ const createDataStore = (paneId: PaneId | 'scoped'): StoreApi<DataState> =>
                   gridEditable: dbGridMeta.gridEditable,
                   updatableNodeId: dbGridMeta.updatableNodeId,
                   editableReason: dbGridMeta.editableReason,
-                  drivingTable: dbGridMeta.drivingTable
+                  drivingTable: dbGridMeta.drivingTable,
+                  totalRows: dbGridMeta.totalRows
                 },
                 undefined,
                 'loadGridMeta'

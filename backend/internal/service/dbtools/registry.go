@@ -314,10 +314,6 @@ func (r *Registry) listConnections(ctx context.Context) (string, error) {
 
 	list := make([]connInfo, 0, len(*connections))
 	for _, c := range *connections {
-		if !c.IsActive {
-			continue
-		}
-
 		list = append(list, connInfo{
 			ID:   c.ID,
 			Name: c.Name,

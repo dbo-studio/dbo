@@ -3,7 +3,7 @@ import { TabMode } from '@/core/enums';
 import { openSettings } from '@/core/settings/openSettings';
 import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useResponsiveSidebar, useShortcut } from '@/hooks';
-import { useAiBridge } from '@/hooks/useAiBridge';
+import { focusAssistant, useAiBridge } from '@/hooks/useAiBridge';
 import { useDesktopMenu } from '@/hooks/useDesktopMenu';
 import { useDesktopOpenFiles } from '@/hooks/useDesktopOpenFiles';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
@@ -48,15 +48,7 @@ export default function Layout(): JSX.Element {
     openAssistant(0);
   });
 
-  useShortcut(shortcuts.focusAssistant, () => {
-    if (!useSettingStore.getState().ui.agentWorkspaceOpen) {
-      openAssistant(0);
-    }
-    // The panel may mount on this frame; focus once it is in the DOM.
-    window.requestAnimationFrame(() => {
-      document.querySelector<HTMLTextAreaElement>('[data-testid="ai-chat-input"]')?.focus();
-    });
-  });
+  useShortcut(shortcuts.focusAssistant, focusAssistant);
 
   // The workspace needs a connection and the desktop layout: in the overlay
   // layout the panels are modal drawers that would trap focus behind it.

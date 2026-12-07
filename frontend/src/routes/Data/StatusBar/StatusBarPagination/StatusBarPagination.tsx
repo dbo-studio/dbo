@@ -37,11 +37,21 @@ export default function StatusBarPagination(): JSX.Element {
   return (
     <>
       {total !== undefined && (
-        <Typography color='textText' variant='body2' data-testid='total-rows' noWrap sx={{ mr: 1 }}>
-          {locales.rows_range_of_total
-            .replace('{{from}}', from.toLocaleString())
-            .replace('{{to}}', to.toLocaleString())
-            .replace('{{total}}', total.toLocaleString())}
+        <Typography
+          variant='body2'
+          data-testid='total-rows'
+          noWrap
+          sx={{
+            mr: 0.5,
+            color: 'text.disabled',
+            fontVariantNumeric: 'tabular-nums',
+            '& b': { color: 'text.secondary', fontWeight: 500 }
+          }}
+        >
+          {locales.rows_range_of_total.split(/(\{\{\w+\}\})/).map((part) => {
+            const value = { '{{from}}': from, '{{to}}': to, '{{total}}': total }[part];
+            return value === undefined ? part : <b key={part}>{value.toLocaleString()}</b>;
+          })}
         </Typography>
       )}
       <PaginationControls

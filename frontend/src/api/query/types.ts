@@ -44,6 +44,8 @@ export type GridMetaType = {
   updatableNodeId?: string;
   editableReason?: string;
   drivingTable?: string;
+  /** Rows the filters match across all pages (table data only); cached so a tab switch keeps its own count. */
+  totalRows?: number;
 };
 
 export type AutoCompleteRequestType = {

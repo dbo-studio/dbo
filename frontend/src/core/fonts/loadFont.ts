@@ -14,13 +14,22 @@ function isVariableWeight(weight: string): boolean {
 }
 
 async function loadFace(cssFamily: string, face: FontFaceSpec): Promise<void> {
-  const fontFace = new FontFace(cssFamily, `url(${fontUrl(face.path)})`, {
+  // Fetch the bytes ourselves: WebKitGTK refuses font loads from the packaged app's custom
+  // scheme (tauri://) because font requests are CORS-mode, so url() sources silently fall back.
+  const response = await fetch(fontUrl(face.path));
+  if (!response.ok) {
+    throw new Error(`Failed to load font ${face.path}: ${response.status}`);
+  }
+  
+  const fontFace = new FontFace(cssFamily, await response.arrayBuffer(), {
     weight: face.weight,
     style: face.style ?? 'normal',
     display: 'swap',
     ...(face.unicodeRange ? { unicodeRange: face.unicodeRange } : {})
   });
+
   const loaded = await fontFace.load();
+
   document.fonts.add(loaded);
 }
 

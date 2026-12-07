@@ -19,6 +19,18 @@ const actionPrompt = (action: AiSelectionAction, subject: string): string =>
     fix: `Fix the errors in this ${subject}.`
   })[action];
 
+/** Open the assistant panel (unless the agent workspace is up) and put the caret in its composer. */
+export function focusAssistant(): void {
+  const { ui, updateUI } = useSettingStore.getState();
+  if (!ui.agentWorkspaceOpen) {
+    updateUI({ sidebar: { ...ui.sidebar, showRight: true, rightSidebarTab: 0 } });
+  }
+  // The panel may mount on this frame; focus once it is in the DOM.
+  window.requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('[data-testid="ai-chat-input"]')?.focus();
+  });
+}
+
 export function useAiBridge() {
   const setBridgeRequest = useAiStore((s) => s.setBridgeRequest);
   const updateContext = useAiStore((s) => s.updateContext);

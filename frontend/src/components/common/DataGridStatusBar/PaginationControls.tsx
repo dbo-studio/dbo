@@ -59,8 +59,7 @@ export default function PaginationControls({
         display: 'flex',
         alignItems: 'center',
         flexShrink: 0,
-        justifyContent: 'flex-end',
-        width: isMobile ? 'auto' : 208
+        justifyContent: 'flex-end'
       }}
     >
       <IconButton
