@@ -23,6 +23,7 @@ export default function InlineQuery() {
 
   const updateSelectedTab = useTabStore((state) => state.updateSelectedTab);
   const runQuery = useDataStore((state) => state.runQuery);
+  const isDataFetching = useDataStore((state) => state.isDataFetching);
 
   const handleUpdateQuery = useCallback(
     (v: string) => {
@@ -38,6 +39,7 @@ export default function InlineQuery() {
 
   const handleRunQuery = useCallback(
     async (query?: string) => {
+      if (useDataStore.getState().isDataFetching) return;
       if (query !== undefined) handleUpdateQuery(query);
       await runQuery();
     },
@@ -65,6 +67,7 @@ export default function InlineQuery() {
         variant='contained'
         data-testid='inline-query-run'
         aria-label='Run inline query'
+        disabled={isDataFetching}
         onClick={() => void handleRunQuery(value)}
       >
         <CustomIcon type='check' size='s' />

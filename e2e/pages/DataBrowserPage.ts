@@ -172,7 +172,7 @@ export class DataBrowserPage extends BasePage {
     await row.click();
   }
 
-  async runInlineQuery(condition: string): Promise<void> {
+  async setInlineQuery(condition: string): Promise<void> {
     const inline = this.page.getByTestId("inline-query");
     await expect(inline).toBeVisible({ timeout: 10000 });
     const editor = inline.locator(".monaco-editor").first();
@@ -245,7 +245,10 @@ export class DataBrowserPage extends BasePage {
         { timeout: 10000 },
       )
       .toBe(condition);
+  }
 
+  async runInlineQuery(condition: string): Promise<void> {
+    await this.setInlineQuery(condition);
     await waitForResponseDuring(
       this.page,
       apiRoute.queryFetch,

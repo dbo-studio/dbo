@@ -128,10 +128,16 @@ func (i IQueryServiceImpl) Run(ctx context.Context, req *dto.RunQueryRequest) (*
 		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
 	}
 
-	if inline := strings.TrimSpace(lo.FromPtr(req.InlineQuery)); inline != "" {
+	inline := strings.TrimSpace(lo.FromPtr(req.InlineQuery))
+	if inline != "" {
 		filter, err := databaseContract.ParseInlineQueryPredicate(inline)
 		if err != nil {
-			return nil, apperror.BadRequest(apperror.ErrInvalidInlineQuery)
+			// Injection stays a hard rejection. A bad predicate is a result row, same as a raw query error.
+			if strings.Contains(err.Error(), "not allowed") {
+				return nil, apperror.BadRequest(apperror.ErrInvalidInlineQuery)
+			}
+
+			return queryFailure(inline, err), nil
 		}
 
 		if err := filter.Validate(); err != nil {
@@ -156,7 +162,30 @@ func (i IQueryServiceImpl) Run(ctx context.Context, req *dto.RunQueryRequest) (*
 		return nil, err
 	}
 
-	return repo.RunQuery(ctx, req)
+	result, err := repo.RunQuery(ctx, req)
+	if err != nil && apperror.Resolve(err) == nil && !apperror.IsCanceled(err) {
+		return queryFailure(inline, err), nil
+	}
+
+	return result, err
+}
+
+// queryFailure is the raw-query error shape: the database message is a result row, not an HTTP error toast.
+func queryFailure(query string, err error) *dto.RunQueryResponse {
+	return &dto.RunQueryResponse{
+		Query: query,
+		Columns: []databaseContract.Column{
+			{Name: "Query", Type: "Varchar", MappedType: "string", IsActive: true},
+			{Name: "Message", Type: "Varchar", MappedType: "string", IsActive: true},
+			{Name: "Duration", Type: "Varchar", MappedType: "string", IsActive: true},
+		},
+		Data: []map[string]any{{
+			"dbo_index": 0,
+			"Query":     query,
+			"Message":   err.Error(),
+			"Duration":  "0",
+		}},
+	}
 }
 
 func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error) {
