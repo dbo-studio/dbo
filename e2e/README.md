@@ -130,6 +130,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Connection SSL           | `pg/connection-ssl.spec.ts`                   | SSL tab UI + Require on sample-pgsql-ssl + bad CA fail  |
 | Connection URI import    | `pg/connection-uri.spec.ts`                   | Paste URI → fields/SSL; save strips password; connect   |
 | Data grid typed cells    | `shared/data-grid-typed-cells.spec.ts`        | MySQL+PG; SQLite n/a (no typed editors yet)             |
+| Grid time zone           | `pg/grid-time-zone.spec.ts`                   | datetimes that carry an offset paint in UTC / Asia/Tehran; editing keeps the stored value |
 | Data grid FK autocomplete| `shared/data-grid-fk-autocomplete.spec.ts`    | PG+MySQL+SQLite single-col pick/paste; SQLite composite fill; NOT NULL hides NULL |
 | Saved / history          | `shared/saved-history.spec.ts`                | history, save, run, copy on PG + MySQL                  |
 | Command palette          | `sqlite/command-palette.spec.ts`              | Alt+K open/toggle/Escape, filter + empty state, arrows + Enter, New editor, Open settings, object search opens data tab |

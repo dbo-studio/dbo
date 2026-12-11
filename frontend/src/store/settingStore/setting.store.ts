@@ -57,6 +57,7 @@ export const useSettingStore: UseBoundStore<StoreApi<SettingState>> = create<Set
           version: '',
           release: undefined,
           backgroundAfterSeconds: 10,
+          displayTimeZone: 'stored',
           keepRunningInBackground: true,
           notifications: {
             enabled: true,

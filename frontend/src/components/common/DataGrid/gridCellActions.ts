@@ -51,12 +51,12 @@ export function selectionToText(
   const { cellRange, selectedRows } = state;
   if (isMultiCellRange(cellRange)) {
     const { r1, r2 } = normalizeRange(cellRange);
-    return serializeCellsForClipboard(rows.slice(r1, r2 + 1), rangeColumnNames(cellRange), format);
+    return serializeCellsForClipboard(rows.slice(r1, r2 + 1), rangeColumnNames(cellRange), format, state.columns ?? []);
   }
   if (selectedRows.length === 0) return null;
   const last = selectedRows[selectedRows.length - 1];
   if (selectedRows.length === 1 && last.selectedColumn) {
-    return serializeCellsForClipboard([last.row], [last.selectedColumn], format);
+    return serializeCellsForClipboard([last.row], [last.selectedColumn], format, state.columns ?? []);
   }
   const dataColumns = (state.columns ?? []).filter((c) => tableColumnNames.includes(c.name));
   return serializeRowsForClipboard(

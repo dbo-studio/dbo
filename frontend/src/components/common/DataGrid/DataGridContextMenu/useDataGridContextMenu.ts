@@ -127,7 +127,7 @@ export function useDataGridContextMenu(target: DataGridContextTarget | null): Me
     if (!isMultiCellRange(cellRange)) return '';
     const allRows = useDataStore.getState().rows ?? [];
     const { r1, r2 } = normalizeRange(cellRange);
-    return serializeCellsForClipboard(allRows.slice(r1, r2 + 1), rangeColumnNames(cellRange), format);
+    return serializeCellsForClipboard(allRows.slice(r1, r2 + 1), rangeColumnNames(cellRange), format, columns);
   };
 
   const applyFilter = (operator: string, value: string): void => {

@@ -26,6 +26,7 @@ export type DataGridTableCellProps = {
   searchTerm?: string;
   isSearchMatch?: boolean;
   isCurrentMatch?: boolean;
+  displayTimeZone?: string;
 };
 
 export type DataGridTableRowProps = {

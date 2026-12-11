@@ -130,6 +130,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `pg/data-browser.spec.ts`
 - `pg/data-grid-context-menus.spec.ts`
 - `pg/export-scope.spec.ts`
+- `pg/grid-time-zone.spec.ts`
 - `pg/import-export.spec.ts`
 - `pg/object-form-generated-column.spec.ts`
 - `pg/object-form-multi-column-fk.spec.ts`

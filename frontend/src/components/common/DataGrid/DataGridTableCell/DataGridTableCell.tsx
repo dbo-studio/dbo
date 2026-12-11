@@ -4,6 +4,7 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import DateTimePicker from '@/components/base/DateTimePicker/DateTimePicker';
 import { nextBooleanCellValue, parseBooleanCellValue } from '@/core/utils/dataGrid';
 import { formatCellDisplayValue, isComplexMappedType, valueToEditorString } from '@/core/utils/dataValue';
+import locales from '@/locales';
 import {
   CellContainer,
   CellContent,
@@ -33,15 +34,21 @@ export const DataGridTableCell = memo(
     editable,
     searchTerm,
     isSearchMatch,
-    isCurrentMatch
+    isCurrentMatch,
+    displayTimeZone = 'stored'
   }: DataGridTableCellProps): JSX.Element {
     const mappedType = column?.mappedType ?? 'string';
     const isNull = value === null || value === undefined;
     const isComplex =
       isComplexMappedType(mappedType) ||
       (typeof value === 'object' && value !== null && !Array.isArray(value) && '__dbo' in value);
-    const displayValue = formatCellDisplayValue(value, column);
+    const displayValue = formatCellDisplayValue(value, column, displayTimeZone);
     const editorString = valueToEditorString(value);
+    const title = isComplex
+      ? displayValue
+      : displayValue === editorString
+        ? editorString
+        : locales.grid_time_zone_stored_value.replace('{value}', editorString);
     const isFkPicker = isForeignKeyPickerColumn(column);
     const cellTestId = isFkPicker ? 'grid-cell-fk-value' : 'grid-cell';
     const [fkLookupOpen, setFkLookupOpen] = useState(false);
@@ -302,8 +309,8 @@ export const DataGridTableCell = memo(
       );
 
     return (
-      <CellContainer onClick={handleCellClick} className={cellClassName} data-testid={cellTestId}>
-        <CellContent title={isComplex ? displayValue : editorString}>{content}</CellContent>
+      <CellContainer onClick={handleCellClick} className={cellClassName} data-testid={cellTestId} title={title}>
+        <CellContent>{content}</CellContent>
       </CellContainer>
     );
   },
@@ -324,7 +331,9 @@ export const DataGridTableCell = memo(
       prevProps.editable === nextProps.editable &&
       prevProps.searchTerm === nextProps.searchTerm &&
       prevProps.isSearchMatch === nextProps.isSearchMatch &&
-      prevProps.isCurrentMatch === nextProps.isCurrentMatch
+      prevProps.isCurrentMatch === nextProps.isCurrentMatch &&
+      prevProps.displayTimeZone === nextProps.displayTimeZone &&
+      prevProps.column?.type === nextProps.column?.type
     );
   }
 );

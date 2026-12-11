@@ -123,6 +123,17 @@ export class SettingsPage extends BasePage {
     }
   }
 
+  async selectDisplayTimeZone(name: string): Promise<void> {
+    await this.navigateTo("General");
+    const root = this.page.getByTestId("settings-timezone");
+    await expect(root).toBeVisible({ timeout: 10000 });
+    const input = root.locator("input");
+    await input.click();
+    await input.fill(name);
+    await this.page.getByRole("option", { name, exact: true }).click();
+    await expect(root).toContainText(name);
+  }
+
   async expectMemberSettingsScope(): Promise<void> {
     await expect(this.aiMenuItem).toBeVisible({ timeout: 10000 });
     await expect(this.administrationMenuItem).toHaveCount(0);

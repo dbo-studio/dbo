@@ -1,7 +1,7 @@
 import type { MenuType } from '@/components/base/ContextMenu/types';
 import { PgsqlSorts } from '@/core/constants';
 import locales from '@/locales';
-import { cellValueForFilter, serializeRowsForClipboard } from '../clipboard';
+import { cellClipboardText, cellValueForFilter, serializeRowsForClipboard } from '../clipboard';
 import { filterOperator } from '../contextMenuUtils';
 import type { DataGridMenuDeps } from '../menuBuildTypes';
 
@@ -51,7 +51,7 @@ export function buildSingleCellMenuItems(deps: DataGridMenuDeps): MenuType[] {
           closeAfterAction: true,
           action: (): void => {
             if (focusedRow && focusedColumnName) {
-              copyText(cellValueForFilter(focusedRow[focusedColumnName]));
+              copyText(cellClipboardText(focusedRow[focusedColumnName], focusedColumn));
             }
           }
         },
