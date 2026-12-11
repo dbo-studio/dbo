@@ -66,7 +66,10 @@ export function defineBackupUiTests(engine: DbEngine): void {
 
           await test.step("History lists the backup with its note", async () => {
             await expect(backup.historyRows()).toHaveCount(1);
+            await expect(page.getByTestId("backup-history-taken")).toBeVisible();
+            await expect(page.getByTestId("backup-history-uploaded")).toHaveCount(0);
             await expect(page.getByText("ui note")).toBeVisible();
+            await expect(page.getByText("Taken", { exact: true })).toBeVisible();
             await expect(
               page.getByText(/Native tool: |Basic \(built-in\)/),
             ).toBeVisible();
@@ -99,6 +102,17 @@ export function defineBackupUiTests(engine: DbEngine): void {
               await backup.closeProgress();
             });
           }
+
+          await test.step("Delete removes the backup from history", async () => {
+            await page.getByRole("button", { name: "Delete", exact: true }).click();
+            await page
+              .getByRole("button", { name: "Delete", exact: true })
+              .last()
+              .click();
+            await expect(
+              page.getByText("No backups yet", { exact: true }),
+            ).toBeVisible();
+          });
         } finally {
           if (engine === "sqlite") {
             cleanupImportExportSqlite(pages);

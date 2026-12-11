@@ -19,6 +19,7 @@ const endpoint = {
   restore: (): string => '/backups/restore',
   upload: (): string => '/backups/upload',
   history: (): string => '/backups/history',
+  remove: (id: number): string => `/backups/${id}`,
   download: (id: number): string => `/backups/${id}/download`,
   verify: (id: number): string => `/backups/${id}/verify`,
   drill: (id: number): string => `/backups/${id}/drill`,
@@ -58,6 +59,10 @@ export const upload = async (connectionId: number, file: File, note?: string): P
 
 export const history = async (connectionId: number): Promise<BackupArtifactType[]> => {
   return (await api.get<{ data: BackupArtifactType[] }>(endpoint.history(), { params: { connectionId } })).data.data;
+};
+
+export const remove = async (id: number): Promise<void> => {
+  await api.delete(endpoint.remove(id));
 };
 
 export const download = async (id: number): Promise<Blob> => {

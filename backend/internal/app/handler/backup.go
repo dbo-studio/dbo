@@ -74,6 +74,15 @@ func (h BackupHandler) History(c fiber.Ctx) error {
 	return response.SuccessBuilder().WithData(result).Send(c)
 }
 
+func (h BackupHandler) Delete(c fiber.Ctx) error {
+	if err := h.service.Delete(c, fiber.Params[uint](c, "id")); err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().Send(c)
+}
+
 func (h BackupHandler) Download(c fiber.Ctx) error {
 	req := &dto.BackupDownloadRequest{ID: fiber.Params[uint](c, "id")}
 

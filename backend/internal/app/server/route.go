@@ -269,6 +269,7 @@ func (r *Server) routing() {
 	backup.Post("/:id/verify", r.handlers.Backup.Verify)
 	backup.Post("/:id/drill", r.handlers.Backup.Drill)
 	backup.Get("/:id/download", r.handlers.Backup.Download)
+	backup.Delete("/:id", r.handlers.Backup.Delete)
 
 	schedules := api.Group("backup-schedules")
 	schedules.Get("/", r.handlers.BackupSchedule.List)

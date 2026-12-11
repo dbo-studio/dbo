@@ -9,6 +9,7 @@ import { openSettings } from '@/core/settings/openSettings';
 import { isMongoDriver, isMysqlDriver, isPostgresDriver } from '@/core/db/connectionAliases';
 import { tools } from '@/core/utils/tools';
 import locales from '@/locales';
+import { useConfirmModalStore } from '@/store/confirmModal/confirmModal.store';
 import type { ConnectionType } from '@/types';
 import { Box, Button, Chip, IconButton, InputBase, Switch, Tooltip, Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +17,14 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { type ChangeEvent, type JSX, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { JobProgressModal } from '../../../JobProgressModal/JobProgressModal';
-import { CardRowMainStyled, CardRowStyled, CardStyled, SectionActionsStyled } from '../../BackupPanel.styled';
+import {
+  CardRowIconStyled,
+  CardRowMainStyled,
+  CardRowStyled,
+  CardStyled,
+  SectionActionsStyled,
+  SectionHeadStyled
+} from '../../BackupPanel.styled';
 import { FormGroup } from '../../FormGroup/FormGroup';
 import { FormRow } from '../../FormRow';
 import PassphraseInput from '../../PassphraseInput';
@@ -45,6 +53,7 @@ export default function ConnectionBackups({
   onScopeChange: (scope: Scope) => void;
 }): JSX.Element {
   const queryClient = useQueryClient();
+  const confirm = useConfirmModalStore((s) => s.danger);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isPostgres = isPostgresDriver(connection.type);
   const isMongo = isMongoDriver(connection.type);
@@ -73,7 +82,29 @@ export default function ConnectionBackups({
   }, []);
   const historyKey = ['backups', connection.id];
   const { data: history = [] } = useQuery({ queryKey: historyKey, queryFn: () => api.backup.history(connection.id) });
-  const refresh = (): void => void queryClient.invalidateQueries({ queryKey: historyKey });
+  const historySize = history.reduce((sum, artifact) => sum + Math.max(0, artifact.size), 0);
+  const historyUsage =
+    history.length === 1
+      ? locales.backup_history_usage_one.replace('{size}', formatSize(historySize))
+      : locales.backup_history_usage
+          .replace('{count}', String(history.length))
+          .replace('{size}', formatSize(historySize));
+  const historyGroups = [
+    {
+      key: 'taken' as const,
+      title: locales.backup_history_taken,
+      items: history.filter((a) => a.method !== 'uploaded')
+    },
+    {
+      key: 'uploaded' as const,
+      title: locales.backup_history_uploaded,
+      items: history.filter((a) => a.method === 'uploaded')
+    }
+  ].filter((group) => group.items.length > 0);
+  const refresh = (): void => {
+    void queryClient.invalidateQueries({ queryKey: historyKey });
+    void queryClient.invalidateQueries({ queryKey: ['backup-runs'] });
+  };
   const track = (jobId: number, title: string): void => setProgress({ jobId: String(jobId), title });
 
   const handleSelectFolder = async (): Promise<void> => {
@@ -124,6 +155,20 @@ export default function ConnectionBackups({
     } catch {
       toast.error(locales.download_failed);
     }
+  };
+
+  const handleDelete = (artifact: BackupArtifactType): void => {
+    confirm(locales.backup_delete_title, locales.backup_delete_confirm, () => {
+      void (async (): Promise<void> => {
+        try {
+          await api.backup.remove(artifact.id);
+          toast.success(locales.backup_deleted);
+          refresh();
+        } catch {
+          /* the api layer already toasted */
+        }
+      })();
+    });
   };
 
   const handleVerify = async (artifact: BackupArtifactType): Promise<void> => {
@@ -210,48 +255,97 @@ export default function ConnectionBackups({
         </Box>
       </FormGroup>
 
-      <Typography variant='subtitle2' color='textTitle'>
-        {locales.backup_history}
-      </Typography>
+      <SectionHeadStyled>
+        <Typography variant='subtitle2' color='textTitle'>
+          {locales.backup_history}
+        </Typography>
+        {history.length > 0 && (
+          <Typography variant='caption' color='textSecondary' sx={{ marginLeft: 'auto' }}>
+            {historyUsage}
+          </Typography>
+        )}
+      </SectionHeadStyled>
       {history.length === 0 ? (
         <CardStyled>
           <EmptyState icon='backup' title={locales.backup_empty} />
         </CardStyled>
       ) : (
         <CardStyled>
-          {history.map((artifact) => (
-            <CardRowStyled key={artifact.id} data-testid={`backup-artifact-${artifact.id}`}>
-              <CardRowMainStyled>
-                <Typography variant='body2' color='textTitle' noWrap>
-                  {formatDate(artifact.startedAt)} · {formatSize(artifact.size)}
-                  {artifact.note ? ` · ${artifact.note}` : ''}
-                </Typography>
-                <Typography
-                  variant='caption'
-                  color={artifact.status === 'failed' ? 'error' : 'textSecondary'}
-                  noWrap
-                  component='p'
-                >
-                  {artifact.status === 'failed' ? artifact.error : methodLabel(artifact)}
-                </Typography>
-              </CardRowMainStyled>
-              {artifact.encrypted && <Chip label={locales.backup_encrypted} />}
-              {artifact.remoteStatus === 'uploaded' && <Chip color='success' label={locales.backup_remote_uploaded} />}
-              {artifact.remoteStatus === 'failed' && (
-                <Chip color='error' label={locales.backup_remote_failed} title={artifact.remoteError} />
-              )}
-              {artifact.status === 'completed' && (
-                <>
-                  <Button onClick={() => void handleVerify(artifact)}>{locales.backup_verify}</Button>
-                  <Button onClick={() => void handleDownload(artifact)}>{locales.backup_download}</Button>
-                  {canWrite && (
-                    <Button color='error' onClick={() => setRestoreTarget(artifact)}>
-                      {locales.backup_restore_action}
-                    </Button>
-                  )}
-                </>
-              )}
-            </CardRowStyled>
+          {historyGroups.map((group) => (
+            <Box key={group.key} data-testid={`backup-history-${group.key}`}>
+              <Typography variant='caption' color='textSecondary' component='p' sx={{ pt: 1.5 }}>
+                {group.title} ({group.items.length})
+              </Typography>
+              {group.items.map((artifact) => {
+                const uploaded = artifact.method === 'uploaded';
+                return (
+                  <CardRowStyled
+                    key={artifact.id}
+                    data-testid={`backup-artifact-${artifact.id}`}
+                    sx={(theme) => ({
+                      borderLeft: `2px solid ${uploaded ? theme.palette.text.disabled : theme.palette.primary.main}`,
+                      paddingLeft: theme.spacing(1)
+                    })}
+                  >
+                    <CardRowIconStyled>
+                      <CustomIcon type={uploaded ? 'upload' : 'backup'} />
+                    </CardRowIconStyled>
+                    <CardRowMainStyled>
+                      <Typography variant='body2' color='textTitle' noWrap>
+                        {artifact.note || artifact.fileName}
+                      </Typography>
+                      <Typography variant='caption' color='textSecondary' noWrap component='p'>
+                        {formatDate(artifact.startedAt)} · {formatSize(artifact.size)} · {methodLabel(artifact)}
+                        {artifact.database ? ` · ${artifact.database}` : ''}
+                      </Typography>
+                      {artifact.note && (
+                        <Typography variant='caption' color='textSecondary' noWrap component='p'>
+                          {artifact.fileName}
+                        </Typography>
+                      )}
+                      {artifact.status === 'failed' && (
+                        <Typography variant='caption' color='error' noWrap component='p'>
+                          {artifact.error}
+                        </Typography>
+                      )}
+                    </CardRowMainStyled>
+                    <Chip
+                      variant={uploaded ? 'outlined' : 'filled'}
+                      label={uploaded ? locales.backup_method_uploaded : locales.backup_origin_taken}
+                    />
+                    {artifact.status === 'failed' && <Chip color='error' label={locales.backup_status_failed} />}
+                    {artifact.status === 'running' && <Chip label={locales.backup_status_running} />}
+                    {artifact.encrypted && <Chip label={locales.backup_encrypted} />}
+                    {artifact.remoteStatus === 'uploaded' && (
+                      <Chip color='success' label={locales.backup_remote_uploaded} />
+                    )}
+                    {artifact.remoteStatus === 'failed' && (
+                      <Chip color='error' label={locales.backup_remote_failed} title={artifact.remoteError} />
+                    )}
+                    {artifact.status === 'completed' && (
+                      <>
+                        <Button onClick={() => void handleVerify(artifact)}>{locales.backup_verify}</Button>
+                        <Button onClick={() => void handleDownload(artifact)}>{locales.backup_download}</Button>
+                        {canWrite && (
+                          <Button color='error' onClick={() => setRestoreTarget(artifact)}>
+                            {locales.backup_restore_action}
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    {artifact.status !== 'running' && (
+                      <Button
+                        color='error'
+                        data-testid={`backup-delete-${artifact.id}`}
+                        onClick={() => handleDelete(artifact)}
+                      >
+                        {locales.delete}
+                      </Button>
+                    )}
+                  </CardRowStyled>
+                );
+              })}
+            </Box>
           ))}
         </CardStyled>
       )}
