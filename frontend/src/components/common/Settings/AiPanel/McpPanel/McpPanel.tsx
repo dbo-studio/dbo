@@ -29,7 +29,26 @@ export default function McpPanel() {
     mutationFn: api.mcp.update,
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ['mcp-status'] });
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
       toast.success(res.enabled ? locales.mcp_enable : locales.mcp_disable);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    }
+  });
+
+  const rebindMutation = useMutation({
+    mutationFn: api.mcp.rebind,
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['mcp-status'] });
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(locales.mcp_find_port);
     },
     onError: (error: Error) => {
       toast.error(error.message);
@@ -130,8 +149,18 @@ export default function McpPanel() {
 
           {!status.healthy && status.enabled && (
             <Alert severity='warning' sx={{ py: 0.5 }}>
-              {locales.mcp_unhealthy_hint}
+              {status.error || locales.mcp_unhealthy_hint}
             </Alert>
+          )}
+
+          {status.enabled && !!status.error && (
+            <Button
+              variant='outlined'
+              disabled={rebindMutation.isPending}
+              onClick={() => void rebindMutation.mutateAsync()}
+            >
+              {locales.mcp_find_port}
+            </Button>
           )}
         </McpSectionStyled>
       )}

@@ -477,6 +477,7 @@
   "mcp_proxy_label": "Proxy",
   "mcp_token_label": "Token",
   "mcp_unhealthy_hint": "MCP server is not healthy. Try disabling and enabling again.",
+  "mcp_find_port": "Find a new port",
   "mcp_copy_config": "Copy Cursor config",
   "mcp_client_label": "Client",
   "mcp_enable_to_connect": "Enable the MCP server above, then copy the config below.",

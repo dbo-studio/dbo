@@ -311,7 +311,7 @@ func isMcpProxyBearer(c fiber.Ctx) bool {
 	}
 
 	switch path {
-	case "/api/mcp/status", "/api/mcp/update", "/api/mcp/regenerate-token":
+	case "/api/mcp/status", "/api/mcp/update", "/api/mcp/regenerate-token", "/api/mcp/rebind":
 		return false
 	default:
 		return true

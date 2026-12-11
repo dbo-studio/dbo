@@ -157,6 +157,7 @@ func (r *Server) routing() {
 	mcp.Get("/status", r.handlers.Mcp.Status)
 	mcp.Post("/update", r.handlers.Mcp.Update)
 	mcp.Post("/regenerate-token", r.handlers.Mcp.RegenerateToken)
+	mcp.Post("/rebind", r.handlers.Mcp.Rebind)
 	// The catch-all proxy must stay registered after every concrete mcp
 	// route; MCP clients authenticate with their own bearer token.
 	mcp.All("/", r.handlers.Mcp.Proxy)
