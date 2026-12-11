@@ -20,7 +20,7 @@ async function loadFace(cssFamily: string, face: FontFaceSpec): Promise<void> {
   if (!response.ok) {
     throw new Error(`Failed to load font ${face.path}: ${response.status}`);
   }
-  
+
   const fontFace = new FontFace(cssFamily, await response.arrayBuffer(), {
     weight: face.weight,
     style: face.style ?? 'normal',

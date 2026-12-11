@@ -305,7 +305,11 @@ export default function ConnectionBackups({
                       </>
                     )}
                     {artifact.status !== 'running' && (
-                      <Button color='error' data-testid={`backup-delete-${artifact.id}`} onClick={() => remove(artifact)}>
+                      <Button
+                        color='error'
+                        data-testid={`backup-delete-${artifact.id}`}
+                        onClick={() => remove(artifact)}
+                      >
                         {locales.delete}
                       </Button>
                     )}
