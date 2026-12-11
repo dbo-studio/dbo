@@ -2,7 +2,6 @@ import api from '@/api';
 import type { BackupArtifactType } from '@/api/backup/types';
 import FieldInput from '@/components/base/FieldInput/FieldInput';
 import Modal from '@/components/base/Modal/Modal';
-import ModalFooter from '@/components/base/Modal/ModalFooter/ModalFooter';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import { SelectInputOption } from '@/components/base/SelectInput/types';
 import { isHostSqlDriver, isMongoDriver } from '@/core/db/connectionAliases';
@@ -95,12 +94,33 @@ export default function RestoreConfirm({
   };
 
   return (
-    <Modal open title={locales.backup_restore_title} onClose={onCancel} padding='24px' compact>
-      <Box sx={{ width: 'min(480px, calc(100vw - 64px))' }}>
-        <Typography variant='body2' color='error.main' sx={{ mb: 2 }}>
+    <Modal
+      open
+      title={locales.backup_restore_title}
+      onClose={onCancel}
+      padding='24px'
+      compact
+      footer={
+        <>
+          <Button onClick={onCancel}>{locales.cancel}</Button>
+          <Button variant='contained' color='error' disabled={!matches || busy} onClick={() => void handleRestore()}>
+            {locales.backup_restore_action}
+          </Button>
+        </>
+      }
+    >
+      <Box
+        sx={{
+          width: 'min(480px, calc(100vw - 64px))',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5
+        }}
+      >
+        <Typography variant='body2' color='error.main'>
           {locales.backup_restore_warning}
         </Typography>
-        <Typography variant='body2' sx={{ mb: 1 }}>
+        <Typography variant='body2'>
           {artifact.fileName} · {formatSize(artifact.size)}
         </Typography>
         {candidates.length > 1 && (
@@ -116,6 +136,7 @@ export default function RestoreConfirm({
           <FieldInput
             name='backup-restore-database'
             label={locales.backup_database}
+            margin='none'
             value={database}
             onChange={(e) => {
               setDatabase(e.target.value);
@@ -128,6 +149,7 @@ export default function RestoreConfirm({
             name='backup-restore-passphrase'
             type='password'
             label={locales.backup_passphrase}
+            margin='none'
             value={passphrase}
             onChange={(e) => setPassphrase(e.target.value)}
           />
@@ -135,29 +157,34 @@ export default function RestoreConfirm({
         <FieldInput
           name='backup-confirm-name'
           label={`${locales.backup_restore_type_name}: ${targetName}`}
+          margin='none'
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
-        {/* SQL Server and ClickHouse restore into the connection's own database. */}
-        {!isSqlite && !isHostSqlDriver(target?.type) && !isMongoDriver(target?.type) && (
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            // Default checkbox padding is taller than these fields and opens a hole under the last input.
+            '& .MuiCheckbox-root': { padding: (theme) => theme.spacing(0.5) },
+            '& .MuiFormControlLabel-root': { marginLeft: (theme) => theme.spacing(-0.5), marginRight: 0 }
+          }}
+        >
+          {/* SQL Server and ClickHouse restore into the connection's own database. */}
+          {!isSqlite && !isHostSqlDriver(target?.type) && !isMongoDriver(target?.type) && (
+            <FormControlLabel
+              control={<Checkbox checked={createDatabase} onChange={(e) => setCreateDatabase(e.target.checked)} />}
+              label={locales.backup_restore_create_db}
+            />
+          )}
           <FormControlLabel
-            control={<Checkbox checked={createDatabase} onChange={(e) => setCreateDatabase(e.target.checked)} />}
-            label={locales.backup_restore_create_db}
+            disabled={createDatabase}
+            control={
+              <Checkbox checked={safetyBackup && !createDatabase} onChange={(e) => setSafetyBackup(e.target.checked)} />
+            }
+            label={locales.backup_restore_safety}
           />
-        )}
-        <FormControlLabel
-          disabled={createDatabase}
-          control={
-            <Checkbox checked={safetyBackup && !createDatabase} onChange={(e) => setSafetyBackup(e.target.checked)} />
-          }
-          label={locales.backup_restore_safety}
-        />
-        <ModalFooter>
-          <Button onClick={onCancel}>{locales.cancel}</Button>
-          <Button variant='contained' color='error' disabled={!matches || busy} onClick={() => void handleRestore()}>
-            {locales.backup_restore_action}
-          </Button>
-        </ModalFooter>
+        </Box>
       </Box>
     </Modal>
   );

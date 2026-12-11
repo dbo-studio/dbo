@@ -7,6 +7,8 @@ import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import { openSettings } from '@/core/settings/openSettings';
 import { isMongoDriver, isMysqlDriver, isPostgresDriver } from '@/core/db/connectionAliases';
+import { PERM } from '@/core/auth/permissions';
+import { useCan } from '@/hooks/useFeaturePermissions';
 import { tools } from '@/core/utils/tools';
 import locales from '@/locales';
 import { useConfirmModalStore } from '@/store/confirmModal/confirmModal.store';
@@ -25,19 +27,19 @@ import {
   SectionActionsStyled,
   SectionHeadStyled
 } from '../../BackupPanel.styled';
+import { formatDate, formatSize } from '../../format';
 import { FormGroup } from '../../FormGroup/FormGroup';
 import { FormRow } from '../../FormRow';
 import PassphraseInput from '../../PassphraseInput';
-import ScopePicker, { type Scope } from '../../ScopePicker';
 import RestoreConfirm from '../../RestoreConfirm';
-import { formatDate, formatSize } from '../../format';
+import ScopePicker, { type Scope } from '../../ScopePicker';
 
 type Progress = { jobId: string; title: string };
 
-const methodLabel = (a: BackupArtifactType): string =>
-  a.method === 'native'
-    ? `${locales.backup_method_native}: ${a.tool} ${a.toolVersion}`.trim()
-    : a.method === 'uploaded'
+const methodLabel = (artifact: BackupArtifactType): string =>
+  artifact.method === 'native'
+    ? `${locales.backup_method_native}: ${artifact.tool} ${artifact.toolVersion}`.trim()
+    : artifact.method === 'uploaded'
       ? locales.backup_method_uploaded
       : locales.backup_method_basic;
 
@@ -54,6 +56,7 @@ export default function ConnectionBackups({
 }): JSX.Element {
   const queryClient = useQueryClient();
   const confirm = useConfirmModalStore((s) => s.danger);
+  const canRestore = useCan()(PERM.backupRestore);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isPostgres = isPostgresDriver(connection.type);
   const isMongo = isMongoDriver(connection.type);
@@ -90,16 +93,8 @@ export default function ConnectionBackups({
           .replace('{count}', String(history.length))
           .replace('{size}', formatSize(historySize));
   const historyGroups = [
-    {
-      key: 'taken' as const,
-      title: locales.backup_history_taken,
-      items: history.filter((a) => a.method !== 'uploaded')
-    },
-    {
-      key: 'uploaded' as const,
-      title: locales.backup_history_uploaded,
-      items: history.filter((a) => a.method === 'uploaded')
-    }
+    { key: 'taken', title: locales.backup_history_taken, items: history.filter((a) => a.method !== 'uploaded') },
+    { key: 'uploaded', title: locales.backup_history_uploaded, items: history.filter((a) => a.method === 'uploaded') }
   ].filter((group) => group.items.length > 0);
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: historyKey });
@@ -149,7 +144,7 @@ export default function ConnectionBackups({
     }
   };
 
-  const handleDownload = async (artifact: BackupArtifactType): Promise<void> => {
+  const download = async (artifact: BackupArtifactType): Promise<void> => {
     try {
       tools.fileDownload(await api.backup.download(artifact.id), artifact.fileName);
     } catch {
@@ -157,21 +152,7 @@ export default function ConnectionBackups({
     }
   };
 
-  const handleDelete = (artifact: BackupArtifactType): void => {
-    confirm(locales.backup_delete_title, locales.backup_delete_confirm, () => {
-      void (async (): Promise<void> => {
-        try {
-          await api.backup.remove(artifact.id);
-          toast.success(locales.backup_deleted);
-          refresh();
-        } catch {
-          /* the api layer already toasted */
-        }
-      })();
-    });
-  };
-
-  const handleVerify = async (artifact: BackupArtifactType): Promise<void> => {
+  const verify = async (artifact: BackupArtifactType): Promise<void> => {
     try {
       const result = await api.backup.verify(artifact.id, undefined);
       if (result.ok) toast.success(`${locales.backup_verify_ok}: ${result.message}`);
@@ -179,6 +160,18 @@ export default function ConnectionBackups({
     } catch {
       /* the api layer already toasted */
     }
+  };
+
+  const remove = (artifact: BackupArtifactType): void => {
+    confirm(locales.backup_delete_title, locales.backup_delete_confirm, () => {
+      void api.backup
+        .remove(artifact.id)
+        .then(() => {
+          toast.success(locales.backup_deleted);
+          refresh();
+        })
+        .catch(() => undefined);
+    });
   };
 
   return (
@@ -279,14 +272,7 @@ export default function ConnectionBackups({
               {group.items.map((artifact) => {
                 const uploaded = artifact.method === 'uploaded';
                 return (
-                  <CardRowStyled
-                    key={artifact.id}
-                    data-testid={`backup-artifact-${artifact.id}`}
-                    sx={(theme) => ({
-                      borderLeft: `2px solid ${uploaded ? theme.palette.text.disabled : theme.palette.primary.main}`,
-                      paddingLeft: theme.spacing(1)
-                    })}
-                  >
+                  <CardRowStyled key={artifact.id} data-testid={`backup-artifact-${artifact.id}`}>
                     <CardRowIconStyled>
                       <CustomIcon type={uploaded ? 'upload' : 'backup'} />
                     </CardRowIconStyled>
@@ -296,13 +282,7 @@ export default function ConnectionBackups({
                       </Typography>
                       <Typography variant='caption' color='textSecondary' noWrap component='p'>
                         {formatDate(artifact.startedAt)} · {formatSize(artifact.size)} · {methodLabel(artifact)}
-                        {artifact.database ? ` · ${artifact.database}` : ''}
                       </Typography>
-                      {artifact.note && (
-                        <Typography variant='caption' color='textSecondary' noWrap component='p'>
-                          {artifact.fileName}
-                        </Typography>
-                      )}
                       {artifact.status === 'failed' && (
                         <Typography variant='caption' color='error' noWrap component='p'>
                           {artifact.error}
@@ -313,20 +293,11 @@ export default function ConnectionBackups({
                       variant={uploaded ? 'outlined' : 'filled'}
                       label={uploaded ? locales.backup_method_uploaded : locales.backup_origin_taken}
                     />
-                    {artifact.status === 'failed' && <Chip color='error' label={locales.backup_status_failed} />}
-                    {artifact.status === 'running' && <Chip label={locales.backup_status_running} />}
-                    {artifact.encrypted && <Chip label={locales.backup_encrypted} />}
-                    {artifact.remoteStatus === 'uploaded' && (
-                      <Chip color='success' label={locales.backup_remote_uploaded} />
-                    )}
-                    {artifact.remoteStatus === 'failed' && (
-                      <Chip color='error' label={locales.backup_remote_failed} title={artifact.remoteError} />
-                    )}
                     {artifact.status === 'completed' && (
                       <>
-                        <Button onClick={() => void handleVerify(artifact)}>{locales.backup_verify}</Button>
-                        <Button onClick={() => void handleDownload(artifact)}>{locales.backup_download}</Button>
-                        {canWrite && (
+                        <Button onClick={() => void verify(artifact)}>{locales.backup_verify}</Button>
+                        <Button onClick={() => void download(artifact)}>{locales.backup_download}</Button>
+                        {canWrite && canRestore && (
                           <Button color='error' onClick={() => setRestoreTarget(artifact)}>
                             {locales.backup_restore_action}
                           </Button>
@@ -334,11 +305,7 @@ export default function ConnectionBackups({
                       </>
                     )}
                     {artifact.status !== 'running' && (
-                      <Button
-                        color='error'
-                        data-testid={`backup-delete-${artifact.id}`}
-                        onClick={() => handleDelete(artifact)}
-                      >
+                      <Button color='error' data-testid={`backup-delete-${artifact.id}`} onClick={() => remove(artifact)}>
                         {locales.delete}
                       </Button>
                     )}

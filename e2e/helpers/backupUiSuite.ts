@@ -64,10 +64,8 @@ export function defineBackupUiTests(engine: DbEngine): void {
             await backup.closeProgress();
           });
 
-          await test.step("History lists the backup with its note", async () => {
+          await test.step("History lists the backup with its note and actions", async () => {
             await expect(backup.historyRows()).toHaveCount(1);
-            await expect(page.getByTestId("backup-history-taken")).toBeVisible();
-            await expect(page.getByTestId("backup-history-uploaded")).toHaveCount(0);
             await expect(page.getByText("ui note")).toBeVisible();
             await expect(page.getByText("Taken", { exact: true })).toBeVisible();
             await expect(

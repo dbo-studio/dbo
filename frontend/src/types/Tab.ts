@@ -99,7 +99,7 @@ export type SettingsTabType = BaseTab & {
   highlightId?: string;
 };
 
-export type BackupSection = 'backups' | 'restore' | 'schedules';
+export type BackupSection = 'backups' | 'schedules';
 
 /** Global singleton like Settings; `targetConnectionId`/`database` pick what the Backups section shows. */
 export type BackupTabType = BaseTab & {

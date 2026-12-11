@@ -129,7 +129,7 @@ export function useCommands(query: string): Command[] {
         group: locales.command_group_backup,
         label: locales.command_restore,
         icon: 'undo',
-        run: () => openBackup({ section: 'restore' })
+        run: () => openBackup({ section: 'backups' })
       },
       {
         id: 'tools',
