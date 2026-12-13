@@ -153,6 +153,7 @@ func Execute() {
 	go ss.DashboardSubscriptionService.Start(gracefulCtx)
 
 	ss.BackupScheduler.Start(gracefulCtx)
+	ss.McpService.Boot(context.Background())
 
 	// SIGINT/SIGTERM: stop the job system (abort processors, wait, mark jobs
 	// canceled) while Listen drains in-flight HTTP requests gracefully.
@@ -160,6 +161,7 @@ func Execute() {
 		<-gracefulCtx.Done()
 
 		appLogger.Info("shutting down: stopping jobs and draining requests")
+		ss.McpService.Stop(gracefulCtx)
 
 		if err := ss.JobManager.Shutdown(); err != nil {
 			appLogger.Error(err)

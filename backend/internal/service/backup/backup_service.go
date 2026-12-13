@@ -34,6 +34,8 @@ type IBackupService interface {
 	Restore(ctx context.Context, req *dto.RestoreRequest) (*dto.RestoreResponse, error)
 	Upload(ctx context.Context, req *dto.BackupUploadRequest) (*dto.BackupArtifactResponse, error)
 	History(ctx context.Context, req *dto.BackupHistoryRequest) ([]dto.BackupArtifactResponse, error)
+	// Delete removes one backup from history and deletes its stored file.
+	Delete(ctx context.Context, id uint) error
 	Download(ctx context.Context, req *dto.BackupDownloadRequest) (*response.FileDownload, error)
 	Verify(ctx context.Context, req *dto.BackupVerifyRequest) (*dto.BackupVerifyResponse, error)
 	// Drill queues a restore test: the backup is restored into a scratch database that is dropped afterwards.
@@ -228,6 +230,37 @@ func (s IBackupServiceImpl) History(ctx context.Context, req *dto.BackupHistoryR
 	return lo.Map(artifacts, func(a model.BackupArtifact, _ int) dto.BackupArtifactResponse {
 		return artifactResponse(a)
 	}), nil
+}
+
+// Delete drops one of the caller's backups: the local file, the destination copy, then the history row.
+// A running backup is left alone so the job can still finish writing it.
+func (s IBackupServiceImpl) Delete(ctx context.Context, id uint) error {
+	if err := helper.RequirePermission(ctx, permission.BackupCreate); err != nil {
+		return err
+	}
+
+	artifact, err := s.artifactRepo.FindByOwner(ctx, id, helper.CtxOwnerID(ctx))
+	if err != nil {
+		return apperror.NotFound(apperror.ErrBackupNotFound)
+	}
+
+	if artifact.Status == model.BackupStatusRunning {
+		return apperror.BadRequest(apperror.ErrBackupStillRunning)
+	}
+
+	if helper.IsReadableBackupPath(artifact.FilePath) {
+		if err := os.Remove(artifact.FilePath); err != nil && !os.IsNotExist(err) {
+			return apperror.InternalServerError(err)
+		}
+	}
+
+	removeRemote(ctx, s.remote, *artifact)
+
+	if err := s.artifactRepo.Delete(ctx, artifact.ID); err != nil {
+		return apperror.InternalServerError(err)
+	}
+
+	return nil
 }
 
 func (s IBackupServiceImpl) Download(ctx context.Context, req *dto.BackupDownloadRequest) (*response.FileDownload, error) {

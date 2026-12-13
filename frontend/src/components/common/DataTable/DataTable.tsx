@@ -1,4 +1,5 @@
 import { formatCellDisplayValue } from '@/core/utils/dataValue';
+import { useSettingStore } from '@/store/settingStore/setting.store';
 import type { ColumnType, RowType } from '@/types';
 import { LinearProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 import type { JSX, ReactNode } from 'react';
@@ -13,6 +14,8 @@ type DataTableProps = {
 
 /** Light read-only table in the data grid's look. Use DataGrid only when you need selection, editing or resizing. */
 export default function DataTable({ rows, columns, loading = false, renderCell }: DataTableProps): JSX.Element {
+  const displayTimeZone = useSettingStore((state) => state.general.displayTimeZone || 'stored');
+
   return (
     <TableContainer sx={{ flex: 1, minWidth: 0, height: '100%' }}>
       {loading && <LinearProgress />}
@@ -30,7 +33,7 @@ export default function DataTable({ rows, columns, loading = false, renderCell }
               {columns.map((column) => {
                 const custom = renderCell?.(row, column.name);
                 const value = row[column.name];
-                const text = formatCellDisplayValue(value, column);
+                const text = formatCellDisplayValue(value, column, displayTimeZone);
                 return (
                   <TableCell key={column.name} title={custom === undefined ? text : undefined} sx={{ maxWidth: 400 }}>
                     {custom !== undefined ? (

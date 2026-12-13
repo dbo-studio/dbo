@@ -9,6 +9,7 @@ export type McpStatus = {
   token?: string;
   defaultConnectionId?: number;
   healthy: boolean;
+  error?: string;
 };
 
 export type McpUpdateResponse = McpStatus & { token?: string };
@@ -23,6 +24,10 @@ export const update = async (body: {
   defaultConnectionId?: number;
 }): Promise<McpUpdateResponse> => {
   return (await api.post<{ data: McpUpdateResponse }>('/mcp/update', body)).data.data;
+};
+
+export const rebind = async (): Promise<McpStatus> => {
+  return (await api.post<{ data: McpStatus }>('/mcp/rebind', {})).data.data;
 };
 
 export const regenerateToken = async (): Promise<{ token: string }> => {

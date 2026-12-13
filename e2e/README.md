@@ -115,11 +115,11 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Query CRUD SQLite        | `sqlite/query-crud-sqlite.spec.ts`            | same split + JOIN                                       |
 | Query format             | `shared/query-format.spec.ts`                 | Beautify / format messy SQL                              |
 | SQL editor context       | `shared/editor-context.spec.ts`               | PG/MySQL/SQLite: select visibility + autofill           |
-| Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + Ctrl+A stays in preview |
+| Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + missing-column driver error + in-flight submit lock + Ctrl+A stays in preview |
 | Import / Export          | `pg\|mysql\|sqlite/import-export.spec.ts`     | CSV/JSON/SQL export+import, round-trip, continue-on-error |
 | Export scopes            | `pg\|mysql\|sqlite/export-scope.spec.ts`      | tables/schema/database export, FK-ordered schema dump, zip bundle, 150-row (uncapped) export, invalid combinations |
 | Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; SQLite round trip, safety backup, Safe Mode block |
-| Backup tab (UI)          | `pg\|mysql\|sqlite/backup-ui.spec.ts`         | connection menu → Backup & Restore tab: progress, history, tools section, typed-name restore confirm, cancel queues nothing, database node opens the tab on that database |
+| Backup tab (UI)          | `pg\|mysql\|sqlite/backup-ui.spec.ts`         | connection menu → Backup page: progress, history with restore and delete, tools section, typed-name restore confirm, cancel queues nothing, database node opens the tab on that database |
 | Backup schedules         | `pg\|mysql\|sqlite/backup-schedule.spec.ts`   | create/validate, run now, retention keeps newest N, pause/edit, delete keeps backups |
 | Backup schedules (UI)    | `pg\|mysql\|sqlite/backup-console.spec.ts`    | header → Backup tab → Schedules: 5-step job wizard, run now, last result, per-job runs, pause/delete |
 | Backup encryption/verify | `pg\|mysql\|sqlite/backup-seal.spec.ts`        | gzip + AES-GCM schedule run, verify (checksum / contents / wrong passphrase), restore needs passphrase, SQLite round trip |
@@ -130,6 +130,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Connection SSL           | `pg/connection-ssl.spec.ts`                   | SSL tab UI + Require on sample-pgsql-ssl + bad CA fail  |
 | Connection URI import    | `pg/connection-uri.spec.ts`                   | Paste URI → fields/SSL; save strips password; connect   |
 | Data grid typed cells    | `shared/data-grid-typed-cells.spec.ts`        | MySQL+PG; SQLite n/a (no typed editors yet)             |
+| Grid time zone           | `pg/grid-time-zone.spec.ts`                   | datetimes that carry an offset paint in UTC / Asia/Tehran; editing keeps the stored value |
 | Data grid FK autocomplete| `shared/data-grid-fk-autocomplete.spec.ts`    | PG+MySQL+SQLite single-col pick/paste; SQLite composite fill; NOT NULL hides NULL |
 | Saved / history          | `shared/saved-history.spec.ts`                | history, save, run, copy on PG + MySQL                  |
 | Command palette          | `sqlite/command-palette.spec.ts`              | Alt+K open/toggle/Escape, filter + empty state, arrows + Enter, New editor, Open settings, object search opens data tab |

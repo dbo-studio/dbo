@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
@@ -29,6 +30,9 @@ type IMcpService interface {
 	ValidateToken(ctx context.Context, token string) bool
 	HTTPHandler() http.Handler
 	IsEnabled(ctx context.Context) bool
+	Boot(ctx context.Context)
+	Rebind(ctx context.Context) (*dto.McpStatusResponse, error)
+	Stop(ctx context.Context)
 }
 
 type McpServiceImpl struct {
@@ -36,6 +40,11 @@ type McpServiceImpl struct {
 	nativeServer *NativeServer
 	logger       logger.Logger
 	cfg          *config.Config
+
+	mu        sync.Mutex
+	srv       *http.Server
+	boundPort int
+	listenErr string
 }
 
 func NewMcpService(
@@ -97,6 +106,10 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 			return nil, err
 		}
 
+		if s.stickyPort() {
+			_ = s.listenSaved(ctx, settings.Port)
+		}
+
 		status := s.buildStatus(settings)
 
 		return &dto.McpUpdateResponse{Token: settings.Token, McpStatusResponse: *status}, nil
@@ -109,6 +122,8 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 	if _, err := s.settingsRepo.Upsert(ctx, settings); err != nil {
 		return nil, err
 	}
+
+	s.Stop(ctx)
 
 	status := s.buildStatus(settings)
 
@@ -186,16 +201,37 @@ func (s *McpServiceImpl) buildStatus(settings *model.McpSettings) *dto.McpStatus
 	}
 
 	cfg := s.cfg.App
+	running := settings.Enabled
+	healthy := settings.Enabled
+	proxy := cfg.MCPPublicURL()
+	listenErr := ""
+
+	if s.stickyPort() {
+		port := settings.Port
+		if port <= 0 {
+			port = 5001
+		}
+
+		proxy = fmt.Sprintf("http://127.0.0.1:%d/mcp", port)
+		running, listenErr = s.listenState()
+		healthy = settings.Enabled && running
+
+		if !settings.Enabled {
+			running = false
+			listenErr = ""
+		}
+	}
 
 	return &dto.McpStatusResponse{
 		Enabled:             settings.Enabled,
-		Running:             settings.Enabled,
+		Running:             running,
 		Port:                settings.Port,
-		ProxyURL:            cfg.MCPPublicURL(),
+		ProxyURL:            proxy,
 		TokenMasked:         masked,
 		Token:               settings.Token,
 		DefaultConnectionID: settings.DefaultConnectionID,
-		Healthy:             settings.Enabled,
+		Healthy:             healthy,
+		Error:               listenErr,
 	}
 }
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import type { DbEngine } from "../fixtures/dbConfigs";
 import { uniqueTestSuffix } from "../fixtures/uniqueSuffix";
+import { API_DB_TIMEOUT, apiRoute, waitForResponseDuring } from "./network";
 import {
   cleanupDataBrowserSeed,
   dropDataBrowserTable,
@@ -146,6 +147,77 @@ export function defineDataBrowserTests(engine: DbEngine): void {
           await seed.dataGrid.expectCellVisible("Charlie");
           await seed.dataGrid.expectCellHidden("Alpha");
         });
+      });
+    });
+
+    test("Unknown inline column returns the driver error", async ({ page }, testInfo) => {
+      await withSeed(page, testInfo, "inline-miss", async (seed) => {
+        await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
+        await seed.dataGrid.waitForData("Alpha");
+
+        await test.step("Missing column is a driver error, not an internal error", async () => {
+          const response = await waitForResponseDuring(
+            page,
+            { path: apiRoute.queryRun.path, method: "POST" },
+            async () => {
+              await seed.dataBrowser.setInlineQuery("not_a_column = 'x'");
+              await seed.dataBrowser.inlineQueryRunButton.click();
+            },
+            API_DB_TIMEOUT,
+          );
+          expect(response.status()).toBe(200);
+          const body = (await response.json()) as {
+            data?: { data?: Array<{ Message?: string }> };
+          };
+          expect(body.data?.data?.[0]?.Message ?? "").toMatch(/not_a_column/i);
+          await expect(seed.dataGrid.grid.getByText(/not_a_column/i).first()).toBeVisible();
+          await expect(
+            page.locator("[data-sonner-toast]").filter({
+              hasText: /invalid inline query|Query failed|Internal server error/i,
+            }),
+          ).toHaveCount(0);
+        });
+      });
+    });
+
+    test("Inline query ignores a second submit while running", async ({ page }, testInfo) => {
+      await withSeed(page, testInfo, "inline-lock", async (seed) => {
+        await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
+        await seed.dataGrid.waitForData("Alpha");
+        await seed.dataBrowser.setInlineQuery("name = 'Charlie'");
+
+        let release = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(/\/api\/query\/run/, async (route) => {
+          await held;
+          await route.continue().catch(() => undefined);
+        });
+
+        try {
+          await test.step("Send and Enter do nothing until the query finishes", async () => {
+            const running = page.waitForRequest(/\/api\/query\/run/);
+            await seed.dataBrowser.inlineQueryRunButton.click();
+            await running;
+            await expect(seed.dataBrowser.inlineQueryRunButton).toBeDisabled();
+
+            const second = page
+              .waitForRequest(/\/api\/query\/run/, { timeout: 1500 })
+              .then(() => true)
+              .catch(() => false);
+            await page.getByTestId("inline-query").locator(".monaco-editor").click();
+            await page.keyboard.press("Enter");
+            await seed.dataBrowser.inlineQueryRunButton.click({ force: true });
+            expect(await second).toBe(false);
+          });
+          release();
+          await seed.dataGrid.waitForData("Charlie");
+          await seed.dataGrid.expectCellHidden("Alpha");
+        } finally {
+          release();
+          await page.unroute(/\/api\/query\/run/);
+        }
       });
     });
 

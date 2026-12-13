@@ -29,7 +29,19 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     id: 0,
     name: locales.general,
     icon: 'settings',
-    keywords: ['general', 'debug', 'analytics', 'logs', 'update', 'version', 'session', 'auth', 'timeout'],
+    keywords: [
+      'general',
+      'debug',
+      'analytics',
+      'logs',
+      'update',
+      'version',
+      'session',
+      'auth',
+      'timeout',
+      'timezone',
+      'time zone'
+    ],
     group: 'prefs'
   },
   {
@@ -108,6 +120,12 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
 ];
 
 export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
+  {
+    id: 'general.timezone',
+    sectionId: 0,
+    label: locales.settings_time_zone,
+    keywords: ['timezone', 'time zone', 'utc', 'timestamp', 'date']
+  },
   {
     id: 'general.session',
     sectionId: 0,

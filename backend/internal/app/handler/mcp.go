@@ -49,6 +49,15 @@ func (h McpHandler) Update(c fiber.Ctx) error {
 	return response.SuccessBuilder().WithData(result).Send(c)
 }
 
+func (h McpHandler) Rebind(c fiber.Ctx) error {
+	result, err := h.mcpService.Rebind(c)
+	if err != nil {
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().WithData(result).Send(c)
+}
+
 func (h McpHandler) RegenerateToken(c fiber.Ctx) error {
 	result, err := h.mcpService.RegenerateToken(c)
 	if err != nil {

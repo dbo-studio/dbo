@@ -44,6 +44,7 @@ var (
 	ErrExportQueryNotRead             = errors.New("export query must be a read-only statement")
 	ErrBackupNotFound                 = errors.New("backup not found")
 	ErrBackupNotCompleted             = errors.New("backup is not completed")
+	ErrBackupStillRunning             = errors.New("backup is still running")
 	ErrRestoreConfirmMismatch         = errors.New("typed name does not match the target database")
 	ErrBackupFileType                 = errors.New("backup file must be .sql or .sqlite")
 	ErrBackupFileTooLarge             = errors.New("backup file is too large")

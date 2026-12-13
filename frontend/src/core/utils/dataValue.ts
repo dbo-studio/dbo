@@ -1,3 +1,4 @@
+import { formatZonedDateTime } from '@/core/utils/timeZoneDisplay';
 import type { BinaryCellValue, ColumnType, MappedType } from '@/types';
 
 /** Types that must not dump heavy/raw payloads into cells (use cues instead). JSON/geometry stay editable as text. */
@@ -94,7 +95,7 @@ export const getCellCueLabel = (value: unknown, mappedType: string | undefined):
   }
 };
 
-export const formatCellDisplayValue = (value: unknown, column?: ColumnType): string => {
+export const formatCellDisplayValue = (value: unknown, column?: ColumnType, displayTimeZone = 'stored'): string => {
   if (value === null || value === undefined) {
     return 'NULL';
   }
@@ -109,7 +110,8 @@ export const formatCellDisplayValue = (value: unknown, column?: ColumnType): str
   }
 
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint') {
-    return String(value);
+    const text = String(value);
+    return formatZonedDateTime(text, column, displayTimeZone) ?? text;
   }
 
   if (typeof value === 'object') {
@@ -124,8 +126,8 @@ export const formatCellDisplayValue = (value: unknown, column?: ColumnType): str
 };
 
 /** Single source for grid search indexing and row highlight matching. */
-export const cellSearchText = (value: unknown, column?: ColumnType): string => {
-  return formatCellDisplayValue(value, column);
+export const cellSearchText = (value: unknown, column?: ColumnType, displayTimeZone = 'stored'): string => {
+  return formatCellDisplayValue(value, column, displayTimeZone);
 };
 
 export const valueToEditorString = (value: unknown): string => {

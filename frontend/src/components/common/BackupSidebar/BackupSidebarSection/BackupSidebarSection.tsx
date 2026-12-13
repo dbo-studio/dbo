@@ -1,6 +1,6 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { SidebarSectionHeaderStyled } from '@/components/base/SidebarList/SidebarList.styled';
-import { Box, IconButton, Tooltip, Typography } from '@mui/material';
+import { IconButton, Tooltip, Typography } from '@mui/material';
 import { type JSX, type ReactNode, useState } from 'react';
 
 type BackupSidebarSectionProps = {
@@ -19,7 +19,7 @@ export default function BackupSidebarSection({
   const [open, setOpen] = useState(true);
 
   return (
-    <Box>
+    <>
       <SidebarSectionHeaderStyled role='button' aria-expanded={open} onClick={() => setOpen(!open)}>
         <CustomIcon type={open ? 'chevronDown' : 'chevronRight'} size='xs' />
         <Typography variant='caption' sx={{ flex: 1, fontWeight: 600 }}>
@@ -41,6 +41,6 @@ export default function BackupSidebarSection({
         )}
       </SidebarSectionHeaderStyled>
       {open && children}
-    </Box>
+    </>
   );
 }

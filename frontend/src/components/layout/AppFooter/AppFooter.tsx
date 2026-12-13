@@ -152,7 +152,7 @@ export default function AppFooter(): JSX.Element {
             mcpTone(mcp) === 'success'
               ? locales.status_mcp_on
               : mcpTone(mcp) === 'warning'
-                ? locales.status_mcp_unhealthy
+                ? mcp?.error || locales.status_mcp_unhealthy
                 : locales.status_mcp_off
           }
         >

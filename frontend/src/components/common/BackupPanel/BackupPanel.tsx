@@ -8,7 +8,6 @@ import { Typography } from '@mui/material';
 import { type JSX, type ReactNode } from 'react';
 import { BackupContentInnerStyled, BackupContentPaneStyled, BackupRootStyled } from './BackupPanel.styled';
 import BackupsSection from './sections/BackupsSection/BackupsSection';
-import RestoreSection from './sections/RestoreSection';
 import SchedulesSection from './sections/SchedulesSection';
 
 type Page = { label: string; description: string; content: ReactNode; perm: string };
@@ -24,12 +23,6 @@ export default function BackupPanel(): JSX.Element {
       description: locales.backup_not_export,
       content: <BackupsSection tab={tab} />,
       perm: PERM.backupCreate
-    },
-    restore: {
-      label: locales.backup_nav_restore,
-      description: locales.backup_nav_restore_hint,
-      content: <RestoreSection />,
-      perm: PERM.backupRestore
     },
     schedules: {
       label: locales.backup_jobs,

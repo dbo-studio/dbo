@@ -10,6 +10,7 @@ type (
 		Token               string `json:"token,omitempty"`
 		DefaultConnectionID *uint  `json:"defaultConnectionId,omitempty"`
 		Healthy             bool   `json:"healthy"`
+		Error               string `json:"error,omitempty"`
 	}
 	McpUpdateRequest struct {
 		Enabled             bool  `json:"enabled"`

@@ -1,4 +1,5 @@
 import { useDataStore, useDataStoreApi } from '@/store/dataStore/data.store';
+import { useSettingStore } from '@/store/settingStore/setting.store';
 import { cellSearchText } from '@/core/utils/dataValue';
 import clsx from 'clsx';
 import { JSX, memo, useCallback, useMemo } from 'react';
@@ -96,6 +97,8 @@ const DataGridTableRow = memo(
       [isRemoved, isUnsaved, isEdited, isSelected, isStriped]
     );
 
+    const displayTimeZone = useSettingStore((state) => state.general.displayTimeZone || 'stored');
+
     return (
       <StyledTableRow className={rowClassName}>
         {columnWindow && columnWindow.leftPad > 0 && (
@@ -107,7 +110,7 @@ const DataGridTableRow = memo(
           const cellEditable = editable && column.editable !== false;
           const value = row[columnId];
           const customCell = renderCell?.(row, columnId);
-          const displayForSearch = cellSearchText(value, column);
+          const displayForSearch = cellSearchText(value, column, displayTimeZone);
           const isSearchMatch = searchTerm ? displayForSearch.toLowerCase().includes(searchTerm.toLowerCase()) : false;
 
           const isCurrentMatch = currentMatch?.rowIndex === rowIndex && currentMatch?.columnIndex === columnIndex;
@@ -153,6 +156,7 @@ const DataGridTableRow = memo(
                   searchTerm={searchTerm}
                   isSearchMatch={isSearchMatch}
                   isCurrentMatch={isCurrentMatch}
+                  displayTimeZone={displayTimeZone}
                 />
               )}
             </TableCell>
