@@ -40,6 +40,18 @@ const session = {
   },
 };
 
+test("welcome shows SQL and NoSQL database logos", async ({ page }) => {
+  await test.step("Open the welcome screen and see the supported database brands", async () => {
+    await page.goto("/");
+    const welcome = page.getByTestId("onboarding-welcome");
+    for (const name of ["postgresql", "mysql", "sqlite", "sqlserver", "clickhouse", "redis", "mongodb", "dragonfly"]) {
+      const logo = welcome.getByRole("img", { name, exact: true });
+      await expect(logo).toBeVisible();
+      await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+});
+
 test("first run lets the user skip the account", async ({ page }) => {
   await openAccountStep(page);
 

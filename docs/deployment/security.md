@@ -100,8 +100,6 @@ Team deploys can share **connection catalog** metadata (host, port, database, SS
 - APIs never return password plaintext or ciphertext. Personal secrets are not readable by other users, including connection editors.
 - Desktop (`APP_CLIENT=desktop`) does not share connections.
 
-See [shared-connections PRD](../prd/shared-connections.md).
-
 ## MCP tokens
 
 MCP access uses hashed tokens in the app database. Token comparison uses constant-time checks. Configure MCP in Settings â†’ AI; public URL must match [Configuration](configuration.md) (`APP_PUBLIC_URL` / `APP_MCP_PUBLIC_URL`).
@@ -142,4 +140,4 @@ Report security issues responsibly via GitHub Issues with minimal reproduction â
 ## Related
 
 - [configuration.md](./configuration.md)
-- [auth-gateway PRD](../prd/auth-gateway.md)
+- [Enable local authentication](configuration.md#enable-local-auth)

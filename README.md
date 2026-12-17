@@ -63,6 +63,8 @@
 | MariaDB, Percona                                     | Supported |
 | Amazon RDS / Aurora / Cloud SQL / Azure (MySQL)      | Supported |
 | SQLite                                               | Supported |
+| MongoDB                                              | Supported |
+| Redis, Valkey, KeyDB, Dragonfly                      | Supported |
 | SQL Server, ClickHouse                               | Beta (browse, query, SQL Server row edit; no schema editing yet) |
 
 ## Quick start
@@ -102,7 +104,7 @@ DBO is a monorepo:
 ### Prerequisites
 
 - Go (see `backend/go.mod`)
-- Node.js 20+
+- Node.js 22.18+ on Node 22, or 24.11+
 - npm
 
 ### Web (API + UI)
@@ -133,6 +135,8 @@ cd frontend && npm run lint && npm run build
 # E2E
 cd e2e && npm test
 ```
+
+For setup, testing, and deployment guides, see the [documentation index](docs/index.md).
 
 For architecture and contribution conventions, see [`AGENTS.md`](AGENTS.md), [`backend/AGENTS.md`](backend/AGENTS.md), and [`frontend/AGENTS.md`](frontend/AGENTS.md).
 

@@ -7,7 +7,7 @@ import type { JSX } from 'react';
 import { LogoTileStyled } from './Onboarding.styled';
 
 // One logo per brand: many aliases share one (Aurora, RDS and others).
-const LOGOS = Array.from(new Map(CONNECTION_ALIASES.map((alias) => [alias.logo, alias.name])).keys()).slice(0, 18);
+const LOGOS = Array.from(new Set(CONNECTION_ALIASES.map((alias) => alias.logo)));
 
 /** A wall of the databases DBO opens, so the first screen says what the app is for. */
 export default function WelcomeStep(): JSX.Element {
