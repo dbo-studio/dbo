@@ -508,6 +508,7 @@ func (s *Service) PubSubStream(ctx context.Context, req *dto.NoSQLPubSubRequest,
 				cancel()
 				// Wait for the subscription to stop after the stream writer exits.
 				for range subErr {
+					continue
 				}
 
 				return nil
