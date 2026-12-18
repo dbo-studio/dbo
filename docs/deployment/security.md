@@ -26,6 +26,7 @@ When auth mode is `local`:
 
 - Cookie: `dbo_session`, HttpOnly, SameSite=Lax, Secure on HTTPS (or when `APP_PUBLIC_URL` is https).
 - Idle TTL 24h; absolute TTL 7d; logout deletes the server row; login/password change rotates the session.
+- Login, TOTP, setup and password change allow 10 requests per minute per client IP and endpoint.
 - Database errors during session lookup return 500 — they do not silently mint a new owner.
 
 ### First admin
