@@ -13,7 +13,7 @@
 - `npm run preview`: serves the built app locally for smoke checks.
 - `npm run lint` / `npm run lint:fix`: run ESLint on `src/` (check/fix).
 - `npm run format`: formats `src/` with Prettier.
-- `npm run test:e2e`: runs Playwright via the top-level `e2e/` package (ephemeral API + Vite).
+- `npm --prefix ../e2e test`: runs Playwright via the top-level `e2e/` package (ephemeral API + Vite).
 
 ## Coding Style & Naming Conventions
 - Use TypeScript for all new application code.
@@ -35,7 +35,7 @@
 - Current history mostly follows lowercase, imperative messages with optional Conventional Commit prefixes (`fix:`, `feat:`, `style:`).
 - Prefer `type: short description` for new commits (example: `fix: handle null response payload`).
 - Keep each commit focused; separate feature work, styling updates, and test changes when possible.
-- PRs should include: clear summary, what changed, how it was tested (`npm run lint`, `npm run test:e2e`), and screenshots/GIFs for UI changes.
+- PRs should include: clear summary, what changed, how it was tested (`npm run lint`, `npm --prefix ../e2e test`), and screenshots/GIFs for UI changes.
 - Link related issue/ticket IDs when available and call out any env/config updates.
 
 ## Security & Configuration Tips

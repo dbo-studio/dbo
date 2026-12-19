@@ -76,6 +76,12 @@ func New(
 			ReadTimeout:  30 * time.Second,
 			WriteTimeout: 0,
 			IdleTimeout:  120 * time.Second,
+			// A reverse proxy on the host or a Docker network sends the client address in X-Forwarded-For;
+			// only those private peers are believed, so rate limits key on the real client.
+			TrustProxy:         true,
+			TrustProxyConfig:   fiber.TrustProxyConfig{Loopback: true, Private: true},
+			ProxyHeader:        fiber.HeaderXForwardedFor,
+			EnableIPValidation: true,
 			ErrorHandler: func(c fiber.Ctx, err error) error {
 				logger.Error(err)
 
@@ -105,6 +111,15 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 	// a handler (or processor goroutine) kills the whole process on desktop.
 	r.app.Use(recover.New())
 
+	// Keep the UI out of frames on other sites and share-link tokens out of Referer headers.
+	r.app.Use(func(c fiber.Ctx) error {
+		c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+		c.Set(fiber.HeaderXFrameOptions, "SAMEORIGIN")
+		c.Set(fiber.HeaderReferrerPolicy, "no-referrer")
+
+		return c.Next()
+	})
+
 	if isLocal {
 		r.app.Use(fiberLogger.New())
 	} else {
@@ -122,7 +137,13 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 
 	r.routing()
 
-	return r.app.Listen(":"+port, fiber.ListenConfig{
+	// Desktop has no login, so its API must not be reachable from the network.
+	host := ""
+	if r.cfg != nil && r.cfg.App.Client == config.ClientDesktop {
+		host = "127.0.0.1"
+	}
+
+	return r.app.Listen(host+":"+port, fiber.ListenConfig{
 		GracefulContext: gracefulCtx,
 		ShutdownTimeout: 15 * time.Second,
 	})

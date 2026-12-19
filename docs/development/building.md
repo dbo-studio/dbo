@@ -10,7 +10,7 @@ Release version is read from `docs/scripts/VERSION` (used by CI and Tauri publis
 
 | Script | Purpose |
 | ------ | ------- |
-| `build_init.sh` | Shared checks (Go ≥ 1.23, Node ≥ 20.12.2, npm) and `build_backend()` |
+| `build_init.sh` | Shared tool checks and `build_backend()` |
 | `build_backend.sh` | CGO release backend binary → `desktop/bin/dbo-bin-<platform>` |
 | `desktop_dev.sh` | Build backend + `tauri dev` |
 | `desktop_build.sh` | Build backend + `npm i` + `tauri build` (installers) |
@@ -70,7 +70,6 @@ See [Docker](../deployment/docker.md) for run/compose examples.
 Prerequisites: Rust toolchain, platform WebView deps (see [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)).
 
 ```bash
-cd frontend && npm install
 sh ./docs/scripts/desktop_build.sh
 ```
 
@@ -85,7 +84,7 @@ Artifacts land under `desktop/src-tauri/target/release/bundle/`.
 3. Matrix build: macOS (Apple Silicon + Intel), Ubuntu 24.04, Windows
 4. Steps: `npm run build` (frontend) → `build_backend.sh` → `tauri-action` with signing secrets
 
-Node 24 and Go 1.27 are used in CI (may differ slightly from local minimums in `build_init.sh`).
+Desktop release CI uses Node 24 and Go 1.27. See [Getting started](getting-started.md#prerequisites) for local requirements.
 
 ## Pre-PR checks
 

@@ -15,13 +15,11 @@ This guide covers local development for the DBO Studio monorepo.
 
 | Tool | Version | Notes |
 | ---- | ------- | ----- |
-| Go | ≥ 1.23 (repo pins 1.27 in `go.mod`) | `go version` |
-| Node.js | ≥ 20.12.2 | Used by build scripts and frontend |
+| Go | 1.27.0+ (see [`backend/go.mod`](../../backend/go.mod)) | `go version` |
+| Node.js | 22.18+ on Node 22, or 24.11+ | Matches the frontend and root workspace dependencies |
 | npm | any recent | Bundled with Node |
 | Rust + Tauri CLI | stable | Required for desktop only |
 | Docker | optional | Sample Postgres/MySQL for e2e and manual testing |
-
-Build scripts enforce Go ≥ 1.23 and Node ≥ 20.12.2 (`docs/scripts/build_init.sh`).
 
 ## Backend (API)
 

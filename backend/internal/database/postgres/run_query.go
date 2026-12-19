@@ -84,7 +84,13 @@ func (r *PostgresRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequ
 func (r *PostgresRepository) fromWhere(req *dto.RunQueryRequest, node contract.DBNode) string {
 	var sb strings.Builder
 
-	_, _ = fmt.Fprintf(&sb, "FROM %s", databaseCore.QuotePGIdent(node.Table))
+	table := databaseCore.QuotePGIdent(node.Table)
+	// Qualify with the schema: the session search_path only covers public, so other schemas' tables are not found.
+	if node.Schema != "" {
+		table = databaseCore.QuotePGIdent(node.Schema) + "." + table
+	}
+
+	_, _ = fmt.Fprintf(&sb, "FROM %s", table)
 
 	if len(req.Filters) > 0 {
 		sb.WriteString(" WHERE ")

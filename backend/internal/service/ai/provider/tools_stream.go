@@ -113,6 +113,7 @@ func (p *BaseProvider) StreamChatWithTools(
 	// Some OpenAI-compatible hosts (Qwen via AvalAI) send the calls and then
 	// finish with "stop" or an empty reason. The calls are still the turn.
 	var toolCalls []ToolCall
+
 	if len(accumulator.Choices) > 0 {
 		for _, tc := range accumulator.Choices[0].Message.ToolCalls {
 			if tc.Function.Name == "" {

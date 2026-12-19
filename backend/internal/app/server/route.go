@@ -19,10 +19,19 @@ func (r *Server) routing() {
 	clearBody := middleware.SkipClearRequestBody()
 
 	api.Get("/auth/status", r.handlers.Auth.Status)
-	api.Post("/auth/setup", r.handlers.Auth.Setup)
-	api.Post("/auth/login", r.handlers.Auth.Login)
-	api.Post("/auth/login/totp", r.handlers.Auth.LoginTotp)
-	api.Post("/auth/password", r.handlers.Auth.ChangePassword)
+	// Slows password and code guessing, per client IP (see TrustProxy in server.go for proxies).
+	authLimit := limiter.New(limiter.Config{
+		Max:        10,
+		Expiration: time.Minute,
+		KeyGenerator: func(c fiber.Ctx) string {
+			return c.IP() + c.Path()
+		},
+	})
+
+	api.Post("/auth/setup", authLimit, r.handlers.Auth.Setup)
+	api.Post("/auth/login", authLimit, r.handlers.Auth.Login)
+	api.Post("/auth/login/totp", authLimit, r.handlers.Auth.LoginTotp)
+	api.Post("/auth/password", authLimit, r.handlers.Auth.ChangePassword)
 	api.Get("/auth/totp/status", r.handlers.Auth.TotpStatus)
 	api.Post("/auth/totp/setup", r.handlers.Auth.TotpSetup)
 	api.Post("/auth/totp/enable", r.handlers.Auth.TotpEnable)

@@ -4,7 +4,7 @@ This document is the single source of truth for AI agents and contributors worki
 
 ## What is DBO?
 
-DBO Studio is an open-source, minimal database GUI (Postgres, SQLite, MySQL, SQL Server). The repo is a monorepo:
+DBO Studio is an open-source, minimal database GUI with [SQL and NoSQL drivers](README.md#supported-databases). The repo is a monorepo:
 
 | Area | Path | Stack |
 |------|------|-------|
@@ -36,7 +36,7 @@ DBO Studio is an open-source, minimal database GUI (Postgres, SQLite, MySQL, SQL
 ### Two-database model
 
 - **App DB** — SQLite via GORM (`pkg/db`). Stores connections, saved queries, jobs, AI config, sessions.
-- **User DBs** — Live connections to Postgres/MySQL/SQLite via `ConnectionManager` and driver packages under `internal/database/{postgres,mysql,sqlite}/`.
+- **User DBs** — Live connections via `ConnectionManager` and driver packages under `backend/internal/database/`.
 
 ### Request flow (backend)
 
@@ -79,7 +79,7 @@ cd frontend
 npm run dev               # dev server (API at localhost:8080/api)
 npm run lint              # ESLint
 npm run build             # typecheck + build
-npm run test:e2e          # forwards to top-level e2e/ package
+npm --prefix ../e2e test  # run Playwright from frontend/
 ```
 
 Automated tests live only in [`e2e/`](e2e/) — see [`e2e/README.md`](e2e/README.md). Do not add Vitest/Jest/`*_test.go` for new features; each e2e run boots an ephemeral API (random port + isolated SQLite).
@@ -130,5 +130,5 @@ Components: `PascalCase`. Hooks/functions: `camelCase`. Colocate feature code un
 ## Further Reading
 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — contribution process
-- [`schema-editing-architecture.md`](schema-editing-architecture.md) — object form / schema editing design
+- [Object form contract](backend/internal/database/contract/object_form.go) — schema editing types shared by drivers
 - [`backend/.golangci.yml`](backend/.golangci.yml) — lint configuration

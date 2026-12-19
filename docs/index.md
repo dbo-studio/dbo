@@ -1,6 +1,6 @@
 # DBO Studio documentation
 
-DBO Studio is an open-source database GUI (PostgreSQL, MySQL, SQLite) with a Go API, React web UI, and optional Tauri desktop app.
+DBO Studio is an open-source database GUI with [SQL and NoSQL drivers](../README.md#supported-databases), a Go API, React web UI, and optional Tauri desktop app.
 
 ## Guides
 

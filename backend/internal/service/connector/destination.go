@@ -78,7 +78,7 @@ func (f fields) require(keys ...string) error {
 }
 
 // OpenDestination builds the driver for a destination connector.
-func OpenDestination(ctx context.Context, connType string, f fields) (Destination, error) {
+func OpenDestination(_ context.Context, connType string, f fields) (Destination, error) {
 	switch connType {
 	case TypeFolder:
 		return newFolder(f)

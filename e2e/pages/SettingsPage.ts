@@ -155,15 +155,10 @@ export class SettingsPage extends BasePage {
     await expect(
       this.page.getByRole("columnheader", { name: "2FA" }),
     ).toBeVisible();
-    const table = this.page.getByTestId("admin-users-table");
     await expect(
-      table.getByRole("columnheader", { name: "Create connection" }),
-    ).toBeVisible();
-    await expect(
-      table.getByRole("columnheader", { name: "AI settings" }),
-    ).toBeVisible();
-    await expect(
-      table.getByRole("columnheader", { name: "MCP settings" }),
+      this.page
+        .getByTestId("admin-users-table")
+        .getByRole("columnheader", { name: "Permissions" }),
     ).toBeVisible();
   }
 

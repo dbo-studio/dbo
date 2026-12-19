@@ -234,4 +234,3 @@ For Docker Compose port overrides, set variables in a project-root `.env` or inl
 - [Docker](docker.md) — image, volumes, TLS/proxy
 - [Security](security.md) — authentication and Safe Mode
 - [Getting started](../development/getting-started.md) — local dev stack
-- [auth-gateway PRD](../prd/auth-gateway.md)

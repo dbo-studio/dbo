@@ -26,6 +26,7 @@ When auth mode is `local`:
 
 - Cookie: `dbo_session`, HttpOnly, SameSite=Lax, Secure on HTTPS (or when `APP_PUBLIC_URL` is https).
 - Idle TTL 24h; absolute TTL 7d; logout deletes the server row; login/password change rotates the session.
+- Login, TOTP, setup and password change allow 10 requests per minute per client IP and endpoint.
 - Database errors during session lookup return 500 — they do not silently mint a new owner.
 
 ### First admin
@@ -100,8 +101,6 @@ Team deploys can share **connection catalog** metadata (host, port, database, SS
 - APIs never return password plaintext or ciphertext. Personal secrets are not readable by other users, including connection editors.
 - Desktop (`APP_CLIENT=desktop`) does not share connections.
 
-See [shared-connections PRD](../prd/shared-connections.md).
-
 ## MCP tokens
 
 MCP access uses hashed tokens in the app database. Token comparison uses constant-time checks. Configure MCP in Settings → AI; public URL must match [Configuration](configuration.md) (`APP_PUBLIC_URL` / `APP_MCP_PUBLIC_URL`).
@@ -142,4 +141,4 @@ Report security issues responsibly via GitHub Issues with minimal reproduction �
 ## Related
 
 - [configuration.md](./configuration.md)
-- [auth-gateway PRD](../prd/auth-gateway.md)
+- [Enable local authentication](configuration.md#enable-local-auth)

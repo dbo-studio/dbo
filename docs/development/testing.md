@@ -26,7 +26,7 @@ Your daily app data (`~/Library/Application Support/dbo/…` on macOS) is never 
 | ----------- | ----- |
 | Go toolchain | Builds/runs backend via `go run . serve` |
 | Frontend deps | `cd frontend && npm install` |
-| Sample DBs | `docker compose -f docker-compose.dev.yml up -d sample-pgsql sample-mysql` |
+| Sample DBs | See the [E2E prerequisites](../../e2e/README.md#prerequisites) for all six external engines. SQLite is local. |
 | TLS sample (SSL tests) | `docker compose -f docker-compose.dev.yml up -d sample-pgsql-ssl` |
 | Playwright browser | `cd e2e && npx playwright install chromium` |
 
@@ -44,15 +44,19 @@ Default e2e `.env` targets `127.0.0.1` and compose-published ports (`45432` Post
 ```bash
 cd e2e
 
-npm test                          # all projects (postgres + mysql + sqlite)
+npm test                          # all seven engine projects
 npm run test:pg                   # shared + postgres
 npm run test:mysql
 npm run test:sqlite
+npm run test:mssql
+npm run test:clickhouse
+npm run test:redis
+npm run test:mongo
 npm run test:ui                   # Playwright UI mode (all engines)
 npm test -- tests/shared/connections.spec.ts   # single spec
 ```
 
-From `frontend/`: `npm run test:e2e` forwards to this package.
+From `frontend/`, run `npm --prefix ../e2e test`.
 
 ### Host OS requirement
 
@@ -72,7 +76,11 @@ e2e/
 │   ├── shared/   # cross-engine UI (runs under postgres project)
 │   ├── pg/
 │   ├── mysql/
-│   └── sqlite/
+│   ├── sqlite/
+│   ├── mssql/
+│   ├── clickhouse/
+│   ├── redis/
+│   └── mongo/
 └── playwright.config.ts
 ```
 
@@ -93,11 +101,7 @@ Follow [`.agents/rules/e2e-qa.md`](../../.agents/rules/e2e-qa.md) and the `e2e-p
 - **go-static-checks** — `go mod tidy`, `golangci-lint` on `backend/`
 - **front-quality** — Prettier check on `frontend/`
 
-`.github/workflows/e2e.yml` runs on the same branches:
-
-- **coverage-guard** — `npm run check:coverage`. Every shared suite must run on every engine in `e2e/coverage/capabilities.mjs`, or carry an `EXEMPT` reason. `TODO` entries are known gaps: add the spec, then delete the entry.
-- **e2e matrix** — one job per engine and shard (`--shard=i/n`), each with its own sample DBs and ephemeral stack. `fail-fast: false`, `PLAYWRIGHT_MAX_FAILURES=0`, so every failure shows.
-- `retries: 1` in CI with `failOnFlakyTests`: a test that passes only on retry fails the run.
+Run Playwright on the host using the commands above. Run `npm run check:coverage` from `e2e/` to check the [coverage matrix](../../e2e/coverage/capabilities.mjs). When `CI` is set, Playwright allows one retry and fails the run on flaky tests.
 
 ## Troubleshooting
 

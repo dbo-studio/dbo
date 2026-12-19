@@ -241,7 +241,7 @@ The risk is regressions in data handling (rows, edits, persistence) and in state
 2. Affected e2e specs (table below), run with `cd e2e && npm test -- tests/<path>`.
 3. Perf scenario for the item, compared against the baseline.
 4. Manual smoke, section 5.3, on the web build.
-5. Before release: full e2e for all engines in CI (`.github/workflows/e2e.yml`) and `npm run check:coverage`.
+5. Before release: run the full [E2E suite](testing.md#running-tests) and `npm run check:coverage` from `e2e/`.
 
 ### 5.2 Existing e2e specs that guard each area
 

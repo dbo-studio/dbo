@@ -146,6 +146,7 @@ func (p *BackupProcessor) Process(ctx context.Context, job *model.Job) error {
 	if copyErr := copyToFolder(artifact, jobData.SavePath); copyErr != nil && uploadErr == nil {
 		uploadErr = copyErr
 	}
+
 	if uploadErr != nil {
 		msg := "Saved locally, but copying it out failed: " + uploadErr.Error()
 		p.recordSchedule(ctx, &jobData, "failed", msg, artifact.Size)
@@ -606,5 +607,6 @@ func copyToFolder(artifact *model.BackupArtifact, dir string) error {
 	}
 
 	logLine(artifact, "Copied to %s", target)
+
 	return nil
 }

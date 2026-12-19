@@ -9,5 +9,6 @@ services:
       # APP_PUBLIC_URL: "https://dbo.example.com"
     volumes:
       - ./docker/dbo:/backend/data
+      - ./docker/backups:/backend/backups
     ports:
       - "9000:9000"

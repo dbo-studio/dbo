@@ -6,7 +6,7 @@ Isolated Playwright suite for DBO Studio. Each `npm test` run boots an **ephemer
 
 **Inventory:** every spec file is listed in [`SPEC-CATALOG.md`](SPEC-CATALOG.md).
 
-CI (`.github/workflows/e2e.yml`) runs one sharded job per engine plus a coverage guard (`npm run check:coverage`, matrix in `coverage/capabilities.mjs`). `npm run test:auth` is not in CI yet.
+Run `npm run check:coverage` locally to check the [coverage matrix](coverage/capabilities.mjs). See the [testing guide](../docs/development/testing.md#ci) for the checks that run in GitHub Actions.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ npm test
 | ------------------- | -------------------------------------------------------------------------- |
 | Go toolchain        | Builds/runs backend via `go run . serve`                                   |
 | Frontend deps       | `cd frontend && npm install` (Vite is started from there)                  |
-| Sample DBs          | `docker compose -f docker-compose.dev.yml up -d sample-pgsql sample-mysql sample-redis sample-mongo` (Redis on 46379 `REDIS_TEST_PORT`, MongoDB on 47017 `MONGO_TEST_PORT`) |
+| Sample DBs          | `docker compose -f docker-compose.dev.yml up -d sample-pgsql sample-mysql sample-mssql sample-clickhouse sample-redis sample-mongo` (Redis on 46379 `REDIS_TEST_PORT`, MongoDB on 47017 `MONGO_TEST_PORT`) |
 | SSH bastion (SSH e2e)| `docker compose -p dbo -f docker-compose.dev.yml up -d sample-sshd` (port 42222; `run-e2e` pins `SSH_KNOWN_HOSTS_PATH` in the ephemeral data dir) |
 | TLS sample (SSL e2e)| `docker compose -f docker-compose.dev.yml up -d sample-pgsql-ssl` (port 45433) |
 | Playwright browsers | `cd e2e && npx playwright install chromium`                                |
@@ -43,7 +43,7 @@ cd e2e && npm install
 cd e2e
 
 npm run test:auth                 # local auth M1 (E2E_LOCAL_AUTH=1; no sample DB)
-npm test                          # all projects (postgres + mysql + sqlite)
+npm test                          # all seven engine projects
 npm run test:pg                   # tests/shared + tests/pg
 npm run test:mysql                # tests/mysql
 npm run test:sqlite               # tests/sqlite
@@ -53,7 +53,7 @@ npm run test:redis                 # tests/redis — needs sample-redis from doc
 npm run test:mongo                 # tests/mongo — needs sample-mongo
 npm run test:parallel -- --shards=sqlite:4   # split an engine into N shards (own stack each; default sqlite:3). Only shard engines whose tests do not share sample-DB state
 npm run test:parallel            # every engine at once, one Playwright process each (E2E_JOBS=3 at a time; --projects=mysql,sqlite to pick); logs per engine
-npm run test:ui                   # Playwright UI — all engines (pg + mysql + sqlite + shared)
+npm run test:ui                   # Playwright UI — all engines and shared specs
 npm run test:ui:mysql             # UI filtered to MySQL only (also :pg / :sqlite)
 npm test -- tests/sqlite/object-form-sqlite-edit-table.spec.ts
 npm test -- tests/shared/connections.spec.ts
@@ -61,7 +61,7 @@ npm test -- tests/shared/connections.spec.ts
 
 Object Form is **not** a separate aggregate script. It is deep coverage **inside** each engine suite (`test:pg` / `test:mysql` / `test:sqlite`). Do not reintroduce `test:object-form` that concatenates all engines into one serial job.
 
-From `frontend/`: `npm run test:e2e` forwards to this package.
+From `frontend/`, run `npm --prefix ../e2e test`.
 
 Defaults: `workers=1`, `maxFailures=1`, traces/screenshots/videos on failure. Override workers with `PLAYWRIGHT_WORKERS`.
 
@@ -104,6 +104,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Administration users     | `shared/auth-admin-users.spec.ts`             | `npm run test:auth`: users table + permissions toggles, 2FA column, create member, reset password dialog (Enter submit), disable, share connections |
 | Shared connections       | `shared/auth-shared-connections.spec.ts`      | `npm run test:auth`: two users share catalog (sqlite) + admin shares table; member sees the connection in the same list (no Personal/Shared groups); member sees AI settings but not Administration; per-user AI providers; password vault modes when sample Postgres is reachable; per-user saved/history/chats + instance-admin APIs; theme persist scoped by user |
 | Crash screen             | `shared/crash-screen.spec.ts`                 | render crash UI; Reload clears local persist, keeps connections |
+| Onboarding               | `shared/onboarding.spec.ts`                   | SQL and NoSQL logos load on welcome; skip/connect account, privacy, theme, reopen tour |
 | Connections              | `shared\|mysql\|sqlite/connections.spec.ts`   | create/edit/dup/reorder/refresh/menu/ping via shared suite |
 | MariaDB alias            | `mysql/mariadb-alias.spec.ts`                 | type=mariadb against MySQL sample: create + tree           |
 | Safe Mode                | `shared\|mysql\|sqlite/safe-mode.spec.ts`     | menu + app password setup/gates; SQL/grid/tree writes re-prompt; header lock stays on until Silent |
