@@ -19,6 +19,7 @@ DBO Studio is an open-source database GUI with [SQL and NoSQL drivers](../README
 | ----- | ----------- |
 | [Configuration](deployment/configuration.md) | Environment variables (single source of truth) |
 | [Docker](deployment/docker.md) | Production image, compose, volumes, upgrades |
+| [Linux packages](deployment/linux-packages.md) | APT repository, Snap Store, release CI secrets |
 | [Security](deployment/security.md) | Trust model, authentication, Safe Mode, secrets |
 
 ## Project references

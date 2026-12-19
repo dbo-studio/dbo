@@ -1,0 +1,126 @@
+name: Linux packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version (defaults to docs/scripts/VERSION)
+        required: false
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: linux-packages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      apt_ready: ${{ steps.apt.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_VERSION:-}" ]; then
+            VERSION="$INPUT_VERSION"
+          elif [ "${GITHUB_EVENT_NAME}" = "release" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(tr -d '[:space:]' < docs/scripts/VERSION)
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "PACKAGE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Download Debian package from the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-deb
+          gh release download "v${PACKAGE_VERSION}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "DBO_${PACKAGE_VERSION}_amd64.deb" \
+            --dir dist-deb
+          test -f "dist-deb/DBO_${PACKAGE_VERSION}_amd64.deb"
+
+      - name: Build Snap
+        run: |
+          set -euo pipefail
+          sudo snap wait system seed.loaded
+          sudo snap install snapcraft --classic
+          sh ./docs/scripts/build_snap.sh "dist-deb/DBO_${PACKAGE_VERSION}_amd64.deb"
+
+      - name: Attach Snap to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          snap=$(ls -1 ./*.snap | head -n 1)
+          gh release upload "v${PACKAGE_VERSION}" "$snap" --repo "${GITHUB_REPOSITORY}" --clobber
+
+      - name: Publish Snap to the Snap Store
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SNAPCRAFT_STORE_CREDENTIALS:-}" ]; then
+            echo "::warning::SNAPCRAFT_STORE_CREDENTIALS is not set; skipped Snap Store publish"
+            exit 0
+          fi
+          snap=$(ls -1 ./*.snap | head -n 1)
+          snapcraft upload --release=stable "$snap"
+
+      - name: Build signed APT repository
+        id: apt
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APT_GPG_PRIVATE_KEY:-}" ]; then
+            echo "::warning::APT_GPG_PRIVATE_KEY is not set; skipped APT repository publish"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y apt-utils gnupg curl
+          sh ./docs/scripts/publish_apt.sh \
+            --deb "dist-deb/DBO_${PACKAGE_VERSION}_amd64.deb" \
+            --out apt-site
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APT repository Pages artifact
+        if: steps.apt.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apt-site
+
+  deploy-apt:
+    needs: package
+    if: needs.package.outputs.apt_ready == 'true'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy APT repository to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

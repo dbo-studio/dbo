@@ -125,6 +125,17 @@ jobs:
           includeUpdaterJson: true
           appVersion: ${{ env.PACKAGE_VERSION }}
 
+  linux-packages:
+    needs: [create-release, build-tauri]
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      version: ${{ needs.create-release.outputs.package_version }}
+    secrets: inherit
+
   publish-release:
     permissions:
       contents: write
