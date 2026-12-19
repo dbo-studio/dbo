@@ -19,7 +19,7 @@ func (r *Server) routing() {
 	clearBody := middleware.SkipClearRequestBody()
 
 	api.Get("/auth/status", r.handlers.Auth.Status)
-	// Slows password and code guessing; behind a proxy without a trusted IP header every client shares one bucket.
+	// Slows password and code guessing, per client IP (see TrustProxy in server.go for proxies).
 	authLimit := limiter.New(limiter.Config{
 		Max:        10,
 		Expiration: time.Minute,
