@@ -30,15 +30,8 @@ export const authChangePasswordSchema = v.pipe(
   )
 );
 
-const userPermissionsSchema = v.object({
-  createConnection: v.boolean(),
-  aiSettings: v.boolean(),
-  mcpSettings: v.boolean(),
-  cli: v.boolean(),
-  import: v.boolean(),
-  export: v.boolean(),
-  aiUse: v.boolean()
-});
+// Only the toggled permissions are set; the form fills the rest from the server's catalog defaults.
+const userPermissionsSchema = v.record(v.string(), v.boolean());
 
 export const adminCreateUserSchema = v.object({
   email: v.pipe(v.string(), v.email('Valid email is required')),
