@@ -107,6 +107,8 @@ jobs:
             "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?name=${snap_name}"
 
       - name: Publish Snap to the Snap Store
+        # The store drops connections now and then; do not block the APT repository on it.
+        continue-on-error: true
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         run: |
@@ -116,7 +118,12 @@ jobs:
             exit 0
           fi
           snap=$(ls -1 ./*.snap | head -n 1)
-          snapcraft upload --release=stable "$snap"
+          for attempt in 1 2 3; do
+            snapcraft upload --release=stable "$snap" && exit 0
+            echo "::warning::Snap Store upload attempt ${attempt} failed"
+            sleep 20
+          done
+          exit 1
 
       - name: Build signed APT repository
         id: apt
