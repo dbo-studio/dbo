@@ -7,7 +7,7 @@ set -eu
 
 DEB=""
 OUT=""
-PAGES_URL=${APT_PAGES_URL:-https://dbo-studio.github.io/dbo}
+PAGES_URL=${APT_PAGES_URL:-https://dbo-studio.com/releases/apt}
 SUITE=stable
 COMPONENT=main
 ARCH=amd64

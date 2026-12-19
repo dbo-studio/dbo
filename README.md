@@ -112,8 +112,8 @@ On Debian/Ubuntu:
 
 ```bash
 # APT
-curl -fsSL https://dbo-studio.github.io/dbo/dbo-archive-keyring.gpg | sudo tee /usr/share/keyrings/dbo-archive-keyring.gpg >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/dbo-archive-keyring.gpg] https://dbo-studio.github.io/dbo stable main" | sudo tee /etc/apt/sources.list.d/dbo.list
+curl -fsSL https://dbo-studio.com/releases/apt/dbo-archive-keyring.gpg | sudo tee /usr/share/keyrings/dbo-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/dbo-archive-keyring.gpg] https://dbo-studio.com/releases/apt stable main" | sudo tee /etc/apt/sources.list.d/dbo.list
 sudo apt update
 sudo apt install dbo
 

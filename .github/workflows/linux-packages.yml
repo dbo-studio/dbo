@@ -20,8 +20,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: linux-packages-${{ github.workflow }}-${{ github.ref }}
@@ -125,6 +123,7 @@ jobs:
         env:
           APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
           APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_PAGES_URL: https://dbo-studio.com/releases/apt
         run: |
           set -euo pipefail
           if [ -z "${APT_GPG_PRIVATE_KEY:-}" ]; then
@@ -139,20 +138,14 @@ jobs:
             --out apt-site
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APT repository Pages artifact
+      - name: Upload APT repository to the website
         if: steps.apt.outputs.ready == 'true'
-        uses: actions/upload-pages-artifact@v5
+        uses: appleboy/scp-action@v1
         with:
-          path: apt-site
-
-  deploy-apt:
-    needs: package
-    if: needs.package.outputs.apt_ready == 'true'
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy APT repository to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          source: apt-site/*
+          target: ${{ secrets.DEPLOY_PATH }}/public/releases/apt
+          strip_components: 1
+          overwrite: true

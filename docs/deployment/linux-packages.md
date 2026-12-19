@@ -9,8 +9,8 @@ Release CI builds the Linux desktop bundle in [`.github/workflows/build.yml`](..
 ### APT
 
 ```bash
-curl -fsSL https://dbo-studio.github.io/dbo/dbo-archive-keyring.gpg | sudo tee /usr/share/keyrings/dbo-archive-keyring.gpg >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/dbo-archive-keyring.gpg] https://dbo-studio.github.io/dbo stable main" | sudo tee /etc/apt/sources.list.d/dbo.list
+curl -fsSL https://dbo-studio.com/releases/apt/dbo-archive-keyring.gpg | sudo tee /usr/share/keyrings/dbo-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/dbo-archive-keyring.gpg] https://dbo-studio.com/releases/apt stable main" | sudo tee /etc/apt/sources.list.d/dbo.list
 sudo apt update
 sudo apt install dbo
 ```
@@ -38,21 +38,23 @@ sudo snap connect dbo-studio:removable-media
 
 These steps are required once. After that, running **DBO App Publish** builds and publishes the Linux packages with the desktop release.
 
-### GitHub Pages (APT)
+### Website (APT)
 
-1. In the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. Create a signing key that will not expire soon:
+The signed repo is uploaded over SSH to `public/releases/apt` on the website server (`https://dbo-studio.com/releases/apt`).
+
+1. Create a signing key that will not expire soon:
 
 ```bash
 gpg --batch --passphrase '' --quick-gen-key "DBO Studio APT <dbo@dbo-studio.com>" rsa4096 sign 0
 gpg --armor --export-secret-keys "DBO Studio APT" > dbo-apt-private.asc
 ```
 
-3. Add repository secrets:
+2. Add repository secrets:
+   - `SSH_HOST`, `SSH_USER`, `SSH_PASSWORD`, `DEPLOY_PATH` — website server and project path
+   - `WEBSITE_URL`, `API_SYNC_TOKEN` — used to sync the release into the website after publishing
    - `APT_GPG_PRIVATE_KEY` — contents of `dbo-apt-private.asc`
    - `APT_GPG_PASSPHRASE` — only if the key has a passphrase
 
-The workflow publishes the signed repo to `https://dbo-studio.github.io/dbo`.
 
 ### Snap Store
 
