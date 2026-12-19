@@ -337,12 +337,12 @@ test.describe("Shared connections (local auth)", () => {
         await memberAuth.changePasswordForced(memberPassword);
         await memberAuth.expectAppReady();
 
+        // The only connection opens on its own; the vault password means no prompt.
         const memberConnections = new ConnectionPage(memberPage);
-        await memberConnections.getConnectionItem(connectionName).click();
+        await memberConnections.expectConnectionActive(connectionName);
         await expect(
           memberPage.getByRole("heading", { name: "Password", exact: true }),
         ).toHaveCount(0);
-        await memberConnections.waitForConnectionActive();
       });
     } finally {
       await memberContext.close();
