@@ -261,7 +261,7 @@ export default function ChatTextInput({
   };
 
   return (
-    <Box sx={{ flex: '1 1 140px', minWidth: 0, position: 'relative' }}>
+    <Box sx={{ width: '100%', minWidth: 0, position: 'relative' }}>
       {menu}
       {mentionQuery !== null && (
         <Box sx={{ position: 'absolute', bottom: '100%', insetInlineStart: 0, zIndex: 10, mb: 1 }}>
