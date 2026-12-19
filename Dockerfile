@@ -12,6 +12,7 @@ RUN npm run build
 
 FROM golang:1.27-alpine as backend
 
+ARG APP_PORT=8080
 ENV APP_PORT=${APP_PORT}
 ENV APP_ENV=docker
 

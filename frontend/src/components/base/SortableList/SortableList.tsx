@@ -4,6 +4,7 @@ import {
   DndContext,
   DragOverlay,
   MeasuringStrategy,
+  KeyboardSensor,
   PointerSensor,
   closestCenter,
   pointerWithin,
@@ -14,7 +15,12 @@ import {
   type DragStartEvent
 } from '@dnd-kit/core';
 import { restrictToHorizontalAxis, restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { SortableContext, horizontalListSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy
+} from '@dnd-kit/sortable';
 import type { JSX } from 'react';
 import { useCallback, useState } from 'react';
 import SortableItem from './SortableItem/SortableItem';
@@ -56,6 +62,11 @@ function SortableList<T>({
       activationConstraint: {
         distance: activationDistance
       }
+    }),
+    // Space only: Enter stays free so items keep their own keyboard activation.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
     })
   );
 
@@ -79,11 +90,11 @@ function SortableList<T>({
 
       const { active, over } = event;
 
-      if (over && active.id !== over.id) {
+      // onDragEnd returning true means the drop was handled elsewhere (e.g. moved to another pane).
+      const handled = onDragEnd?.(event) === true;
+      if (!handled && over && active.id !== over.id) {
         onReorder(String(active.id), String(over.id));
       }
-
-      onDragEnd?.(event);
     },
     [onReorder, onDragEnd]
   );

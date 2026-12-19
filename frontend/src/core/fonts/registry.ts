@@ -1,6 +1,8 @@
 import type { FontEntry, FontFaceSpec } from './types';
 
-const ARABIC_FALLBACK = '"Noto Sans Arabic"';
+const ARABIC_FALLBACK = '"Vazirmatn"';
+/** Arabic + Persian letters; kept after the primary font so its vertical metrics never drive line boxes. */
+const ARABIC_UNICODE_RANGE = 'U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF';
 
 function appStack(cssFamily: string): string {
   return `"${cssFamily}", ${ARABIC_FALLBACK}, sans-serif`;
@@ -61,12 +63,17 @@ export const SYSTEM_UI_FONT: FontEntry = {
 };
 
 export const ARABIC_FALLBACK_FONT: FontEntry = {
-  id: 'noto-sans-arabic',
-  label: 'Noto Sans Arabic',
-  cssFamily: 'Noto Sans Arabic',
-  stack: `"Noto Sans Arabic", sans-serif`,
-  // Arabic variable coverage varies; keep a reliable static regular.
-  faces: staticFaces('noto-sans-arabic', ['400'])
+  id: 'vazirmatn',
+  label: 'Vazirmatn',
+  cssFamily: 'Vazirmatn',
+  stack: `"Vazirmatn", sans-serif`,
+  faces: [
+    {
+      weight: '100 900',
+      path: 'vazirmatn/variable.woff2',
+      unicodeRange: ARABIC_UNICODE_RANGE
+    }
+  ]
 };
 
 /** Curated core UI fonts — keep this list intentional and small. */
@@ -98,11 +105,11 @@ export const EDITOR_FONTS: FontEntry[] = [
   editorFont('commit-mono', 'Commit Mono', 'Commit Mono', 'static')
 ];
 
-export const DEFAULT_APP_FONT_ID = 'system-ui';
+export const DEFAULT_APP_FONT_ID = 'inter';
 export const DEFAULT_EDITOR_FONT_ID = 'jetbrains-mono';
 
 /** Font folders that should be precached for offline defaults (system-ui has no bundled faces). */
-export const PRECACHE_FONT_IDS = [DEFAULT_EDITOR_FONT_ID, ARABIC_FALLBACK_FONT.id] as const;
+export const PRECACHE_FONT_IDS = [DEFAULT_APP_FONT_ID, DEFAULT_EDITOR_FONT_ID, ARABIC_FALLBACK_FONT.id] as const;
 
 const allById = new Map<string, FontEntry>(
   [...APP_FONTS, ...EDITOR_FONTS, ARABIC_FALLBACK_FONT].map((font) => [font.id, font])

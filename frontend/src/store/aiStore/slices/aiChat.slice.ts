@@ -11,11 +11,23 @@ export const createAiChatSlice: StateCreator<AiChatSlice, [['zustand/devtools', 
   updateCurrentChat: (chat: AiChatType | undefined) => {
     if (chat) {
       const chats = get().chats;
-      const updatedChats = chats.map((c) => (c.id === chat.id ? chat : c));
+      const inTabs = chats.some((c) => c.id === chat.id);
+      const updatedChats = inTabs ? chats.map((c) => (c.id === chat.id ? chat : c)) : [...chats, chat];
       set({ chats: updatedChats, currentChat: chat }, undefined, 'updateCurrentChat');
       return;
     }
     set({ currentChat: undefined }, undefined, 'updateCurrentChat');
+  },
+  patchChat: (chat: AiChatType) => {
+    const { chats, currentChat } = get();
+    set(
+      {
+        chats: chats.map((c) => (c.id === chat.id ? chat : c)),
+        currentChat: currentChat?.id === chat.id ? chat : currentChat
+      },
+      undefined,
+      'patchChat'
+    );
   },
   updateChats: (chats: AiChatType[]) => {
     set({ chats });
@@ -30,7 +42,7 @@ export const createAiChatSlice: StateCreator<AiChatSlice, [['zustand/devtools', 
 
     const updatedChat = { ...chat, messages: [...(chat.messages ?? []), ...messages] };
 
-    get().updateCurrentChat(updatedChat);
+    get().patchChat(updatedChat);
 
     return updatedChat;
   }

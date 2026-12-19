@@ -10,6 +10,8 @@ export type RunQueryRequestType = {
   filters: FilterType[];
   sorts: SortType[];
   confirmed?: boolean;
+  /** Seconds to wait before the query moves to the background (0: never). The server's default is 10. */
+  backgroundAfterSeconds?: number;
 };
 
 export type RunRawQueryRequestType = {
@@ -20,13 +22,30 @@ export type RunRawQueryRequestType = {
   confirmed?: boolean;
   limit?: number;
   page?: number;
+  backgroundAfterSeconds?: number;
+  /** The tab whose open transaction the query runs in. */
+  transactionTab?: string;
 };
+
+export type TransactionRequestType = {
+  connectionId: number;
+  tab: string;
+  database?: string;
+};
+
+/** The answer to a query that outlasted its wait: it keeps running as this job. */
+export type BackgroundQueryType = { status: 'background'; jobId: number };
+
+export const isBackgroundQuery = (answer: RunQueryResponseType | BackgroundQueryType): answer is BackgroundQueryType =>
+  'status' in answer && answer.status === 'background';
 
 export type GridMetaType = {
   gridEditable: boolean;
   updatableNodeId?: string;
   editableReason?: string;
   drivingTable?: string;
+  /** Rows the filters match across all pages (table data only); cached so a tab switch keeps its own count. */
+  totalRows?: number;
 };
 
 export type AutoCompleteRequestType = {
@@ -39,6 +58,8 @@ export type RunQueryResponseType = {
   query: string;
   data: RowType[];
   columns: ColumnType[];
+  /** Rows the filters match across all pages (table data only). */
+  total?: number;
   editable?: boolean;
   nodeId?: string;
   editableReason?: string;

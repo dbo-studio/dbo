@@ -42,6 +42,7 @@ export default function SimpleField({
 
   switch (field.type) {
     case 'text':
+    case 'password':
       return (
         <Stack
           direction={'row'}
@@ -51,11 +52,11 @@ export default function SimpleField({
           }}
         >
           <FieldInput
-            size={isArrayForm ? 'small' : 'medium'}
             value={localValue || ''}
             onChange={(e): void => setLocalValue(e.target.value)}
             onBlur={(): void => onChange(localValue)}
             fullWidth
+            type={field.type === 'password' ? 'password' : undefined}
             required={field.required}
             margin={'none'}
             label={isArrayForm ? undefined : field.name}
@@ -95,7 +96,6 @@ export default function SimpleField({
             isMulti={field.type === 'multi-select'}
             label={isArrayForm ? undefined : field.name}
             value={localValue as string | string[] | null}
-            size={isArrayForm ? 'small' : 'medium'}
             options={fieldOptions.map((opt) => ({
               value: opt.value,
               label: opt.label

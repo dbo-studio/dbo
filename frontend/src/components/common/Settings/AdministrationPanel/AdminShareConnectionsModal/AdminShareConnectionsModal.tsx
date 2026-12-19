@@ -1,3 +1,4 @@
+import ModalFooter from '@/components/base/Modal/ModalFooter/ModalFooter';
 import api from '@/api';
 import type { AdminConnectionCatalogItemType, AdminConnectionShareType } from '@/api/connection/types';
 import FieldInput from '@/components/base/FieldInput/FieldInput';
@@ -15,7 +16,6 @@ import {
   AdministrationModalContentStyled
 } from '../AdminUserRow/AdminUserRow.styled';
 import {
-  ShareModalFooterStyled,
   ShareModalPickerPanelStyled,
   ShareModalSectionPanelStyled,
   ShareModalSectionStyled,
@@ -196,7 +196,7 @@ export default function AdminShareConnectionsModal({
       <AdministrationModalContainerStyled data-testid='admin-share-connections-modal'>
         <AdministrationModalContentStyled>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Chip label={userEmail} size='small' variant='outlined' sx={{ alignSelf: 'flex-start' }} />
+            <Chip label={userEmail} variant='outlined' sx={{ alignSelf: 'flex-start' }} />
             <Typography color='textText' variant='caption'>
               {locales.admin_share_connections_hint}
             </Typography>
@@ -209,7 +209,7 @@ export default function AdminShareConnectionsModal({
             <ShareModalSectionPanelStyled data-testid='admin-share-existing-panel'>
               {isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress size={20} />
+                  <CircularProgress aria-label={locales.loading} size={20} />
                 </Box>
               ) : existingConnections.length === 0 ? (
                 <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
@@ -277,7 +277,6 @@ export default function AdminShareConnectionsModal({
                 <FieldInput
                   label={locales.search}
                   value={search}
-                  size='small'
                   fullWidth
                   inputProps={{ 'data-testid': 'admin-share-search' }}
                   onChange={(e): void => setSearch(e.target.value)}
@@ -285,10 +284,10 @@ export default function AdminShareConnectionsModal({
               ) : null}
               {grantableConnections.length > 0 ? (
                 <ShareModalToolbarActionsStyled>
-                  <Button size='small' disabled={pending} onClick={selectAllGrantable}>
+                  <Button disabled={pending} onClick={selectAllGrantable}>
                     {locales.admin_share_select_all}
                   </Button>
-                  <Button size='small' disabled={pending || selectedIds.length === 0} onClick={clearSelection}>
+                  <Button disabled={pending || selectedIds.length === 0} onClick={clearSelection}>
                     {locales.admin_share_clear_selection}
                   </Button>
                 </ShareModalToolbarActionsStyled>
@@ -298,7 +297,7 @@ export default function AdminShareConnectionsModal({
             <ShareModalPickerPanelStyled data-testid='admin-share-picker-panel'>
               {isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress size={20} />
+                  <CircularProgress aria-label={locales.loading} size={20} />
                 </Box>
               ) : connections.length === 0 ? (
                 <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
@@ -324,18 +323,15 @@ export default function AdminShareConnectionsModal({
           </ShareModalSectionStyled>
         </AdministrationModalContentStyled>
 
-        <ShareModalFooterStyled>
+        <ModalFooter>
           {selectedIds.length > 0 ? (
             <Typography variant='caption' color='textText' sx={{ mr: 'auto' }}>
               {selectedCountLabel}
             </Typography>
           ) : null}
-          <Button size='small' onClick={handleClose}>
-            {locales.cancel}
-          </Button>
+          <Button onClick={handleClose}>{locales.cancel}</Button>
           <Button
             variant='contained'
-            size='small'
             disabled={selectedIds.length === 0 || pending}
             data-testid='admin-share-submit'
             onClick={(): void => {
@@ -344,7 +340,7 @@ export default function AdminShareConnectionsModal({
           >
             {locales.admin_share_grant}
           </Button>
-        </ShareModalFooterStyled>
+        </ModalFooter>
       </AdministrationModalContainerStyled>
     </Modal>
   );

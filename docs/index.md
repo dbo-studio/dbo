@@ -1,6 +1,6 @@
 # DBO Studio documentation
 
-DBO Studio is an open-source database GUI (PostgreSQL, MySQL, SQLite) with a Go API, React web UI, and optional Tauri desktop app.
+DBO Studio is an open-source database GUI with [SQL and NoSQL drivers](../README.md#supported-databases), a Go API, React web UI, and optional Tauri desktop app.
 
 ## Guides
 
@@ -11,6 +11,7 @@ DBO Studio is an open-source database GUI (PostgreSQL, MySQL, SQLite) with a Go 
 | [Getting started](development/getting-started.md) | Prerequisites, local web stack, sample databases, desktop dev |
 | [Building](development/building.md) | Release scripts, backend binary, Tauri desktop, CI publish |
 | [Testing](development/testing.md) | Playwright e2e layout, running tests, feature matrix |
+| [Frontend performance](development/frontend-performance.md) | Current state, fixes, benchmark plan, regression gates |
 
 ### Deployment
 
@@ -18,6 +19,7 @@ DBO Studio is an open-source database GUI (PostgreSQL, MySQL, SQLite) with a Go 
 | ----- | ----------- |
 | [Configuration](deployment/configuration.md) | Environment variables (single source of truth) |
 | [Docker](deployment/docker.md) | Production image, compose, volumes, upgrades |
+| [Linux packages](deployment/linux-packages.md) | APT repository, Snap Store, release CI secrets |
 | [Security](deployment/security.md) | Trust model, authentication, Safe Mode, secrets |
 
 ## Project references

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/dbo-studio/dbo/pkg/helper"
 	"net/url"
 	"strings"
 	"time"
@@ -21,22 +22,35 @@ import (
 )
 
 type Handlers struct {
-	Config       *handler.ConfigHandler
-	Connection   *handler.ConnectionHandler
-	SavedQuery   *handler.SavedQueryHandler
-	History      *handler.HistoryHandler
-	TreeHandler  *handler.TreeHandler
-	QueryHandler *handler.QueryHandler
-	ImportExport *handler.ImportExportHandler
-	Job          *handler.JobHandler
-	AI           *handler.AiHandler
-	AiProvider   *handler.AiProviderHandler
-	AiChat       *handler.AiChatHandler
-	Mcp          *handler.McpHandler
-	Schema       *handler.SchemaHandler
-	SafeMode     *handler.SafeModeHandler
-	Auth         *handler.AuthHandler
-	AdminUsers   *handler.AdminUsersHandler
+	Account               *handler.AccountHandler
+	Config                *handler.ConfigHandler
+	Connection            *handler.ConnectionHandler
+	SavedQuery            *handler.SavedQueryHandler
+	Question              *handler.QuestionHandler
+	Dashboard             *handler.DashboardHandler
+	DashboardShare        *handler.DashboardShareHandler
+	Notification          *handler.NotificationHandler
+	DashboardSubscription *handler.DashboardSubscriptionHandler
+	History               *handler.HistoryHandler
+	TreeHandler           *handler.TreeHandler
+	NoSQL                 *handler.NoSQLHandler
+	CLI                   *handler.CLIHandler
+	QueryHandler          *handler.QueryHandler
+	ImportExport          *handler.ImportExportHandler
+	Backup                *handler.BackupHandler
+	BackupSchedule        *handler.BackupScheduleHandler
+	BackupDestination     *handler.ConnectorHandler
+	NotificationChannel   *handler.ConnectorHandler
+	Job                   *handler.JobHandler
+	AI                    *handler.AiHandler
+	AiProvider            *handler.AiProviderHandler
+	AiChat                *handler.AiChatHandler
+	AiChangeset           *handler.AiChangesetHandler
+	Mcp                   *handler.McpHandler
+	Schema                *handler.SchemaHandler
+	SafeMode              *handler.SafeModeHandler
+	Auth                  *handler.AuthHandler
+	AdminUsers            *handler.AdminUsersHandler
 }
 
 type Server struct {
@@ -56,11 +70,18 @@ func New(
 ) *Server {
 	return &Server{
 		app: fiber.New(fiber.Config{
-			ReadTimeout: 30 * time.Second,
-			// WriteTimeout disabled: AI streams and large query responses can
-			// exceed a fixed cap without indicating a stalled client.
+			ReadBufferSize: 32 * 1024,
+			// Backup uploads and imports arrive as one multipart body.
+			BodyLimit:    helper.MaxUploadSize,
+			ReadTimeout:  30 * time.Second,
 			WriteTimeout: 0,
 			IdleTimeout:  120 * time.Second,
+			// A reverse proxy on the host or a Docker network sends the client address in X-Forwarded-For;
+			// only those private peers are believed, so rate limits key on the real client.
+			TrustProxy:         true,
+			TrustProxyConfig:   fiber.TrustProxyConfig{Loopback: true, Private: true},
+			ProxyHeader:        fiber.HeaderXForwardedFor,
+			EnableIPValidation: true,
 			ErrorHandler: func(c fiber.Ctx, err error) error {
 				logger.Error(err)
 
@@ -90,10 +111,20 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 	// a handler (or processor goroutine) kills the whole process on desktop.
 	r.app.Use(recover.New())
 
+	// Keep the UI out of frames on other sites and share-link tokens out of Referer headers.
+	r.app.Use(func(c fiber.Ctx) error {
+		c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+		c.Set(fiber.HeaderXFrameOptions, "SAMEORIGIN")
+		c.Set(fiber.HeaderReferrerPolicy, "no-referrer")
+
+		return c.Next()
+	})
+
 	if isLocal {
 		r.app.Use(fiberLogger.New())
 	} else {
-		r.app.Use(compress.New())
+		// Compression would hold the event stream back until its buffer fills.
+		r.app.Use(compress.New(compress.Config{Next: func(c fiber.Ctx) bool { return c.Path() == "/api/events" }}))
 	}
 
 	r.app.Use(cors.New(cors.Config{
@@ -106,7 +137,13 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 
 	r.routing()
 
-	return r.app.Listen(":"+port, fiber.ListenConfig{
+	// Desktop has no login, so its API must not be reachable from the network.
+	host := ""
+	if r.cfg != nil && r.cfg.App.Client == config.ClientDesktop {
+		host = "127.0.0.1"
+	}
+
+	return r.app.Listen(host+":"+port, fiber.ListenConfig{
 		GracefulContext: gracefulCtx,
 		ShutdownTimeout: 15 * time.Second,
 	})

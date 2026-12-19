@@ -1,5 +1,6 @@
 import type { ColumnType, RowType } from '@/types';
 import { cellSearchText } from '@/core/utils/dataValue';
+import { useSettingStore } from '@/store/settingStore/setting.store';
 import { useCallback, useMemo, useState } from 'react';
 
 export type SearchMatch = {
@@ -30,8 +31,8 @@ export type UseDataGridSearchReturn = {
 export function useDataGridSearch({ rows, columns }: UseDataGridSearchProps): UseDataGridSearchReturn {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+  const displayTimeZone = useSettingStore((state) => state.general.displayTimeZone || 'stored');
 
-  // Find all matches in the data
   const matches = useMemo(() => {
     if (!searchTerm.trim()) {
       return [];
@@ -49,7 +50,7 @@ export function useDataGridSearch({ rows, columns }: UseDataGridSearchProps): Us
         }
 
         const value = row[columnId];
-        const valueString = cellSearchText(value, column);
+        const valueString = cellSearchText(value, column, displayTimeZone);
         const valueLower = valueString.toLowerCase();
 
         if (valueLower.includes(searchLower)) {
@@ -65,7 +66,7 @@ export function useDataGridSearch({ rows, columns }: UseDataGridSearchProps): Us
     });
 
     return results;
-  }, [rows, columns, searchTerm]);
+  }, [rows, columns, searchTerm, displayTimeZone]);
 
   const safeCurrentMatchIndex =
     matches.length > 0 ? ((currentMatchIndex % matches.length) + matches.length) % matches.length : 0;

@@ -4,7 +4,6 @@ import { tools } from '@/core/utils';
 import { switchToDesktopShortcuts } from '@/core/utils/shortcuts';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import { useTabStore } from '@/store/tabStore/tab.store.ts';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { platform } from '@tauri-apps/plugin-os';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,11 +16,11 @@ const BACKEND_HEALTH_CHECK_CONFIG = {
 
 const TITLE_BAR_CONFIG = {
   normal: {
-    paddingLeft: 80,
+    paddingLeft: 88,
     paddingTop: 8
   },
   fullScreen: {
-    paddingLeft: 16,
+    paddingLeft: 10, // centers the sidebar toggle over the 48px activity bar
     paddingTop: 8
   }
 } as const;
@@ -80,7 +79,9 @@ export const useSetupDesktop = (): DesktopBootState => {
   }, [reset]);
 
   useEffect(() => {
-    void runSetup();
+    queueMicrotask(() => {
+      void runSetup();
+    });
 
     return () => {
       cancelledRef.current = true;
@@ -183,29 +184,17 @@ const disableDefaultContextMenu = (): void => {
   };
 
   const preventSelectStart = (e: Event): void => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-      return;
-    }
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    // Chat questions, answers, and the composer are text the user copies.
+    const host = target instanceof HTMLElement ? target : target.parentElement;
+    if (host?.isContentEditable || host?.closest('[data-selectable]')) return;
     e.preventDefault();
   };
 
   document.addEventListener('contextmenu', preventContextMenu, { capture: true });
   document.addEventListener('selectstart', preventSelectStart, { capture: true });
-};
-
-const createHeaderAreaClickHandler = (event: MouseEvent): void => {
-  if (event.button !== 0) {
-    return;
-  }
-
-  const window = getCurrentWebviewWindow();
-  // Native macOS titlebar: double-click toggles zoom; single-click starts drag.
-  if (event.detail === 2) {
-    void window.toggleMaximize().catch(() => undefined);
-    return;
-  }
-
-  void window.startDragging().catch(() => undefined);
 };
 
 const setupTitleBar = (): void => {
@@ -221,18 +210,15 @@ const setupTitleBar = (): void => {
       titleBar: {
         paddingLeft: config.paddingLeft,
         paddingTop: config.paddingTop,
-        onHeaderAreaClick: createHeaderAreaClickHandler
+        draggable: true
       }
     });
   };
 
   updateTitleBar(TITLE_BAR_CONFIG.normal);
 
-  streams.window.willEnterFullScreen(() => {
-    updateTitleBar(TITLE_BAR_CONFIG.fullScreen);
-  });
-
-  streams.window.willExitFullScreen(() => {
-    updateTitleBar(TITLE_BAR_CONFIG.normal);
+  void streams.window.onFullScreenChange((isFullScreen) => {
+    updateTitleBar(isFullScreen ? TITLE_BAR_CONFIG.fullScreen : TITLE_BAR_CONFIG.normal);
+    void commands.setWindowToolbar(!isFullScreen);
   });
 };

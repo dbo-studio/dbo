@@ -9,10 +9,12 @@ import {
   PanelTabItemStyled,
   PanelTabNameStyled
 } from '@/components/common/Panels/PanelTabs/PanelTabItem/PanelTabItem.styled.ts';
+import { parseObjectNodeId } from '@/core/db';
 import { TabMode } from '@/core/enums';
 import { shortcuts } from '@/core/utils';
 import { useContextMenu, useShortcut } from '@/hooks';
 import { useTabStore } from '@/store/tabStore/tab.store.ts';
+import { selectTabs } from '@/store/tabStore/tabs';
 import type { TabType } from '@/types';
 import { Tooltip } from '@mui/material';
 import type { JSX } from 'react';
@@ -29,14 +31,37 @@ const TAB_MODE_ICON: Record<TabMode, keyof typeof IconTypes> = {
   [TabMode.Object]: 'pen',
   [TabMode.ObjectDetail]: 'pen',
   [TabMode.Diagram]: 'layout',
-  [TabMode.Settings]: 'settings'
+  [TabMode.Dashboard]: 'layout',
+  [TabMode.Question]: 'chart',
+  [TabMode.Settings]: 'settings',
+  [TabMode.Backup]: 'backup',
+  [TabMode.Browse]: 'key',
+  [TabMode.Collection]: 'structure',
+  [TabMode.Tool]: 'terminal'
 };
+
+const TOOL_ICON: Record<string, keyof typeof IconTypes> = { pubsub: 'send' };
 
 export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; overlay?: boolean }): JSX.Element {
   const selectedTabId = useTabStore((state) => state.selectedTabId);
   const tabRef = useRef<HTMLDivElement | null>(null);
-  const isSettings = tab.mode === TabMode.Settings;
+  const isSettings = tab.mode === TabMode.Settings || tab.mode === TabMode.Backup;
   const selected = selectedTabId === tab.id;
+  // Same table name open from another database/schema: show where it lives.
+  const hasNameClash = useTabStore(
+    (state) =>
+      tab.mode === TabMode.Data &&
+      selectTabs(state).some(
+        (other) =>
+          other.id !== tab.id &&
+          other.mode === TabMode.Data &&
+          other.connectionId === tab.connectionId &&
+          other.name === tab.name
+      )
+  );
+  const location = hasNameClash && tab.mode === TabMode.Data ? parseObjectNodeId(tab.nodeId) : undefined;
+  const qualifier = location ? [location.database, location.schema].filter(Boolean).join('.') : '';
+  const label = qualifier ? `${tab.name} (${qualifier})` : tab.name;
 
   const { contextMenuPosition, handleContextMenu, handleCloseContextMenu } = useContextMenu();
   const { handleSwitchTab } = useSwitchTab();
@@ -88,11 +113,15 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
       >
         <PanelTabContentStyled>
           <PanelTabIconStyled data-testid={`workspace-tab-icon-${tab.mode}`}>
-            <CustomIcon type={TAB_MODE_ICON[tab.mode]} size='xs' color='currentColor' />
+            <CustomIcon
+              type={(tab.mode === TabMode.Tool && 'toolId' in tab && TOOL_ICON[tab.toolId]) || TAB_MODE_ICON[tab.mode]}
+              size='xs'
+              color='currentColor'
+            />
           </PanelTabIconStyled>
-          <Tooltip title={tab.name} placement={'bottom'}>
+          <Tooltip title={label} placement={'bottom'}>
             <PanelTabNameStyled component={'span'} variant='subtitle2'>
-              {tab.name}
+              {label}
             </PanelTabNameStyled>
           </Tooltip>
         </PanelTabContentStyled>

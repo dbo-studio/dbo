@@ -70,7 +70,7 @@ export default function Font(): JSX.Element {
         }}
       >
         <Typography variant='body1'>{locales.application_font}</Typography>
-        {loadingApp && <CircularProgress size={14} />}
+        {loadingApp && <CircularProgress aria-label={locales.loading} size={14} />}
       </Box>
       <Divider />
       <FormControl fullWidth sx={{ mt: 2, mb: 2 }}>
@@ -103,7 +103,7 @@ export default function Font(): JSX.Element {
         }}
       >
         <Typography variant='body1'>{locales.editor_font}</Typography>
-        {loadingEditor && <CircularProgress size={14} />}
+        {loadingEditor && <CircularProgress aria-label={locales.loading} size={14} />}
       </Box>
       <Divider />
       <FormControl fullWidth sx={{ mt: 2, mb: 2 }}>

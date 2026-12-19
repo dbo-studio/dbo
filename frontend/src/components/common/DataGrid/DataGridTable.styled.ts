@@ -13,10 +13,7 @@ export const TableHeader = styled('th')(({ theme }) => ({
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
-  boxSizing: 'border-box',
-
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)'
+  boxSizing: 'border-box'
 }));
 
 export const TableCell = styled('td')(({ theme }) => ({
@@ -27,15 +24,36 @@ export const TableCell = styled('td')(({ theme }) => ({
   color: theme.palette.text.text,
   fontSize: theme.typography.subtitle2.fontSize,
   whiteSpace: 'nowrap',
-  overflow: 'hidden',
+  overflow: 'clip', // clip: caret reveal can't scroll the cell, which shifts the content
   textOverflow: 'ellipsis',
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)',
 
   '.selected-highlight &': {
     backgroundColor: `${theme.palette.action.selected}`,
     color: theme.palette.text.text
   },
+
+  '&.focused-cell': {
+    boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}`
+  },
+
+  // Range = tinted cells + a 2px outline on the outer edges only (via per-side shadow variables).
+  '&.range-cell': {
+    backgroundColor: theme.palette.action.selected,
+    '--rt': '0px',
+    '--rb': '0px',
+    '--rl': '0px',
+    '--rr': '0px',
+    boxShadow: [
+      `inset 0 var(--rt) 0 0 ${theme.palette.primary.main}`,
+      `inset 0 calc(-1 * var(--rb)) 0 0 ${theme.palette.primary.main}`,
+      `inset var(--rl) 0 0 0 ${theme.palette.primary.main}`,
+      `inset calc(-1 * var(--rr)) 0 0 0 ${theme.palette.primary.main}`
+    ].join(', ')
+  },
+  '&.range-top': { '--rt': '2px' },
+  '&.range-bottom': { '--rb': '2px' },
+  '&.range-left': { '--rl': '2px' },
+  '&.range-right': { '--rr': '2px' },
 
   '.removed-highlight &': {
     backgroundColor: `${theme.palette.background.danger} !important`,
@@ -57,6 +75,7 @@ export const StyledTable = styled('table')<{ width?: number | string }>(({ width
   borderSpacing: 0,
   tableLayout: 'fixed',
   borderCollapse: 'separate',
+  minWidth: '100%',
   ...(width !== undefined && { width: typeof width === 'number' ? `${width}px` : width })
 }));
 
@@ -71,7 +90,6 @@ export const CellContent = styled('div')(() => ({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  willChange: 'contents',
   transition: 'background-color 0.1s ease'
 }));
 
@@ -154,8 +172,7 @@ export const CellContainer = styled('div')(({ theme }) => ({
   textOverflow: 'ellipsis',
   padding: '2px 8px',
   whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  willChange: 'contents',
+  overflow: 'clip', // clip: caret reveal can't scroll the cell, which shifts the content
   userSelect: 'none',
   '.cell-hover &, .editing &': {
     userSelect: 'text'
@@ -181,8 +198,6 @@ export const SelectTableCell = styled('td')(({ theme }) => ({
   maxWidth: '30px',
   textAlign: 'center',
   verticalAlign: 'middle',
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)',
   '.selected-highlight &': {
     backgroundColor: `${theme.palette.action.selected}`,
     color: theme.palette.text.text
@@ -218,9 +233,7 @@ export const SelectTableHeader = styled('th')(({ theme }) => ({
   maxWidth: '30px',
   width: '30px',
   textAlign: 'center',
-  verticalAlign: 'middle',
-  WebkitTransform: 'translateZ(0)',
-  transform: 'translateZ(0)'
+  verticalAlign: 'middle'
 }));
 
 export const SortableTableHeader = styled(TableHeader)(() => ({

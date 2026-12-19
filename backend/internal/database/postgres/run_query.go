@@ -43,6 +43,12 @@ func (r *PostgresRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequ
 		return nil
 	})
 
+	var total int64
+
+	g.Go(func() error {
+		return conn.WithContext(gctx).Raw(r.countQuery(req, node)).Scan(&total).Error
+	})
+
 	g.Go(func() error {
 		result, err := r.columns(gctx, &node.Database, &node.Table, &node.Schema, req.Columns, true, true)
 		if err != nil {
@@ -71,27 +77,21 @@ func (r *PostgresRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequ
 		Query:   query,
 		Columns: columnListToResponse(columns),
 		Data:    queryResults,
+		Total:   &total,
 	}, nil
 }
 
-func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+func (r *PostgresRepository) fromWhere(req *dto.RunQueryRequest, node contract.DBNode) string {
 	var sb strings.Builder
 
-	// SELECT clause
-	selectColumns := "*"
-
-	if len(req.Columns) > 0 {
-		quoted := make([]string, len(req.Columns))
-		for i, col := range req.Columns {
-			quoted[i] = databaseCore.QuotePGIdent(col)
-		}
-
-		selectColumns = strings.Join(quoted, ", ")
+	table := databaseCore.QuotePGIdent(node.Table)
+	// Qualify with the schema: the session search_path only covers public, so other schemas' tables are not found.
+	if node.Schema != "" {
+		table = databaseCore.QuotePGIdent(node.Schema) + "." + table
 	}
 
-	_, _ = fmt.Fprintf(&sb, "SELECT %s FROM %s", selectColumns, databaseCore.QuotePGIdent(node.Table))
+	_, _ = fmt.Fprintf(&sb, "FROM %s", table)
 
-	// WHERE clause
 	if len(req.Filters) > 0 {
 		sb.WriteString(" WHERE ")
 
@@ -108,7 +108,30 @@ func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.Run
 		}
 	}
 
-	// ORDER BY clause
+	return sb.String()
+}
+
+// countQuery counts the rows the grid filters match, ignoring sort and page.
+func (r *PostgresRepository) countQuery(req *dto.RunQueryRequest, node contract.DBNode) string {
+	return "SELECT COUNT(*) " + r.fromWhere(req, node)
+}
+
+func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+	var sb strings.Builder
+
+	selectColumns := "*"
+
+	if len(req.Columns) > 0 {
+		quoted := make([]string, len(req.Columns))
+		for i, col := range req.Columns {
+			quoted[i] = databaseCore.QuotePGIdent(col)
+		}
+
+		selectColumns = strings.Join(quoted, ", ")
+	}
+
+	_, _ = fmt.Fprintf(&sb, "SELECT %s %s", selectColumns, r.fromWhere(req, node))
+
 	if len(req.Sorts) > 0 {
 		sb.WriteString(" ORDER BY ")
 
@@ -128,7 +151,6 @@ func (r *PostgresRepository) runQueryGenerator(ctx context.Context, req *dto.Run
 		}
 	}
 
-	// LIMIT and OFFSET
 	limit := 100
 	if req.Limit != nil && lo.FromPtr(req.Limit) > 0 {
 		limit = lo.FromPtr(req.Limit)

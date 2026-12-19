@@ -1,4 +1,5 @@
 import { CircularProgress } from '@mui/material';
+import locales from '@/locales';
 import { RefObject, useCallback, useRef, useState, type JSX } from 'react';
 import {
   DataGridLoadingOverlayStyled,
@@ -14,9 +15,11 @@ import DataGridTableBodyRows from './DataGridTableBodyRows/DataGridTableBodyRows
 import DataGridTableHeaderRow from './DataGridTableHeaderRow/DataGridTableHeaderRow';
 import { useColumnResize } from './hooks/useColumnResize';
 import { useDataGridColumns } from './hooks/useDataGridColumns';
+import { useDataGridColumnWindow } from './hooks/useDataGridColumnWindow';
 import { useDataGridSearch } from './hooks/useDataGridSearch';
 import { useDataGridSearchIntegration } from './hooks/useDataGridSearchIntegration';
 import { useDataGridVirtualization } from './hooks/useDataGridVirtualization';
+import { useDataGridKeyboard } from './hooks/useDataGridKeyboard';
 import { useHandleScroll } from './hooks/useHandleScroll';
 import QuickViewDialog from './QuickViewDialog/QuickViewDialog';
 import SearchDialog from './SearchDialog/SearchDialog';
@@ -30,7 +33,14 @@ type GridContextMenuState = {
   target: DataGridContextTarget;
 };
 
-export default function DataGrid({ rows, columns, loading, editable = true }: DataGridProps): JSX.Element {
+export default function DataGrid({
+  rows,
+  columns,
+  loading,
+  editable = true,
+  standalone = false,
+  renderCell
+}: DataGridProps): JSX.Element {
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<GridContextMenuState | null>(null);
 
@@ -41,7 +51,14 @@ export default function DataGrid({ rows, columns, loading, editable = true }: Da
     defaultColumnWidth: 200
   });
 
-  const { tableColumns, totalTableWidth } = useDataGridColumns({ columns, columnSizes });
+  const { tableColumns, totalTableWidth } = useDataGridColumns({ columns, columnSizes, selectable: !standalone });
+
+  const columnWindow = useDataGridColumnWindow({
+    columns: tableColumns,
+    columnSizes,
+    tableContainerRef,
+    defaultColumnWidth: 200
+  });
 
   const { virtualRows, paddingTop, paddingBottom, totalSize, rowVirtualizer } = useDataGridVirtualization({
     rowsCount: rows.length,
@@ -56,15 +73,27 @@ export default function DataGrid({ rows, columns, loading, editable = true }: Da
     rowVirtualizer
   });
 
-  const openContextMenu = useCallback((event: React.MouseEvent, target: DataGridContextTarget): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    setContextMenu({
-      mouseX: event.clientX + 2,
-      mouseY: event.clientY - 6,
-      target
-    });
-  }, []);
+  const { onKeyDown } = useDataGridKeyboard({
+    containerRef: tableContainerRef,
+    rows,
+    tableColumns,
+    columnSizes,
+    enabled: !standalone
+  });
+
+  const openContextMenu = useCallback(
+    (event: React.MouseEvent, target: DataGridContextTarget): void => {
+      if (standalone) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setContextMenu({
+        mouseX: event.clientX + 2,
+        mouseY: event.clientY - 6,
+        target
+      });
+    },
+    [standalone]
+  );
 
   const closeContextMenu = useCallback((): void => {
     setContextMenu(null);
@@ -93,17 +122,27 @@ export default function DataGrid({ rows, columns, loading, editable = true }: Da
 
   return (
     <DataGridRootStyled>
-      <QuickViewDialog editable={editable} />
+      {!standalone && <QuickViewDialog editable={editable} />}
       <SearchDialog open={isSearchDialogOpen} onClose={() => setIsSearchDialogOpen(false)} search={search} />
       <TableContainer
         ref={tableContainerRef}
-        sx={{ position: 'relative', flex: 1, minHeight: 0 }}
+        sx={{
+          position: 'relative',
+          flex: 1,
+          minHeight: 0,
+          outline: 'none',
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 }
+        }}
+        tabIndex={0}
+        aria-label={locales.data}
+        aria-busy={loading}
+        onKeyDown={onKeyDown}
         onContextMenu={handleEmptyContextMenu}
         data-testid='data-grid-container'
       >
         {loading && (
           <DataGridLoadingOverlayStyled>
-            <CircularProgress size={30} />
+            <CircularProgress aria-label={locales.loading} size={30} />
           </DataGridLoadingOverlayStyled>
         )}
         <VirtualTableWrapper height={totalSize + HEADER_HEIGHT}>
@@ -118,9 +157,13 @@ export default function DataGrid({ rows, columns, loading, editable = true }: Da
               startResize={startResize}
               resizingColumnId={resizingColumnId}
               editable={editable}
+              sortable={!standalone}
               onHeaderContextMenu={handleHeaderContextMenu}
+              columnWindow={columnWindow}
             />
             <DataGridTableBodyRows
+              renderCell={renderCell}
+              standalone={standalone}
               editable={editable}
               rows={rows}
               columns={tableColumns}
@@ -130,6 +173,7 @@ export default function DataGrid({ rows, columns, loading, editable = true }: Da
               paddingBottom={paddingBottom}
               searchTerm={search.searchTerm}
               currentMatch={currentMatch}
+              columnWindow={columnWindow}
             />
           </StyledTable>
         </VirtualTableWrapper>

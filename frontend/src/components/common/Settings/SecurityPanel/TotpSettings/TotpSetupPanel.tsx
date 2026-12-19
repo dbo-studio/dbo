@@ -3,7 +3,7 @@ import FieldInput from '@/components/base/FieldInput/FieldInput';
 import { FormError } from '@/components/base/FormError/FormError';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import locales from '@/locales';
-import { Box, Button, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { type JSX } from 'react';
 import { toast } from 'sonner';
 import { useCopyToClipboard } from 'usehooks-ts';
@@ -17,6 +17,8 @@ import {
   TotpSetupSecretRowStyled
 } from './TotpSettings.styled';
 import { TotpSetupQr } from './TotpSetupQr';
+import { TotpSetupActions } from './TotpSetupActions/TotpSetupActions';
+import { variables } from '@/core/theme/variables';
 
 type TotpSetupPanelProps = {
   variant?: 'panel' | 'modal';
@@ -93,7 +95,7 @@ export function TotpSetupPanel({
               flex: 1,
               minWidth: 0,
               fontFamily: 'ui-monospace, monospace',
-              fontSize: '0.8125rem',
+              fontSize: variables.fontSize.md,
               letterSpacing: '0.04em',
               wordBreak: 'break-all'
             }}
@@ -101,12 +103,7 @@ export function TotpSetupPanel({
             {setup.secret}
           </Typography>
           <Tooltip title={locales.copy}>
-            <IconButton
-              size='small'
-              onClick={handleCopySecret}
-              aria-label={locales.copy}
-              data-testid='auth-totp-secret-copy'
-            >
+            <IconButton onClick={handleCopySecret} aria-label={locales.copy} data-testid='auth-totp-secret-copy'>
               <CustomIcon type='copy' size='xs' />
             </IconButton>
           </Tooltip>
@@ -121,7 +118,6 @@ export function TotpSetupPanel({
           type='text'
           label={locales.auth_totp_code}
           value={enableCode}
-          size='small'
           fullWidth={variant === 'modal'}
           onChange={(e): void => onEnableCodeChange(e.target.value)}
           inputProps={{
@@ -135,20 +131,11 @@ export function TotpSetupPanel({
         {enableError ? <FormError mb={0} errors={[enableError]} /> : null}
       </Stack>
 
-      <TotpSetupActionsStyled>
-        <Button size='small' onClick={onCancel}>
-          {locales.cancel}
-        </Button>
-        <Button
-          variant='contained'
-          size='small'
-          disabled={isEnabling || enableCode.length < 6}
-          data-testid='auth-totp-enable-submit'
-          onClick={onEnable}
-        >
-          {locales.auth_totp_enable}
-        </Button>
-      </TotpSetupActionsStyled>
+      {variant === 'panel' && (
+        <TotpSetupActionsStyled>
+          <TotpSetupActions enableCode={enableCode} isEnabling={isEnabling} onCancel={onCancel} onEnable={onEnable} />
+        </TotpSetupActionsStyled>
+      )}
     </Container>
   );
 }

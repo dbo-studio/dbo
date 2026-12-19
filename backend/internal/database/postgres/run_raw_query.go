@@ -3,11 +3,15 @@ package databasePostgres
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
+	quote "github.com/dbo-studio/dbo/internal/database/ddl/quote"
+	"github.com/dbo-studio/dbo/pkg/txsession"
 	"github.com/samber/lo"
+	"gorm.io/gorm"
 )
 
 type postgresRawQueryResolver struct {
@@ -15,7 +19,7 @@ type postgresRawQueryResolver struct {
 }
 
 func (r *PostgresRepository) RunRawQuery(ctx context.Context, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error) {
-	resp, err := r.base.RunRawQuery(ctx, req)
+	resp, err := r.runInSchema(ctx, req)
 	if err != nil || resp == nil {
 		return resp, err
 	}
@@ -115,4 +119,86 @@ func stringPtrOrNil(value string) *string {
 	}
 
 	return lo.ToPtr(value)
+}
+
+func (r *PostgresRepository) StreamRawQuery(ctx context.Context, req *dto.RawQueryRequest, chunkSize int, fn func(columns []dto.Column, rows []map[string]any) error) error {
+	pinned, release, err := r.pinSchema(ctx, req)
+	if err != nil {
+		return err
+	}
+
+	if pinned == nil {
+		return r.base.StreamRawQuery(ctx, req, chunkSize, fn)
+	}
+
+	defer release()
+
+	return r.base.StreamRawQueryOn(ctx, pinned, req.Query, chunkSize, fn)
+}
+
+// runInSchema runs the editor's query with the chosen schema first on search_path, so unqualified names
+// resolve there. Inside a tab transaction the setting is local to it; otherwise a pinned connection is used.
+func (r *PostgresRepository) runInSchema(ctx context.Context, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error) {
+	schema := strings.TrimSpace(lo.FromPtr(req.Schema))
+	if tx := txsession.FromCtx(ctx); tx != nil && schema != "" {
+		if err := tx.Exec("SET LOCAL search_path TO " + quote.PostgresIdent(schema) + ", public").Error; err != nil {
+			return nil, err
+		}
+
+		return r.base.RunRawQuery(ctx, req)
+	}
+
+	pinned, release, err := r.pinSchema(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	if pinned == nil {
+		return r.base.RunRawQuery(ctx, req)
+	}
+
+	defer release()
+
+	return r.base.RunRawQueryOn(txsession.WithTx(ctx, pinned), pinned, req)
+}
+
+// pinSchema takes one pooled connection with the request's schema first on search_path. It returns nil when
+// no schema was chosen. release puts the connection back clean: no open transaction, the default search_path.
+func (r *PostgresRepository) pinSchema(ctx context.Context, req *dto.RawQueryRequest) (*gorm.DB, func(), error) {
+	schema := strings.TrimSpace(lo.FromPtr(req.Schema))
+	if schema == "" {
+		return nil, nil, nil
+	}
+
+	db, err := r.db(ctx, req.Database)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	conn, err := sqlDB.Conn(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pinned := db.Session(&gorm.Session{NewDB: true, Context: ctx})
+	pinned.Statement.ConnPool = conn
+
+	release := func() {
+		cleanup := pinned.Session(&gorm.Session{Context: context.WithoutCancel(ctx)})
+		_ = cleanup.Exec("ROLLBACK").Error
+		_ = cleanup.Exec("RESET search_path").Error
+		_ = conn.Close()
+	}
+
+	if err := pinned.Exec("SET search_path TO " + quote.PostgresIdent(schema) + ", public").Error; err != nil {
+		release()
+		return nil, nil, err
+	}
+
+	return pinned, release, nil
 }

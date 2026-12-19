@@ -1,7 +1,4 @@
 package dto
 
-type UserPermissions struct {
-	CreateConnection bool `json:"createConnection"`
-	AiSettings       bool `json:"aiSettings"`
-	McpSettings      bool `json:"mcpSettings"`
-}
+// UserPermissions maps every permission key (see package permission) to whether the user has it.
+type UserPermissions map[string]bool

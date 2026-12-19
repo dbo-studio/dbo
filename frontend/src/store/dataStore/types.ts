@@ -1,9 +1,13 @@
 import type { GridMetaType, RunQueryResponseType } from '@/api/query/types';
+import type { CellRange } from '@/components/common/DataGrid/cellRange';
+import type { PaneId } from '@/store/tabStore/tabs';
 import type { EditedRow } from '@/types';
 import type { ColumnType, RowType } from '@/types/Data';
 import { FormFieldWithState } from '@/types/Tree';
 
 export type DataStore = {
+  /** Split-view pane this store belongs to; 'scoped' for a grid outside the panes, which has no tab. */
+  paneId: PaneId | 'scoped';
   loadDataFromIndexedDB: () => Promise<{ rows: RowType[]; columns: ColumnType[] } | null>;
 };
 
@@ -17,6 +21,9 @@ export type DataRowSlice = {
 export type DataSelectedRowsSlice = {
   selectedRows: SelectedRow[];
   updateSelectedRows: (rows: SelectedRow[], replace?: boolean) => void;
+  /** Multi-cell (Excel-style) selection. Mutually exclusive with selectedRows. */
+  cellRange: CellRange | null;
+  setCellRange: (range: CellRange | null) => void;
 };
 
 export type DataColumnSlice = {
@@ -46,6 +53,15 @@ export type DataUnsavedRowsSlice = {
 export type PendingEditorQueryRun = {
   tabId: string;
   query: string;
+  /** false = only put the SQL into the editor (Insert), don't execute it. */
+  run: boolean;
+};
+
+/** A command the assistant (or a snippet) hands to the bottom-panel terminal. */
+export type PendingTerminalCommand = {
+  command: string;
+  /** false = only put the command on the prompt (Insert); the user presses Enter. */
+  run: boolean;
 };
 
 export type DataQuerySlice = {
@@ -54,16 +70,23 @@ export type DataQuerySlice = {
   reRender: boolean;
   lastQueryResult: string | undefined;
   pendingEditorQueryRun?: PendingEditorQueryRun;
+  pendingTerminalCommand?: PendingTerminalCommand;
   gridEditable: boolean;
   updatableNodeId?: string;
   editableReason?: string;
   drivingTable?: string;
   queryPaginated: boolean;
+  totalRows: number | undefined;
   clearPendingEditorQueryRun: () => void;
+  clearPendingTerminalCommand: () => void;
+  /** Opens the terminal and puts a command on its prompt, or runs it. For connections without an editor tab (Redis). */
+  sendToTerminal: (command: string, run: boolean) => void;
   cancelRunningQuery: (options?: { silent?: boolean }) => void;
   runQuery: (abortController?: AbortController) => Promise<RunQueryResponseType | undefined>;
   runRawQuery: (query?: string, abortController?: AbortController) => Promise<RunQueryResponseType | undefined>;
   runQueryInEditor: (query: string) => void;
+  /** Puts SQL into the active Query tab (or a new one) and syncs the open editor. */
+  insertQueryInEditor: (query: string) => void;
   toggleReRunQuery: () => void;
   toggleReRender: () => void;
   toggleDataFetching: (loading?: boolean) => void;

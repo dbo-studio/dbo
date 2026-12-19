@@ -2,6 +2,7 @@ package serviceMCP
 
 import (
 	"github.com/dbo-studio/dbo/config"
+	"github.com/dbo-studio/dbo/pkg/permission"
 
 	"context"
 	"crypto/rand"
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
@@ -28,6 +30,9 @@ type IMcpService interface {
 	ValidateToken(ctx context.Context, token string) bool
 	HTTPHandler() http.Handler
 	IsEnabled(ctx context.Context) bool
+	Boot(ctx context.Context)
+	Rebind(ctx context.Context) (*dto.McpStatusResponse, error)
+	Stop(ctx context.Context)
 }
 
 type McpServiceImpl struct {
@@ -35,6 +40,11 @@ type McpServiceImpl struct {
 	nativeServer *NativeServer
 	logger       logger.Logger
 	cfg          *config.Config
+
+	mu        sync.Mutex
+	srv       *http.Server
+	boundPort int
+	listenErr string
 }
 
 func NewMcpService(
@@ -53,7 +63,7 @@ func NewMcpService(
 }
 
 func (s *McpServiceImpl) Status(ctx context.Context) (*dto.McpStatusResponse, error) {
-	if err := helper.RequirePermission(ctx, helper.PermMcpSettings); err != nil {
+	if err := helper.RequirePermission(ctx, permission.AiMcp); err != nil {
 		return nil, err
 	}
 
@@ -66,7 +76,7 @@ func (s *McpServiceImpl) Status(ctx context.Context) (*dto.McpStatusResponse, er
 }
 
 func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) (*dto.McpUpdateResponse, error) {
-	if err := helper.RequirePermission(ctx, helper.PermMcpSettings); err != nil {
+	if err := helper.RequirePermission(ctx, permission.AiMcp); err != nil {
 		return nil, err
 	}
 
@@ -76,14 +86,18 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 	}
 
 	if req.Enabled {
-		token, hash, err := generateToken()
-		if err != nil {
-			return nil, err
-		}
-
 		settings.Enabled = true
 
-		settings.TokenHash = &hash
+		// Keep a readable token so toggling or reopening never forces a rotation.
+		if settings.Token == "" {
+			token, hash, err := generateToken()
+			if err != nil {
+				return nil, err
+			}
+
+			settings.Token, settings.TokenHash = token, &hash
+		}
+
 		if req.DefaultConnectionID != nil {
 			settings.DefaultConnectionID = req.DefaultConnectionID
 		}
@@ -92,17 +106,24 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 			return nil, err
 		}
 
+		if s.stickyPort() {
+			_ = s.listenSaved(ctx, settings.Port)
+		}
+
 		status := s.buildStatus(settings)
 
-		return &dto.McpUpdateResponse{Token: token, McpStatusResponse: *status}, nil
+		return &dto.McpUpdateResponse{Token: settings.Token, McpStatusResponse: *status}, nil
 	}
 
 	settings.Enabled = false
 	settings.TokenHash = nil
+	settings.Token = ""
 
 	if _, err := s.settingsRepo.Upsert(ctx, settings); err != nil {
 		return nil, err
 	}
+
+	s.Stop(ctx)
 
 	status := s.buildStatus(settings)
 
@@ -110,7 +131,7 @@ func (s *McpServiceImpl) Update(ctx context.Context, req *dto.McpUpdateRequest) 
 }
 
 func (s *McpServiceImpl) RegenerateToken(ctx context.Context) (*dto.McpRegenerateTokenResponse, error) {
-	if err := helper.RequirePermission(ctx, helper.PermMcpSettings); err != nil {
+	if err := helper.RequirePermission(ctx, permission.AiMcp); err != nil {
 		return nil, err
 	}
 
@@ -128,7 +149,7 @@ func (s *McpServiceImpl) RegenerateToken(ctx context.Context) (*dto.McpRegenerat
 		return nil, err
 	}
 
-	settings.TokenHash = &hash
+	settings.TokenHash, settings.Token = &hash, token
 	if _, err := s.settingsRepo.Upsert(ctx, settings); err != nil {
 		return nil, err
 	}
@@ -180,15 +201,37 @@ func (s *McpServiceImpl) buildStatus(settings *model.McpSettings) *dto.McpStatus
 	}
 
 	cfg := s.cfg.App
+	running := settings.Enabled
+	healthy := settings.Enabled
+	proxy := cfg.MCPPublicURL()
+	listenErr := ""
+
+	if s.stickyPort() {
+		port := settings.Port
+		if port <= 0 {
+			port = 5001
+		}
+
+		proxy = fmt.Sprintf("http://127.0.0.1:%d/mcp", port)
+		running, listenErr = s.listenState()
+		healthy = settings.Enabled && running
+
+		if !settings.Enabled {
+			running = false
+			listenErr = ""
+		}
+	}
 
 	return &dto.McpStatusResponse{
 		Enabled:             settings.Enabled,
-		Running:             settings.Enabled,
+		Running:             running,
 		Port:                settings.Port,
-		ProxyURL:            cfg.MCPPublicURL(),
+		ProxyURL:            proxy,
 		TokenMasked:         masked,
+		Token:               settings.Token,
 		DefaultConnectionID: settings.DefaultConnectionID,
-		Healthy:             settings.Enabled,
+		Healthy:             healthy,
+		Error:               listenErr,
 	}
 }
 

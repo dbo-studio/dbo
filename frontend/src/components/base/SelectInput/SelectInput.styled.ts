@@ -1,12 +1,11 @@
 import { variables } from '@/core/theme/variables.ts';
-import type { Theme } from '@mui/material/styles';
+import { alpha, type Theme } from '@mui/material/styles';
 import type { CSSObjectWithLabel, GroupBase, StylesConfig } from 'react-select';
 import type { SelectInputOption } from './types';
 
 export const SelectInputStyles = (
   theme: Theme,
-  error: undefined | boolean,
-  size?: 'small' | 'medium'
+  error: undefined | boolean
 ): StylesConfig<SelectInputOption, boolean, GroupBase<SelectInputOption>> => ({
   control: (_, { isFocused }): CSSObjectWithLabel => ({
     color: theme.palette.text.text,
@@ -14,7 +13,7 @@ export const SelectInputStyles = (
     marginBottom: 0,
     border: `1px solid ${error ? theme.palette.error.main : theme.palette.divider}`,
     borderRadius: variables.radius.medium,
-    height: size === 'small' ? '24px' : '32px',
+    height: `${variables.control}px`,
     minWidth: '90px',
     backgroundColor: theme.palette.background.default,
     borderBottom: error
@@ -39,7 +38,7 @@ export const SelectInputStyles = (
     overflow: 'hidden',
     color: theme.palette.text.text,
     borderRadius: variables.radius.small,
-    fontSize: size === 'small' ? theme.typography.caption.fontSize : theme.typography.body2.fontSize,
+    fontSize: theme.typography.caption.fontSize,
     backgroundColor: isFocused ? theme.palette.background.paper : theme.palette.background.default,
     ':hover': {
       backgroundColor: theme.palette.background.paper
@@ -50,38 +49,43 @@ export const SelectInputStyles = (
     margin: 0,
     padding: 0,
     color: theme.palette.text.text,
-    fontSize: size === 'small' ? theme.typography.caption.fontSize : theme.typography.body2.fontSize
+    fontSize: theme.typography.caption.fontSize
   }),
   singleValue: (styles): CSSObjectWithLabel => ({
     ...styles,
     color: theme.palette.text.text,
-    fontSize: size === 'small' ? theme.typography.caption.fontSize : theme.typography.body2.fontSize
+    fontSize: theme.typography.caption.fontSize
   }),
-  // Updated multi-value components
   multiValue: (base): CSSObjectWithLabel => ({
     ...base,
     flexShrink: 0,
-    margin: '2px 4px 2px 0',
-    backgroundColor: theme.palette.primary.light,
+    margin: '0 4px 0 0',
+    alignItems: 'center',
+    height: '22px',
+    backgroundColor: alpha(theme.palette.primary.main, 0.14),
+    border: `1px solid ${alpha(theme.palette.primary.main, 0.35)}`,
     borderRadius: variables.radius.small
   }),
 
   multiValueLabel: (styles): CSSObjectWithLabel => ({
     ...styles,
-    color: theme.palette.primary.contrastText,
-    fontSize: size === 'small' ? theme.typography.caption.fontSize : theme.typography.body2.fontSize,
-    padding: '2px 4px',
+    color: theme.palette.text.text,
+    fontSize: theme.typography.caption.fontSize,
+    padding: '0 2px 0 6px',
+    lineHeight: '20px',
     fontWeight: 500
   }),
 
   multiValueRemove: (styles): CSSObjectWithLabel => ({
     ...styles,
-    color: theme.palette.primary.contrastText,
-    opacity: 0.7,
+    color: theme.palette.text.secondary,
+    borderRadius: variables.radius.small,
+    padding: '0 3px',
+    height: '20px',
+    cursor: 'pointer',
     ':hover': {
-      backgroundColor: theme.palette.primary.dark,
-      color: theme.palette.common.white,
-      opacity: 1
+      backgroundColor: alpha(theme.palette.error.main, 0.2),
+      color: theme.palette.error.main
     }
   }),
 
@@ -90,8 +94,9 @@ export const SelectInputStyles = (
     display: 'flex',
     flexDirection: 'row',
     flexWrap: 'nowrap',
-    overflow: 'auto',
-    padding: '2px 8px',
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    padding: '0 8px',
     maxWidth: '100%',
     '&::-webkit-scrollbar': {
       height: '4px'
@@ -107,7 +112,7 @@ export const SelectInputStyles = (
 
   placeholder: (styles): CSSObjectWithLabel => ({
     ...styles,
-    fontSize: size === 'small' ? theme.typography.caption.fontSize : theme.typography.body2.fontSize
+    fontSize: theme.typography.caption.fontSize
   }),
 
   menuPortal: (styles): CSSObjectWithLabel => ({

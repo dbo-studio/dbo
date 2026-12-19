@@ -1,11 +1,19 @@
+import type { ReactNode } from 'react';
 import type { ColumnType, RowType } from '@/types';
+import type { ColumnWindow } from './hooks/useDataGridColumnWindow';
 import type { UseDataGridSearchReturn } from './hooks/useDataGridSearch';
 
 export type DataGridProps = {
+  renderCell?: (row: RowType, column: string) => ReactNode;
   rows: RowType[];
   columns: ColumnType[];
   loading: boolean;
   editable?: boolean;
+  /**
+   * Rows that belong to no table tab (the agent canvas): read-only, without sorting or the row menu,
+   * since those act on the open tab's query.
+   */
+  standalone?: boolean;
 };
 
 export type DataGridTableCellProps = {
@@ -18,9 +26,12 @@ export type DataGridTableCellProps = {
   searchTerm?: string;
   isSearchMatch?: boolean;
   isCurrentMatch?: boolean;
+  displayTimeZone?: string;
 };
 
 export type DataGridTableRowProps = {
+  standalone: boolean;
+  renderCell?: (row: RowType, column: string) => ReactNode;
   row: RowType;
   rowIndex: number;
   columns: ColumnType[];
@@ -28,10 +39,16 @@ export type DataGridTableRowProps = {
   isEdited: boolean;
   isUnsaved: boolean;
   isSelected: boolean;
+  selectedColumn?: string;
+  /** Cell range columns on this row (-1 = none); edges: 1 = first range row, 2 = last. */
+  rangeStart?: number;
+  rangeEnd?: number;
+  rangeEdges?: number;
   isRemoved: boolean;
   editable: boolean;
   searchTerm?: string;
   currentMatch?: { rowIndex: number; columnIndex: number } | null;
+  columnWindow?: ColumnWindow;
 };
 
 export type CellEditingReturn = {
@@ -52,19 +69,24 @@ export interface RowSelectionReturn {
 }
 
 export type DataGridTableBodyRowsProps = {
+  renderCell?: (row: RowType, column: string) => ReactNode;
   rows: RowType[];
   columns: ColumnType[];
   context: (event: React.MouseEvent, columnName: string) => void;
   editable: boolean;
   searchTerm?: string;
   currentMatch?: { rowIndex: number; columnIndex: number } | null;
+  columnWindow?: ColumnWindow;
 };
 export type DataGridTableHeaderRowProps = {
   columns: ColumnType[];
   startResize: (columnId: string, event: React.MouseEvent | React.TouchEvent) => void;
   resizingColumnId: string | null;
   editable?: boolean;
+  /** Clicking a header sorts the tab's query; off for rows that belong to no tab. */
+  sortable?: boolean;
   onHeaderContextMenu?: (event: React.MouseEvent, columnName: string) => void;
+  columnWindow?: ColumnWindow;
 };
 
 export type CellProps = {

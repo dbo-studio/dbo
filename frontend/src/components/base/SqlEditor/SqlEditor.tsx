@@ -1,5 +1,6 @@
 import type { SqlEditorProps, SqlEditorRef } from '@/components/base/SqlEditor/types.ts';
 import { getEditorFontFamily } from '@/core/fonts';
+import { focusAssistant } from '@/hooks/useAiBridge';
 import { shortcuts, tools } from '@/core/utils';
 import locales from '@/locales';
 import { useSettingStore } from '@/store/settingStore/setting.store.ts';
@@ -7,7 +8,7 @@ import { useTabStore } from '@/store/tabStore/tab.store.ts';
 import Editor, { useMonaco, type OnMount } from '@monaco-editor/react';
 import { Box, CircularProgress } from '@mui/material';
 import type * as Monaco from 'monaco-editor';
-import { useEffect, useImperativeHandle, useRef, type JSX } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type JSX } from 'react';
 import { changeMetaProviderSetting } from './helpers/dbMetaProvider.ts';
 import { editorConfig } from './helpers/editorConfig.ts';
 import { setupLanguage } from './helpers/languageSetup.ts';
@@ -26,21 +27,31 @@ export default function SqlEditor({
   onAiSelection
 }: SqlEditorProps & { ref?: React.RefObject<SqlEditorRef | null> }): JSX.Element {
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor>(null);
+  const [mountedEditor, setMountedEditor] = useState<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const theme = useSettingStore((state) => state.theme);
   const monaco = useMonaco();
   const selectedTabId = useTabStore((state) => state.selectedTabId);
 
-  useInlineAITrigger(editorRef.current);
-  useSqlValidation(editorRef.current, value);
+  useInlineAITrigger(mountedEditor);
+  useSqlValidation(mountedEditor, value);
 
   const handleEditorDidMount: OnMount = (editorInstance) => {
     editorRef.current = editorInstance;
+    setMountedEditor(editorInstance);
 
     editorInstance.addAction({
       id: shortcuts.runQuery.id,
       keybindings: shortcuts.runQuery.monaco ?? [],
       run: (): void => onRunQuery(editorInstance.getValue()),
       label: shortcuts.runQuery.label
+    });
+
+    // Monaco binds Ctrl/Cmd+L to "expand line selection" and swallows the key before the app sees it.
+    editorInstance.addAction({
+      id: shortcuts.focusAssistant.id,
+      keybindings: shortcuts.focusAssistant.monaco ?? [],
+      run: focusAssistant,
+      label: shortcuts.focusAssistant.label
     });
 
     if (shortcuts.formatSql.monaco) {
@@ -113,6 +124,14 @@ export default function SqlEditor({
         return editor.getModel()?.getValueInRange(selection);
       }
       return editor.getValue();
+    },
+    insertText: (text: string): void => {
+      const editor = editorRef.current;
+      const selection = editor?.getSelection();
+      if (!editor || !selection) return;
+
+      editor.executeEdits('sql-key-bar', [{ range: selection, text, forceMoveMarkers: true }]);
+      editor.focus();
     }
   }));
 
@@ -156,6 +175,8 @@ export default function SqlEditor({
         value={value}
         options={{
           ...editorConfig,
+          // The right-click menu carries the AI Explain/Optimize/Fix actions.
+          contextmenu: !!onAiSelection,
           fontSize: theme.editorFontSize,
           fontFamily: getEditorFontFamily(theme.editorFont)
         }}
@@ -163,7 +184,7 @@ export default function SqlEditor({
         onChange={handleEditorChange}
         loading={
           <Box sx={{ p: 2 }}>
-            <CircularProgress />
+            <CircularProgress aria-label={locales.loading} />
           </Box>
         }
       />

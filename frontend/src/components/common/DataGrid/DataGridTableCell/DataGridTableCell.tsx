@@ -4,6 +4,7 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import DateTimePicker from '@/components/base/DateTimePicker/DateTimePicker';
 import { nextBooleanCellValue, parseBooleanCellValue } from '@/core/utils/dataGrid';
 import { formatCellDisplayValue, isComplexMappedType, valueToEditorString } from '@/core/utils/dataValue';
+import locales from '@/locales';
 import {
   CellContainer,
   CellContent,
@@ -21,6 +22,7 @@ import { isForeignKeyPickerColumn } from '../hooks/fkColumn';
 import { useCellEditing } from '../hooks/useCellEditing';
 import { useCellSelection } from '../hooks/useCellSelection';
 import type { DataGridTableCellProps } from '../types';
+import { isEnter } from '@/core/utils/keyboard';
 
 export const DataGridTableCell = memo(
   function DataGridTableCell({
@@ -32,15 +34,21 @@ export const DataGridTableCell = memo(
     editable,
     searchTerm,
     isSearchMatch,
-    isCurrentMatch
+    isCurrentMatch,
+    displayTimeZone = 'stored'
   }: DataGridTableCellProps): JSX.Element {
     const mappedType = column?.mappedType ?? 'string';
     const isNull = value === null || value === undefined;
     const isComplex =
       isComplexMappedType(mappedType) ||
       (typeof value === 'object' && value !== null && !Array.isArray(value) && '__dbo' in value);
-    const displayValue = formatCellDisplayValue(value, column);
+    const displayValue = formatCellDisplayValue(value, column, displayTimeZone);
     const editorString = valueToEditorString(value);
+    const title = isComplex
+      ? displayValue
+      : displayValue === editorString
+        ? editorString
+        : locales.grid_time_zone_stored_value.replace('{value}', editorString);
     const isFkPicker = isForeignKeyPickerColumn(column);
     const cellTestId = isFkPicker ? 'grid-cell-fk-value' : 'grid-cell';
     const [fkLookupOpen, setFkLookupOpen] = useState(false);
@@ -107,7 +115,7 @@ export const DataGridTableCell = memo(
     useEffect(() => {
       if (isEditing && inputRef.current && !(isFkPicker && fkLookupOpen)) {
         requestAnimationFrame(() => {
-          inputRef.current?.focus();
+          inputRef.current?.focus({ preventScroll: true });
           inputRef.current?.select();
         });
       }
@@ -210,7 +218,7 @@ export const DataGridTableCell = memo(
                 defaultValue={editorString}
                 onBlur={handleInputBlur}
                 onKeyDown={(e): void => {
-                  if (e.key === 'Enter' || e.key === 'Escape') {
+                  if (isEnter(e) || e.key === 'Escape') {
                     e.currentTarget.blur();
                   }
                 }}
@@ -280,8 +288,11 @@ export const DataGridTableCell = memo(
           defaultValue={editorString}
           onBlur={handleInputBlur}
           onKeyDown={(e): void => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
+            if (isEnter(e) || e.key === 'Escape') {
               e.currentTarget.blur();
+            } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
+              // Keep caret keys inside the input; the scroll container must not see them.
+              e.stopPropagation();
             }
           }}
           style={mappedType === 'number' ? { textAlign: 'right' } : undefined}
@@ -298,8 +309,8 @@ export const DataGridTableCell = memo(
       );
 
     return (
-      <CellContainer onClick={handleCellClick} className={cellClassName} data-testid={cellTestId}>
-        <CellContent title={isComplex ? displayValue : editorString}>{content}</CellContent>
+      <CellContainer onClick={handleCellClick} className={cellClassName} data-testid={cellTestId} title={title}>
+        <CellContent>{content}</CellContent>
       </CellContainer>
     );
   },
@@ -320,7 +331,9 @@ export const DataGridTableCell = memo(
       prevProps.editable === nextProps.editable &&
       prevProps.searchTerm === nextProps.searchTerm &&
       prevProps.isSearchMatch === nextProps.isSearchMatch &&
-      prevProps.isCurrentMatch === nextProps.isCurrentMatch
+      prevProps.isCurrentMatch === nextProps.isCurrentMatch &&
+      prevProps.displayTimeZone === nextProps.displayTimeZone &&
+      prevProps.column?.type === nextProps.column?.type
     );
   }
 );

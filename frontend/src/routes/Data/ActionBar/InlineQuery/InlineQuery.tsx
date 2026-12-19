@@ -6,8 +6,8 @@ import { useDataStore } from '@/store/dataStore/data.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { DataTabType } from '@/types';
 import { Box } from '@mui/material';
-import { useCallback, useRef, useState } from 'react';
-import { InlineQueryStackStyled, SubmitButtonStyled } from './InlineQuery.styled';
+import { useCallback, useState } from 'react';
+import { InlineQueryStackStyled, SubmitButtonStyled } from '@/components/base/InlineSqlEditor/InlineBar.styled';
 
 export default function InlineQuery() {
   const selectedTab = useSelectedTab<DataTabType>();
@@ -15,16 +15,15 @@ export default function InlineQuery() {
   const tabInlineQuery = selectedTab?.inlineQuery ?? '';
   const [value, setValue] = useState(tabInlineQuery);
   const [prevTabId, setPrevTabId] = useState(selectedTab?.id);
-  const latestQueryRef = useRef(tabInlineQuery);
 
   if (selectedTab?.id !== prevTabId) {
     setPrevTabId(selectedTab?.id);
     setValue(tabInlineQuery);
-    latestQueryRef.current = tabInlineQuery;
   }
 
   const updateSelectedTab = useTabStore((state) => state.updateSelectedTab);
   const runQuery = useDataStore((state) => state.runQuery);
+  const isDataFetching = useDataStore((state) => state.isDataFetching);
 
   const handleUpdateQuery = useCallback(
     (v: string) => {
@@ -40,6 +39,7 @@ export default function InlineQuery() {
 
   const handleRunQuery = useCallback(
     async (query?: string) => {
+      if (useDataStore.getState().isDataFetching) return;
       if (query !== undefined) handleUpdateQuery(query);
       await runQuery();
     },
@@ -58,10 +58,7 @@ export default function InlineQuery() {
           columns={columns ?? []}
           placeholder={locales.inline_query_placeholder}
           value={value}
-          onChange={(v) => {
-            latestQueryRef.current = v;
-            setValue(v);
-          }}
+          onChange={setValue}
           onBlur={handleUpdateQuery}
           onEnter={(q) => void handleRunQuery(q)}
         />
@@ -70,7 +67,8 @@ export default function InlineQuery() {
         variant='contained'
         data-testid='inline-query-run'
         aria-label='Run inline query'
-        onClick={() => void handleRunQuery(latestQueryRef.current)}
+        disabled={isDataFetching}
+        onClick={() => void handleRunQuery(value)}
       >
         <CustomIcon type='check' size='s' />
       </SubmitButtonStyled>

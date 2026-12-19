@@ -225,7 +225,7 @@ export class DataGridPage extends BasePage {
       .filter({ has: this.page.getByText(fkCellText, { exact: true }) })
       .first();
     await expect(cell).toBeVisible({ timeout: 5000 });
-    await cell.scrollIntoViewIfNeeded();
+    // click() scrolls and re-resolves the locator; an explicit scroll races grid re-renders after refresh.
     await cell.click({ clickCount: 2, delay: 40 });
     const button = row.getByTestId("grid-fk-lookup-button").first();
     await expect(button).toBeVisible({ timeout: 5000 });

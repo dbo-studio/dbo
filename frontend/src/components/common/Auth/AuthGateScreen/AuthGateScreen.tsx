@@ -72,6 +72,7 @@ export default function AuthGateScreen(): JSX.Element {
             <Box>
               <FieldInput
                 name='email'
+                autoComplete='username'
                 type='email'
                 label={locales.email}
                 value={field.state.value}
@@ -90,6 +91,7 @@ export default function AuthGateScreen(): JSX.Element {
             <Box>
               <FieldInput
                 name='password'
+                autoComplete='current-password'
                 type='password'
                 label={locales.password}
                 value={field.state.value}

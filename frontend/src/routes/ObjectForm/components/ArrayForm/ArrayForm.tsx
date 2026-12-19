@@ -1,20 +1,24 @@
 import { useFormObjectStore } from '@/store/formObject/formObject.store';
 import { FormFieldType, FormValue } from '@/types/Tree';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useMemo } from 'react';
 import { useDynamicField } from '../../hooks/useDynamicField';
 import { ArrayFormContainerStyled } from './ArrayForm.styled';
 import ArrayRow from './ArrayRow';
 
-function getStableRowKey(rowKeys: WeakMap<FormFieldType[], string>, row: FormFieldType[]): string {
+function getStableRowKey(rowKeys: WeakMap<FormFieldType[], string>, row: FormFieldType[], rowIndex: number): string {
+  // Added rows are only ever appended (deleting flags them), so their index is a stable key. A key derived
+  // from the row array would change on every edit and remount the row, dropping focus from live editors.
+  if (row.some((cell) => cell.added)) {
+    return `added:${rowIndex}`;
+  }
+
   const existingKey = rowKeys.get(row);
   if (existingKey) {
     return existingKey;
   }
 
-  const key = row.some((cell) => cell.added)
-    ? crypto.randomUUID()
-    : row.map((cell) => `${cell.id}:${String(cell.originalValue ?? '')}`).join('|');
+  const key = row.map((cell) => `${cell.id}:${String(cell.originalValue ?? '')}`).join('|');
   rowKeys.set(row, key);
   return key;
 }
@@ -25,7 +29,7 @@ function ArrayForm({ objectTabId }: { objectTabId: string }): React.JSX.Element 
   const markRowDeleted = useFormObjectStore((state) => state.markRowDeleted);
   const { getDynamicFieldStateKey, refreshDynamicField, getDynamicOptions, isLoadingDynamicField } =
     useDynamicField(objectTabId);
-  const rowKeysRef = useRef(new WeakMap<FormFieldType[], string>());
+  const rowKeys = useMemo(() => new WeakMap<FormFieldType[], string>(), []);
 
   const refreshRowDynamicFields = useCallback(
     (row: FormFieldType[], rowIndex: number, changedFieldId?: string) => {
@@ -96,7 +100,7 @@ function ArrayForm({ objectTabId }: { objectTabId: string }): React.JSX.Element 
               return (
                 <ArrayRow
                   rowIndex={rowIndex}
-                  key={getStableRowKey(rowKeysRef.current, row)}
+                  key={getStableRowKey(rowKeys, row, rowIndex)}
                   rows={row}
                   getDynamicFieldStateKey={getDynamicFieldStateKey}
                   getDynamicOptions={getDynamicOptions}

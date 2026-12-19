@@ -1,82 +1,257 @@
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
-import { Box, List, ListItemButton, Paper } from '@mui/material';
-import { useMemo, useState } from 'react';
+import { cancelMessageEditOf, editingDraftOf, setEditingDraftOf } from '@/store/aiStore/editDraft';
+import { useConnectionStore } from '@/store/connectionStore/connection.store';
+import { Box } from '@mui/material';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChatTextInputProps } from '../../types';
-import type { AutoCompleteType } from '@/types';
+import {
+  buildContextOptions,
+  contextAfterConnectionPick,
+  type ContextOption,
+  tableGroupLabel,
+  toggleContextOption
+} from '../../utils/contextOptions';
+import { useCurrentConnection } from '@/hooks';
+import { useSwitchConnection } from '@/hooks/useSwitchConnection';
+import { copyText, useTextContextMenu } from '../../TextContextMenu';
+import ContextPicker from '../ContextPicker/ContextPicker';
 import { ChatTextInputStyled } from './ChatTextInput.styled';
+import {
+  composerIsEmpty,
+  createInlineChip,
+  deleteMentionTrigger,
+  deleteAdjacentChip,
+  ensureCaret,
+  selectAll,
+  insertChipAtCaret,
+  mentionAtCaret,
+  readComposer,
+  reconcileChips,
+  stripTextKeepChips
+} from './inlineChips';
 
-type MentionState = {
-  start: number;
-  query: string;
-};
-
-function getMentionState(value: string, cursor: number): MentionState | null {
-  const before = value.slice(0, cursor);
-  const atIndex = before.lastIndexOf('@');
-  if (atIndex < 0) return null;
-  const fragment = before.slice(atIndex + 1);
-  if (fragment.includes(' ') || fragment.includes('\n')) return null;
-  return { start: atIndex, query: fragment.toLowerCase() };
-}
-
-function buildMentionOptions(autocomplete: AutoCompleteType | undefined, query: string): string[] {
-  if (!autocomplete) return [];
-  const items = [
-    ...autocomplete.tables.map((t) => ({ label: t, type: 'table' as const })),
-    ...autocomplete.views.map((v) => ({ label: v, type: 'view' as const }))
-  ];
-  return items
-    .filter((item) => item.label.toLowerCase().includes(query))
-    .slice(0, 8)
-    .map((item) => item.label);
-}
-
-export default function ChatTextInput({ loading, onSend, autocomplete }: ChatTextInputProps) {
+export default function ChatTextInput({
+  loading,
+  onSend,
+  onCancel,
+  autocomplete,
+  autoFocus,
+  variant = 'footer'
+}: ChatTextInputProps) {
+  const isEdit = variant === 'edit';
   const context = useAiStore((state) => state.context);
+  const editingDraft = useAiStore(editingDraftOf);
   const updateContext = useAiStore((state) => state.updateContext);
-  const messageEdit = useAiStore((state) => state.messageEdit);
+  const currentChat = useAiStore((state) => state.currentChat);
+  const setEditingDraft = useAiStore(setEditingDraftOf);
+  const cancelMessageEdit = useAiStore(cancelMessageEditOf);
+  const draft = isEdit ? editingDraft : context.input;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const lastTextRef = useRef(draft);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [activeOption, setActiveOption] = useState(0);
 
-  const [input, setInput] = useState(() => context.input);
-  const [mention, setMention] = useState<MentionState | null>(null);
-  const [cursorPos, setCursorPos] = useState(0);
-  const [prevMessageEdit, setPrevMessageEdit] = useState(messageEdit);
-
-  if (messageEdit !== prevMessageEdit) {
-    setPrevMessageEdit(messageEdit);
-    setInput(context.input);
-  } else if (context.input === '' && input !== '') {
-    setInput('');
-  }
-
+  const { switchConnection } = useSwitchConnection();
+  const connections = useConnectionStore((state) => state.connections);
+  const currentConnectionId = useConnectionStore((state) => state.currentConnectionId);
+  const tablesGroup = tableGroupLabel(useCurrentConnection()?.type);
   const mentionOptions = useMemo(
-    () => buildMentionOptions(autocomplete, mention?.query ?? ''),
-    [autocomplete, mention?.query]
+    () =>
+      mentionQuery !== null
+        ? buildContextOptions(autocomplete, context, mentionQuery, tablesGroup, connections ?? [], currentConnectionId)
+        : [],
+    [autocomplete, context, mentionQuery, tablesGroup, connections, currentConnectionId]
   );
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInput(e.target.value);
-    setCursorPos(e.target.selectionStart ?? 0);
-    updateContext({ ...context, input: e.target.value });
-    setMention(getMentionState(e.target.value, e.target.selectionStart ?? 0));
+  const syncFromEditor = (): void => {
+    const root = editorRef.current;
+    if (!root) return;
+    const next = readComposer(root);
+    lastTextRef.current = next.text;
+    root.dataset.empty = composerIsEmpty(root) ? 'true' : 'false';
+    root.dataset.composerText = next.text;
+    const current = useAiStore.getState().context;
+    if (isEdit) {
+      setEditingDraft(next.text);
+      updateContext({ ...current, tables: next.tables, views: next.views });
+    } else {
+      updateContext({ ...current, input: next.text, tables: next.tables, views: next.views });
+    }
+    const mention = mentionAtCaret(root);
+    setMentionQuery(mention ? mention.query : null);
+    setActiveOption(0);
   };
 
-  const applyMention = (name: string) => {
-    if (!mention) return;
-    const before = input.slice(0, mention.start);
-    const after = input.slice(cursorPos);
-    const next = `${before}@${name} ${after}`;
-    setInput(next);
-    updateContext({ ...context, input: next });
-    const tables = context.tables.includes(name) ? context.tables : [...context.tables, name];
-    updateContext({ ...useAiStore.getState().context, input: next, tables });
-    setMention(null);
+  useLayoutEffect(() => {
+    const root = editorRef.current;
+    if (!root) return;
+    if (draft !== lastTextRef.current || readComposer(root).text !== draft) {
+      const focused = document.activeElement === root;
+      lastTextRef.current = draft;
+      stripTextKeepChips(root);
+      if (draft !== '') {
+        root.append(document.createTextNode(draft));
+      }
+      // A re-render drops the text node and the caret; put both back or the next key does nothing.
+      if (focused) ensureCaret(root);
+    }
+    reconcileChips(root, context.tables, context.views, locales.ai_context_remove);
+    root.dataset.empty = composerIsEmpty(root) ? 'true' : 'false';
+    root.dataset.composerText = readComposer(root).text;
+  }, [draft, context.tables, context.views]);
+
+  useLayoutEffect(() => {
+    const root = editorRef.current;
+    if (!autoFocus || !root) return;
+    root.focus();
+    ensureCaret(root);
+  }, [autoFocus]);
+
+  const applyMention = (option: ContextOption) => {
+    const root = editorRef.current;
+    if (!root) return;
+    const mention = mentionAtCaret(root);
+    if (mention) deleteMentionTrigger(mention);
+
+    if (option.kind === 'connection' && option.connection) {
+      setMentionQuery(null);
+      const text = readComposer(root).text;
+      const current = useAiStore.getState().context;
+      if (isEdit) {
+        setEditingDraft(text);
+        updateContext(contextAfterConnectionPick(current, current.input));
+      } else {
+        updateContext(contextAfterConnectionPick(current, text));
+      }
+      void switchConnection(option.connection);
+      return;
+    }
+
+    if (option.kind === 'table' || option.kind === 'view') {
+      // The same table can be mentioned again; the context list still keeps one copy.
+      const chip = createInlineChip(option.kind, option.label, locales.ai_context_remove);
+      insertChipAtCaret(chip);
+      setMentionQuery(null);
+      syncFromEditor();
+      root.focus();
+      return;
+    }
+
+    setMentionQuery(null);
+    const text = readComposer(root).text;
+    const current = useAiStore.getState().context;
+    updateContext({
+      ...toggleContextOption(current, { ...option, attached: false }),
+      input: isEdit ? current.input : text
+    });
+
+    if (isEdit) setEditingDraft(text);
+    lastTextRef.current = text;
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (mention && mentionOptions.length > 0 && e.key === 'Tab') {
+  const insertText = (text: string): void => {
+    const sel = window.getSelection();
+    if (!text || !sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(text));
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    syncFromEditor();
+  };
+
+  const { onContextMenu, menu } = useTextContextMenu({
+    getRoot: () => editorRef.current,
+    editable: {
+      cut: () => {
+        const sel = window.getSelection();
+        copyText(sel?.toString() ?? '');
+        sel?.getRangeAt(0).deleteContents();
+        syncFromEditor();
+      },
+      paste: () => {
+        editorRef.current?.focus();
+        void navigator.clipboard.readText().then(insertText, () => undefined);
+      }
+    }
+  });
+
+  const mentionOpen = mentionQuery !== null && mentionOptions.length > 0;
+  const selectedOption = Math.min(activeOption, mentionOptions.length - 1);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyA') {
       e.preventDefault();
-      applyMention(mentionOptions[0]);
+      const editor = editorRef.current;
+      if (editor) selectAll(editor);
+      return;
+    }
+    if (mentionOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        setActiveOption((selectedOption + step + mentionOptions.length) % mentionOptions.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+        e.preventDefault();
+        applyMention(mentionOptions[selectedOption]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMentionQuery(null);
+        return;
+      }
+    }
+    if (!e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'Backspace' || e.key === 'Delete')) {
+      const editor = editorRef.current;
+      if (editor && deleteAdjacentChip(editor, e.key === 'Backspace' ? 'backward' : 'forward')) {
+        e.preventDefault();
+        syncFromEditor();
+        return;
+      }
+    }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'Backspace') {
+      e.preventDefault();
+      const root = editorRef.current;
+      if (!root) return;
+      stripTextKeepChips(root);
+      syncFromEditor();
+      return;
+    }
+    const root = editorRef.current;
+    const emptyText = root ? readComposer(root).text === '' : true;
+    if (
+      !isEdit &&
+      e.key === 'ArrowUp' &&
+      emptyText &&
+      !loading &&
+      !e.shiftKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey
+    ) {
+      const userMessages = currentChat?.messages.filter((message) => message.role === 'user') ?? [];
+      const lastUser = userMessages[userMessages.length - 1];
+      if (lastUser) {
+        e.preventDefault();
+        updateContext({ ...useAiStore.getState().context, input: lastUser.content });
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (isEdit) {
+        cancelMessageEdit();
+      } else if (loading) {
+        onCancel();
+      } else {
+        e.currentTarget.blur();
+      }
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -86,29 +261,62 @@ export default function ChatTextInput({ loading, onSend, autocomplete }: ChatTex
   };
 
   return (
-    <Box sx={{ flex: 1, overflowY: 'scroll', position: 'relative' }}>
-      {mention && mentionOptions.length > 0 && (
-        <Paper sx={{ position: 'absolute', bottom: '100%', left: 0, right: 0, zIndex: 10, mb: 0.5 }}>
-          <List dense>
-            {mentionOptions.map((option) => (
-              <ListItemButton key={option} onClick={() => applyMention(option)}>
-                @{option}
-              </ListItemButton>
-            ))}
-          </List>
-        </Paper>
+    <Box sx={{ width: '100%', minWidth: 0, position: 'relative' }}>
+      {menu}
+      {mentionQuery !== null && (
+        <Box sx={{ position: 'absolute', bottom: '100%', insetInlineStart: 0, zIndex: 10, mb: 1 }}>
+          <ContextPicker
+            options={mentionOptions}
+            activeIndex={selectedOption}
+            onPick={applyMention}
+            onHover={setActiveOption}
+          />
+        </Box>
       )}
       <ChatTextInputStyled
-        disabled={loading}
+        ref={editorRef}
+        role='textbox'
+        aria-multiline='true'
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        data-testid={isEdit ? 'ai-edit-input' : 'ai-chat-input'}
+        data-empty='true'
+        dir='auto'
         placeholder={locales.ask_anything}
-        value={input}
-        onChange={handleChange}
+        onInput={syncFromEditor}
         onKeyDown={handleKeyDown}
-        onSelect={(e) => {
-          const target = e.target as HTMLTextAreaElement;
-          setCursorPos(target.selectionStart ?? 0);
-          setMention(getMentionState(target.value, target.selectionStart ?? 0));
+        onKeyUp={() => {
+          const root = editorRef.current;
+          if (!root) return;
+          const mention = mentionAtCaret(root);
+          setMentionQuery(mention ? mention.query : null);
         }}
+        onFocus={() => {
+          const root = editorRef.current;
+          if (root) ensureCaret(root);
+        }}
+        onClick={(e) => {
+          const target = e.target as HTMLElement;
+          const remove = target.closest('[data-testid="ai-context-chip-remove"]');
+          if (remove) {
+            e.preventDefault();
+            remove.closest('[data-testid="ai-context-chip"]')?.remove();
+            syncFromEditor();
+            editorRef.current?.focus();
+            return;
+          }
+          const root = editorRef.current;
+          if (!root) return;
+          const mention = mentionAtCaret(root);
+          setMentionQuery(mention ? mention.query : null);
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          insertText(e.clipboardData.getData('text/plain'));
+        }}
+        onContextMenu={onContextMenu}
+        onBlur={() => setMentionQuery(null)}
       />
     </Box>
   );

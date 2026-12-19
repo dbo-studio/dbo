@@ -1,162 +1,180 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
-import { CircularProgress, IconButton, Tooltip, Typography } from '@mui/material';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { IDLE_SESSION } from '@/store/aiStore/slices/aiSession.slice';
+import type { AiMessageType } from '@/types';
+import { useMemo } from 'react';
+import ChatBox from '../ChatBox/ChatBox';
+import { useAiChatController } from '../hooks/useAiChatController';
+import { useMessageScroll } from '../hooks/useMessageScroll';
 import { MessagesProps } from '../types';
+import { useTextContextMenu } from '../TextContextMenu';
+import { groupTurns, toRenderBlocks } from '../utils/agentTrace';
 import ChatEmptyState from './ChatEmptyState/ChatEmptyState';
-import ChatErrorMessage from './ChatErrorMessage/ChatErrorMessage';
-import CodeMessage from './CodeMessage/CodeMessage';
-import ExplanationMessage from './ExplanationMessage/ExplanationMessage';
-import { MessageGroupStyled, MessagesListStyled, MessagesStyled, ScrollToBottomButtonStyled } from './Messages.styled';
-import StreamingPreview from './StreamingPreview/StreamingPreview';
-import ThinkingMessage from './ThinkingMessage/ThinkingMessage';
-import ToolStepsMessage from './ToolStepsMessage/ToolStepsMessage';
+import MessageBlock from './MessageBlock/MessageBlock';
+import MessageTail from './MessageTail/MessageTail';
+import {
+  JumpChipStyled,
+  LoadMoreStyled,
+  MessagesListStyled,
+  MessagesStyled,
+  ScrollToBottomButtonStyled,
+  StickyComposerStyled,
+  StickyTurnStyled
+} from './Messages.styled';
 
-export default function Messages({ messages, loading, onLoadMore, onSelectPrompt, onRetry }: MessagesProps) {
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
-  const streaming = useAiStore((state) => state.streaming);
-  const isNearBottomRef = useRef(true);
-  const [showScrollButton, setShowScrollButton] = useState(false);
-
-  const handleScroll = useCallback(() => {
-    const container = messagesContainerRef.current;
-    if (!container) return;
-    const threshold = 100;
-    const nearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < threshold;
-    isNearBottomRef.current = nearBottom;
-    setShowScrollButton(!nearBottom);
-  }, []);
-
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTo({
-        top: messagesContainerRef.current.scrollHeight,
-        behavior
-      });
-      isNearBottomRef.current = true;
-      setShowScrollButton(false);
+export default function Messages({
+  messages,
+  loading,
+  onLoadMore,
+  onSelectPrompt,
+  onRetry,
+  onRegenerate,
+  onCompare,
+  onFeedback
+}: MessagesProps) {
+  const { autocomplete, chatPending, handleSend, handleCancel } = useAiChatController();
+  const selectedQuery = useAiStore((state) => state.context.selectedQuery);
+  const streamingStatus = useAiStore(
+    (state) => (state.sessions[state.currentChat?.id ?? 0] ?? IDLE_SESSION).streaming.status
+  );
+  const {
+    messagesContainerRef,
+    editComposerRef,
+    listRef,
+    editingUserAt,
+    showScrollButton,
+    setShowScrollButton,
+    scrollToBottom,
+    scrollToNode,
+    markUserIntent,
+    handleScroll,
+    onPointerDown
+  } = useMessageScroll(messages);
+  const { onContextMenu, menu } = useTextContextMenu({ getRoot: () => messagesContainerRef.current });
+  const blocks = useMemo(() => toRenderBlocks(messages), [messages]);
+  const turns = useMemo(() => groupTurns(blocks), [blocks]);
+  const lastUserIndex = useMemo(() => messages.map((message) => message.role).lastIndexOf('user'), [messages]);
+  const lastTurn = useMemo(() => messages.slice(lastUserIndex + 1), [messages, lastUserIndex]);
+  const lastPrompt = lastUserIndex >= 0 ? (messages[lastUserIndex]?.content ?? '') : '';
+  // Earlier SQL answer in the chat; it is the diff baseline when nothing was selected, and after a reload.
+  const previousSql = useMemo(() => {
+    const result = new Map<AiMessageType, string>();
+    let previous: string | undefined;
+    for (const message of messages) {
+      if (message.role !== 'assistant' || message.type !== 'code' || message.language !== 'sql') continue;
+      if (previous !== undefined) result.set(message, previous);
+      previous = message.content;
     }
-  }, []);
-
-  const autoScrollToBottom = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
-      if (!isNearBottomRef.current) return;
-      scrollToBottom(behavior);
-    },
-    [scrollToBottom]
+    return result;
+  }, [messages]);
+  // Only label answers once a chat holds more than one model; a single-model chat needs no chip.
+  const showModelLabel = useMemo(
+    () =>
+      new Set(messages.filter((message) => message.role === 'assistant' && message.model).map((m) => m.model)).size > 1,
+    [messages]
   );
 
-  useEffect(() => {
-    if (messages.length > 0) {
-      const lastMessage = messages[messages.length - 1];
-      if (lastMessage.isNew) {
-        autoScrollToBottom();
-      }
-    }
-  }, [messages, autoScrollToBottom]);
-
-  useEffect(() => {
-    if (loading || streaming.status === 'streaming') {
-      autoScrollToBottom('auto');
-    }
-  }, [
-    loading,
-    streaming.status,
-    streaming.thinkingContent,
-    streaming.previewContent,
-    streaming.statusLabel,
-    autoScrollToBottom
-  ]);
-
-  const showEmpty = messages.length === 0 && !loading && streaming.status !== 'streaming';
+  const showEmpty = messages.length === 0 && !loading && streamingStatus !== 'streaming';
   const showLoadMore = messages.filter((message) => !message.isNew).length > 10;
+  const tail = (
+    <MessageTail
+      loading={loading}
+      lastTurn={lastTurn}
+      lastPrompt={lastPrompt}
+      onRetry={onRetry}
+      onRegenerate={onRegenerate}
+      onCompare={onCompare}
+      onFeedback={onFeedback}
+    />
+  );
 
   return (
-    <MessagesStyled ref={messagesContainerRef} onScroll={handleScroll}>
+    <MessagesStyled
+      ref={messagesContainerRef}
+      onScroll={handleScroll}
+      onWheel={markUserIntent}
+      onTouchMove={markUserIntent}
+      onKeyDown={markUserIntent}
+      onPointerDown={onPointerDown}
+      onContextMenu={onContextMenu}
+      data-selectable
+      data-testid='ai-messages'
+    >
+      {menu}
       {showLoadMore && onLoadMore && (
-        <Typography
-          component='button'
-          variant='caption'
-          color='primary'
-          onClick={onLoadMore}
-          sx={{
-            alignSelf: 'center',
-            mb: 1,
-            border: 'none',
-            background: 'none',
-            cursor: 'pointer',
-            textDecoration: 'underline',
-            font: 'inherit'
-          }}
-        >
+        <LoadMoreStyled component='button' variant='caption' onClick={onLoadMore}>
           {locales.load_more}
-        </Typography>
+        </LoadMoreStyled>
       )}
 
-      {showEmpty && onSelectPrompt && <ChatEmptyState onSelectPrompt={onSelectPrompt} />}
+      {showEmpty && <ChatEmptyState onSelectPrompt={onSelectPrompt} />}
 
-      <MessagesListStyled>
-        {messages.map((message) => (
-          <MessageGroupStyled key={`${message.role}-${message.createdAt}-${message.content.slice(0, 48)}`}>
-            {message.thinking?.content && (
-              <ThinkingMessage
-                content={message.thinking.content}
-                durationMs={message.thinking.durationMs}
-                defaultCollapsed
-              />
-            )}
-            {message.type === 'code' ? <CodeMessage message={message} /> : <ExplanationMessage message={message} />}
-          </MessageGroupStyled>
-        ))}
+      <MessagesListStyled ref={listRef}>
+        {turns.map((turn, index) => {
+          const isTail = index === turns.length - 1;
+          const user = turn.user;
+          const isEditingThis =
+            user?.kind === 'message' && editingUserAt !== null && user.message.createdAt === editingUserAt;
 
-        {streaming.status === 'streaming' && (
-          <MessageGroupStyled>
-            <ToolStepsMessage />
-            {(streaming.thinkingContent || streaming.statusLabel || !streaming.previewContent) && (
-              <ThinkingMessage
-                content={streaming.thinkingContent || streaming.statusLabel || ''}
-                isLive={!streaming.previewContent}
-              />
-            )}
+          return (
+            <StickyTurnStyled key={turn.key}>
+              {user &&
+                (isEditingThis ? (
+                  <StickyComposerStyled ref={editComposerRef} data-testid='ai-inline-composer'>
+                    <ChatBox
+                      variant='edit'
+                      autoFocus
+                      loading={chatPending}
+                      autocomplete={autocomplete}
+                      onSend={(prompt) => void handleSend(prompt)}
+                      onCancel={() => void handleCancel()}
+                    />
+                  </StickyComposerStyled>
+                ) : (
+                  <StickyComposerStyled
+                    data-testid='ai-sticky-user'
+                    onClick={(event) => {
+                      if (window.getSelection()?.toString()) return;
+                      if (event.target instanceof Element && event.target.closest('button, a')) return;
+                      const turn = event.currentTarget.parentElement;
+                      if (turn) scrollToNode(turn);
+                    }}
+                  >
+                    <MessageBlock block={user} baseline={undefined} showModelLabel={showModelLabel} />
+                  </StickyComposerStyled>
+                ))}
 
-            {(streaming.phase === 'answering' || streaming.previewContent) && (
-              <StreamingPreview content={streaming.previewContent} blockType={streaming.activeBlockType} isStreaming />
-            )}
-          </MessageGroupStyled>
-        )}
+              {turn.rest.map((block) => {
+                const message = block.kind === 'message' ? block.message : undefined;
+                const inLastTurn = message?.role === 'assistant' && lastTurn.includes(message);
+                const baseline = message
+                  ? ((inLastTurn ? selectedQuery : undefined) ?? previousSql.get(message))
+                  : undefined;
+                return (
+                  <MessageBlock key={block.key} block={block} baseline={baseline} showModelLabel={showModelLabel} />
+                );
+              })}
 
-        {loading && streaming.status !== 'streaming' && (
-          <MessageGroupStyled sx={{ flexDirection: 'row', alignItems: 'center', gap: 1, pl: 0.5 }}>
-            <CircularProgress size={14} thickness={5} />
-            <Typography variant='body2' color='textSubdued'>
-              {locales.thinking}...
-            </Typography>
-          </MessageGroupStyled>
-        )}
-
-        {streaming.error && onRetry && <ChatErrorMessage message={streaming.error} onRetry={onRetry} />}
+              {isTail && tail}
+            </StickyTurnStyled>
+          );
+        })}
+        {turns.length === 0 && tail}
       </MessagesListStyled>
 
       {showScrollButton && messages.length > 0 && (
         <ScrollToBottomButtonStyled>
-          <Tooltip title={locales.scroll_to_bottom}>
-            <IconButton
-              size='small'
-              onClick={() => scrollToBottom()}
-              sx={{
-                backgroundColor: 'background.paper',
-                border: 1,
-                borderColor: 'divider',
-                boxShadow: 1,
-                '&:hover': {
-                  backgroundColor: 'background.paper'
-                }
-              }}
-            >
-              <CustomIcon type='arrowDown' size='xs' />
-            </IconButton>
-          </Tooltip>
+          <JumpChipStyled
+            clickable
+            icon={<CustomIcon type='arrowDown' size='xs' />}
+            label={locales.ai_jump_to_latest}
+            onClick={() => {
+              scrollToBottom('smooth');
+              setShowScrollButton(false);
+            }}
+            data-testid='ai-jump-to-latest'
+          />
         </ScrollToBottomButtonStyled>
       )}
     </MessagesStyled>

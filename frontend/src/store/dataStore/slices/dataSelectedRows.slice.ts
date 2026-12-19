@@ -1,4 +1,4 @@
-import { useTabStore } from '@/store/tabStore/tab.store';
+import { selectPaneSelectedTabId } from '@/store/tabStore/tab.store';
 import type { StateCreator } from 'zustand';
 import type { DataSelectedRowsSlice, DataStore, SelectedRow } from '../types';
 
@@ -9,9 +9,16 @@ export const createDataSelectedRowsSlice: StateCreator<
   DataSelectedRowsSlice
 > = (set, get) => ({
   selectedRows: [],
+  cellRange: null,
+  setCellRange: (range): void => {
+    if (!range && !get().cellRange) return;
+    set({ cellRange: range, ...(range ? { selectedRows: [] } : {}) }, undefined, 'setCellRange');
+  },
   updateSelectedRows: (rows: SelectedRow[], replace?: boolean): void => {
-    const selectedTabId = useTabStore.getState().selectedTabId;
+    const selectedTabId = selectPaneSelectedTabId(get().paneId);
     if (!selectedTabId) return;
+
+    if (get().cellRange) set({ cellRange: null }, undefined, 'clearCellRange');
 
     const currentSelectedRows = get().selectedRows;
     let newSelectedRows: SelectedRow[];

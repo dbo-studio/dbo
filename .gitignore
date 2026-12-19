@@ -1,4 +1,6 @@
-/docker
+# Runtime-only: docker compose bind-mounts ./docker/data/pgsql for sample-pgsql;
+# tracked container scripts/certs live in docs/sample_db/.
+/docker/
 .idea
 logs/*
 build
@@ -8,3 +10,15 @@ frontend/.cursor
 backend/.env
 .env
 docs/prd/*
+graphify-out
+.playwright-mcp
+.openidea
+.codex
+.cache/linux-packages/
+*.snap
+/parts/
+/stage/
+/prime/
+/apt-site/
+/dist-deb/
+exported.txt

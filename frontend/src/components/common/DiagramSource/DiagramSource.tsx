@@ -27,14 +27,14 @@ export default function DiagramSource(): JSX.Element {
   const connectionId = currentConnection?.id;
   const database = selectedTab?.database ?? '';
   const schema = selectedTab?.schema ?? '';
-  const focusTable = selectedTab?.focusTable;
+  const focusTables = selectedTab?.focusTables;
   const enabled = Boolean(connectionId && selectedTab?.mode === TabMode.Diagram);
 
   const { data, isLoading } = useSchemaDiagramQuery({
     connectionId,
     database,
     schema,
-    focusTable,
+    focusTables,
     enabled
   });
 
@@ -53,7 +53,7 @@ export default function DiagramSource(): JSX.Element {
   if (isLoading && isEmpty) {
     return (
       <DiagramSourceLoadingStyled>
-        <CircularProgress size={30} />
+        <CircularProgress aria-label={locales.loading} size={30} />
       </DiagramSourceLoadingStyled>
     );
   }
@@ -71,12 +71,7 @@ export default function DiagramSource(): JSX.Element {
           {locales.dbml}
         </Typography>
         <Tooltip title={locales.copy}>
-          <IconButton
-            size='small'
-            onClick={() => void handleCopy()}
-            data-testid='diagram-source-copy'
-            aria-label={locales.copy}
-          >
+          <IconButton onClick={() => void handleCopy()} data-testid='diagram-source-copy' aria-label={locales.copy}>
             <CustomIcon type='copy' />
           </IconButton>
         </Tooltip>

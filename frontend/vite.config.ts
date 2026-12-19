@@ -13,6 +13,7 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(({ mode }) => {
   // Config file does not auto-load .env into process.env; loadEnv does.
   const env = loadEnv(mode, process.cwd(), '');
+  const apiProxyTarget = env.API_PROXY_TARGET || process.env.API_PROXY_TARGET;
   const port = Number(env.VITE_PORT || process.env.VITE_PORT || 3000);
 
   return {
@@ -71,8 +72,19 @@ export default defineConfig(({ mode }) => {
               workbox: {
                 maximumFileSizeToCacheInBytes: 8000000,
                 navigateFallbackDenylist: [/^\/api/],
-                globIgnores: ['**/fonts/**'],
+                // Monaco workers (ts/css/html/json, ~9 MB) and diagram chunks are huge and rarely used:
+                // cache them on first use instead of downloading them all on install.
+                globIgnores: ['**/fonts/**', '**/*worker*.js', '**/*Diagram-*.js'],
                 runtimeCaching: [
+                  {
+                    urlPattern: ({ url }): boolean => /\/assets\/.*(worker|Diagram-).*\.js$/i.test(url.pathname),
+                    handler: 'CacheFirst',
+                    options: {
+                      cacheName: 'dbo-lazy-assets',
+                      expiration: { maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                      cacheableResponse: { statuses: [0, 200] }
+                    }
+                  },
                   {
                     urlPattern: ({ url }): boolean => /\/fonts\/.+\.woff2$/i.test(url.pathname),
                     handler: 'CacheFirst',
@@ -104,12 +116,11 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       host: host !== undefined ? host : true,
       port,
-      proxy: {
-        '/api': {
-          target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
-          changeOrigin: true
-        }
-      }
+      proxy: apiProxyTarget ? { '/api': { target: apiProxyTarget, changeOrigin: true } } : undefined
+    },
+    // E2E_PREVIEW=1 serves the production build for perf runs.
+    preview: {
+      proxy: apiProxyTarget ? { '/api': { target: apiProxyTarget, changeOrigin: true } } : undefined
     },
     build: {
       target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari13',

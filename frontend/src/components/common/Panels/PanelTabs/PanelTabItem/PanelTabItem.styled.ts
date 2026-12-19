@@ -44,7 +44,7 @@ export const PanelTabItemStyled = styled(Box, {
   touchAction: 'none',
   cursor: 'pointer',
   span: {
-    color: selected ? theme.palette.text.primary : theme.palette.text.subdued,
+    color: selected ? theme.palette.text.link : theme.palette.text.subdued,
     fontWeight: selected ? theme.typography.fontWeightBold : theme.typography.fontWeightRegular
   },
 
@@ -56,7 +56,7 @@ export const PanelTabItemStyled = styled(Box, {
 
   '&:hover': {
     span: {
-      color: selected ? theme.palette.text.primary : theme.palette.text.text
+      color: selected ? theme.palette.text.link : theme.palette.text.text
     },
 
     '> svg:last-of-type': {
@@ -68,5 +68,9 @@ export const PanelTabItemStyled = styled(Box, {
       }
     }
   },
-  borderBottom: selected ? `4px solid ${theme.palette.primary.main}` : `4px solid ${theme.palette.background.default}`
+  borderBottom: selected ? `4px solid ${theme.palette.primary.main}` : `4px solid ${theme.palette.background.default}`,
+  // Tabs open, close and reorder, so a sliding indicator would fight the layout; ease the colours instead.
+  transition: `border-color ${variables.motion.base} ${variables.motion.easing}`,
+  'span, svg': { transition: `color ${variables.motion.base} ${variables.motion.easing}` },
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none', 'span, svg': { transition: 'none' } }
 }));

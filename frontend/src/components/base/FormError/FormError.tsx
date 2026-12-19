@@ -14,14 +14,14 @@ export const FormError = ({ errors, mb }: FormErrorProps) => {
 
   if (typeof error === 'string') {
     return (
-      <Typography sx={{ marginBottom: mb }} color={'error'} variant='caption'>
+      <Typography role='alert' sx={{ marginBottom: mb }} color={'error'} variant='caption'>
         {error}
       </Typography>
     );
   }
 
   return (
-    <Typography sx={{ marginBottom: mb, display: 'block' }} color={'error'} variant='caption'>
+    <Typography role='alert' sx={{ marginBottom: mb, display: 'block' }} color={'error'} variant='caption'>
       {error.message}
     </Typography>
   );

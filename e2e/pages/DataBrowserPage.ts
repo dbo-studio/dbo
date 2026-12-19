@@ -27,7 +27,7 @@ export class DataBrowserPage extends BasePage {
   }
 
   get sortsButton(): Locator {
-    return this.page.getByRole("button", { name: "sort", exact: true });
+    return this.page.getByRole("button", { name: "Sorts", exact: true });
   }
 
   get columnsButton(): Locator {
@@ -172,7 +172,7 @@ export class DataBrowserPage extends BasePage {
     await row.click();
   }
 
-  async runInlineQuery(condition: string): Promise<void> {
+  async setInlineQuery(condition: string): Promise<void> {
     const inline = this.page.getByTestId("inline-query");
     await expect(inline).toBeVisible({ timeout: 10000 });
     const editor = inline.locator(".monaco-editor").first();
@@ -245,7 +245,10 @@ export class DataBrowserPage extends BasePage {
         { timeout: 10000 },
       )
       .toBe(condition);
+  }
 
+  async runInlineQuery(condition: string): Promise<void> {
+    await this.setInlineQuery(condition);
     await waitForResponseDuring(
       this.page,
       apiRoute.queryFetch,
@@ -405,6 +408,10 @@ export class DataBrowserPage extends BasePage {
     options?: {
       continueOnError?: boolean;
       skipErrors?: boolean;
+      /** CSV delimiter typed in the wizard (default ","). */
+      delimiter?: string;
+      /** File column -> table column, for files whose headers differ from the table. */
+      mapping?: Record<string, string>;
       /** Override auto-detected format (SQL | JSON | CSV). */
       format?: "SQL" | "JSON" | "CSV";
       /** Regex matched against the progress status line (default: /import completed/i). */
@@ -425,6 +432,27 @@ export class DataBrowserPage extends BasePage {
     if (options?.format) {
       await this.selectLabeledFormat(options.format);
     }
+    // Wizard: file -> column mapping (guessed by name) -> options.
+    if (options?.delimiter) {
+      // FieldInput renders its label as a caption, not a <label>, so getByLabel cannot match.
+      await modal
+        .getByText("Delimiter", { exact: true })
+        .locator("xpath=following::input[1]")
+        .fill(options.delimiter);
+    }
+    await modal.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(modal.getByTestId("import-mapping")).toBeVisible({
+      timeout: 10000,
+    });
+    if (options?.mapping) {
+      for (const [fileColumn, tableColumn] of Object.entries(options.mapping)) {
+        await modal.getByTestId(`import-map-${fileColumn}`).click();
+        await this.page
+          .getByRole("option", { name: tableColumn, exact: true })
+          .click();
+      }
+    }
+    await modal.getByRole("button", { name: "Next", exact: true }).click();
     if (options?.continueOnError) {
       await modal.getByRole("checkbox", { name: /continue on error/i }).check();
     }

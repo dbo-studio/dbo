@@ -1,15 +1,16 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import NavRail from '@/components/base/NavRail/NavRail';
+import ScreenHeader from '@/components/base/ScreenHeader/ScreenHeader';
 import GeneralPanel from '@/components/common/Settings/GeneralPanel/GeneralPanel';
 import { TabMode } from '@/core/enums';
-import { resolvePermissions } from '@/core/auth/permissions';
 import { getVisibleSections, searchSettingsEntries } from '@/core/settings/registry';
-import { useLayoutMode, useSelectedTab } from '@/hooks';
+import { useSelectedTab } from '@/hooks';
+import { useCan } from '@/hooks/useFeaturePermissions';
 import locales from '@/locales';
 import { useAuthStore } from '@/store/authStore/auth.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import type { SettingsTabType } from '@/types';
-import { Box, InputAdornment, Tab, Tabs, Typography } from '@mui/material';
+import { Box, InputAdornment, Typography, useMediaQuery, useTheme } from '@mui/material';
 import {
   type JSX,
   useCallback,
@@ -22,6 +23,7 @@ import {
 import AboutPanel from './AboutPanel/AboutPanel';
 import AdministrationPanel from './AdministrationPanel/AdministrationPanel';
 import AiPanel from './AiPanel/AiPanel';
+import BackupSettingsPanel from './BackupSettingsPanel/BackupSettingsPanel';
 import AppearancePanel from './AppearancePanel/AppearancePanel';
 import MenuPanel from './MenuPanel/MenuPanel';
 import SecurityPanel from './SecurityPanel/SecurityPanel';
@@ -34,8 +36,10 @@ import {
   SettingsRootStyled,
   SettingsSearchInputStyled
 } from './Setting.styled';
+import NotificationsPanel from './NotificationsPanel/NotificationsPanel';
 import ShortcutPanel from './ShortcutPanel/ShortcutPanel';
 import type { MenuPanelTabType } from './types';
+import { isEnter } from '@/core/utils/keyboard';
 
 const SECTION_CONTENT: Record<number, JSX.Element> = {
   0: <GeneralPanel />,
@@ -52,7 +56,9 @@ const SECTION_CONTENT: Record<number, JSX.Element> = {
     <Box data-settings-id='admin.users'>
       <AdministrationPanel />
     </Box>
-  )
+  ),
+  7: <NotificationsPanel />,
+  8: <BackupSettingsPanel />
 };
 
 function highlightTarget(highlightId: string): void {
@@ -68,11 +74,12 @@ function highlightTarget(highlightId: string): void {
 }
 
 export default function Settings(): JSX.Element {
-  const { isMobile } = useLayoutMode();
-  const mode = useAuthStore((s) => s.mode);
+  const theme = useTheme();
+  // Same breakpoint at which the desktop NavRail stops fitting.
+  const compact = useMediaQuery(theme.breakpoints.down('md'));
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'admin';
-  const permissions = useMemo(() => resolvePermissions(mode, user), [mode, user]);
+  const can = useCan();
   const selectedTab = useSelectedTab();
   const updateSelectedTab = useTabStore((state) => state.updateSelectedTab);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,7 +87,7 @@ export default function Settings(): JSX.Element {
 
   const settingsTab = selectedTab?.mode === TabMode.Settings ? (selectedTab as SettingsTabType) : undefined;
 
-  const sections = useMemo(() => getVisibleSections(isAdmin, permissions), [isAdmin, permissions]);
+  const sections = useMemo(() => getVisibleSections(isAdmin, can), [isAdmin, can]);
 
   const menuTabs: MenuPanelTabType[] = useMemo(
     () =>
@@ -102,14 +109,15 @@ export default function Settings(): JSX.Element {
     [sections, settingsTab?.aiTab]
   );
 
+  const [sectionOpen, setSectionOpen] = useState(Boolean(settingsTab?.highlightId));
   const [searchQuery, setSearchQuery] = useState(settingsTab?.query ?? '');
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const appliedExternalQueryRef = useRef<string | undefined>(settingsTab?.query);
 
   const searchResults = useMemo(
-    () => searchSettingsEntries(normalizedQuery, isAdmin, permissions),
-    [normalizedQuery, isAdmin, permissions]
+    () => searchSettingsEntries(normalizedQuery, isAdmin, can),
+    [normalizedQuery, isAdmin, can]
   );
 
   const sectionId = settingsTab?.section ?? 0;
@@ -155,6 +163,7 @@ export default function Settings(): JSX.Element {
       return;
     }
     setActiveResultIndex(index);
+    setSectionOpen(true);
     selectSectionById(result.sectionId, { highlightId: result.id, clearQuery: true });
   }
 
@@ -171,7 +180,7 @@ export default function Settings(): JSX.Element {
       setActiveResultIndex((i) => (i - 1 + searchResults.length) % searchResults.length);
       return;
     }
-    if (e.key === 'Enter') {
+    if (isEnter(e)) {
       e.preventDefault();
       openSearchResult(activeResultIndex);
       return;
@@ -186,11 +195,14 @@ export default function Settings(): JSX.Element {
     }
   }
 
-  if (settingsTab?.query != null && settingsTab.query !== appliedExternalQueryRef.current) {
-    appliedExternalQueryRef.current = settingsTab.query;
-    setSearchQuery(settingsTab.query);
-    setActiveResultIndex(0);
-  }
+  useEffect(() => {
+    const query = settingsTab?.query;
+    if (query != null && query !== appliedExternalQueryRef.current) {
+      appliedExternalQueryRef.current = query;
+      setSearchQuery(query);
+      setActiveResultIndex(0);
+    }
+  }, [settingsTab?.query]);
 
   useEffect(() => {
     const id = settingsTab?.highlightId;
@@ -206,13 +218,13 @@ export default function Settings(): JSX.Element {
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
-      if (!focusedOnceRef.current) {
+      if (!focusedOnceRef.current && !compact) {
         focusedOnceRef.current = true;
         searchInputRef.current?.focus();
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, []);
+  }, [compact]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -233,166 +245,121 @@ export default function Settings(): JSX.Element {
 
   const showResults = normalizedQuery.length > 0;
 
+  const railContent = (
+    <>
+      <SettingsRailSearchStyled>
+        <SettingsSearchInputStyled
+          inputRef={searchInputRef}
+          value={searchQuery}
+          onChange={(e): void => setSearch(e.target.value)}
+          onKeyDown={handleSearchKeyDown}
+          placeholder={locales.search_settings}
+          fullWidth
+          startAdornment={
+            <InputAdornment position='start'>
+              <CustomIcon type='search' size='xs' />
+            </InputAdornment>
+          }
+          endAdornment={
+            searchQuery.length > 0 ? (
+              <InputAdornment position='end' onClick={(): void => setSearch('')} sx={{ cursor: 'pointer' }}>
+                <CustomIcon type='close' size='xs' />
+              </InputAdornment>
+            ) : undefined
+          }
+          inputProps={{ 'aria-label': locales.search_settings, 'data-testid': 'settings-search' }}
+        />
+      </SettingsRailSearchStyled>
+      {!showResults && (
+        <MenuPanel
+          tabs={menuTabs}
+          onChange={handleSectionChange}
+          defaultTab={activeTab}
+          onItemClick={(): void => setSectionOpen(true)}
+        />
+      )}
+      {showResults && (
+        <Box sx={{ p: 1, overflow: 'auto', flex: 1, minHeight: 0 }}>
+          {searchResults.length === 0 ? (
+            <Typography color='textSecondary' variant='body2' sx={{ px: 1, py: 2 }}>
+              {locales.no_settings_matched}
+            </Typography>
+          ) : (
+            <SettingsResultListStyled role='listbox'>
+              {searchResults.map((result, index) => (
+                <SettingsResultItemStyled
+                  key={result.id}
+                  role='option'
+                  aria-selected={index === activeResultIndex}
+                  active={index === activeResultIndex}
+                  tabIndex={0}
+                  onClick={(): void => openSearchResult(index)}
+                  onKeyDown={(e): void => {
+                    if (isEnter(e)) {
+                      openSearchResult(index);
+                    }
+                  }}
+                >
+                  <Typography variant='subtitle2' color='textTitle'>
+                    {result.label}
+                  </Typography>
+                  <Typography variant='caption' color='textSecondary'>
+                    {result.sectionName}
+                  </Typography>
+                </SettingsResultItemStyled>
+              ))}
+            </SettingsResultListStyled>
+          )}
+        </Box>
+      )}
+    </>
+  );
+
+  const sectionContent = !showResults && (
+    <>
+      <Box sx={{ mb: 1.5 }}>
+        {!compact && (
+          <Typography color='textTitle' variant='subtitle1' sx={{ fontWeight: 600 }}>
+            {activeTab.name}
+          </Typography>
+        )}
+        {activeTab.description && (
+          <Typography color='textText' variant='body2'>
+            {activeTab.description}
+          </Typography>
+        )}
+      </Box>
+      {activeTab.id === 3 ? (
+        <AiPanel key={settingsTab?.aiTab ?? 'providers'} initialTab={settingsTab?.aiTab ?? 'providers'} />
+      ) : (
+        activeTab.content
+      )}
+    </>
+  );
+
+  // Compact: the section list is the landing page and a picked section opens full width with a back button.
+  if (compact) {
+    return (
+      <SettingsRootStyled data-testid='settings-panel'>
+        {sectionOpen ? (
+          <>
+            <ScreenHeader title={activeTab.name} onBack={(): void => setSectionOpen(false)} />
+            <SettingsContentPaneStyled>
+              <SettingsContentInnerStyled>{sectionContent}</SettingsContentInnerStyled>
+            </SettingsContentPaneStyled>
+          </>
+        ) : (
+          <NavRail fullWidth>{railContent}</NavRail>
+        )}
+      </SettingsRootStyled>
+    );
+  }
+
   return (
     <SettingsRootStyled data-testid='settings-panel'>
-      <NavRail hideOnMobile>
-        <SettingsRailSearchStyled>
-          <SettingsSearchInputStyled
-            inputRef={searchInputRef}
-            value={searchQuery}
-            onChange={(e): void => setSearch(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder={locales.search_settings}
-            fullWidth
-            startAdornment={
-              <InputAdornment position='start'>
-                <CustomIcon type='search' size='xs' />
-              </InputAdornment>
-            }
-            endAdornment={
-              searchQuery.length > 0 ? (
-                <InputAdornment position='end' onClick={(): void => setSearch('')} sx={{ cursor: 'pointer' }}>
-                  <CustomIcon type='close' size='xs' />
-                </InputAdornment>
-              ) : undefined
-            }
-            inputProps={{ 'aria-label': locales.search_settings, 'data-testid': 'settings-search' }}
-          />
-        </SettingsRailSearchStyled>
-        {!showResults && <MenuPanel tabs={menuTabs} onChange={handleSectionChange} defaultTab={activeTab} />}
-        {showResults && (
-          <Box sx={{ p: 1, overflow: 'auto', flex: 1, minHeight: 0 }}>
-            {searchResults.length === 0 ? (
-              <Typography color='textSecondary' variant='body2' sx={{ px: 1, py: 2 }}>
-                {locales.no_settings_matched}
-              </Typography>
-            ) : (
-              <SettingsResultListStyled role='listbox'>
-                {searchResults.map((result, index) => (
-                  <SettingsResultItemStyled
-                    key={result.id}
-                    role='option'
-                    aria-selected={index === activeResultIndex}
-                    active={index === activeResultIndex}
-                    tabIndex={0}
-                    onClick={(): void => openSearchResult(index)}
-                    onKeyDown={(e): void => {
-                      if (e.key === 'Enter') {
-                        openSearchResult(index);
-                      }
-                    }}
-                  >
-                    <Typography variant='subtitle2' color='textTitle'>
-                      {result.label}
-                    </Typography>
-                    <Typography variant='caption' color='textSecondary'>
-                      {result.sectionName}
-                    </Typography>
-                  </SettingsResultItemStyled>
-                ))}
-              </SettingsResultListStyled>
-            )}
-          </Box>
-        )}
-      </NavRail>
-
+      <NavRail>{railContent}</NavRail>
       <SettingsContentPaneStyled>
-        <SettingsContentInnerStyled>
-          {isMobile && (
-            <Box sx={{ mb: 2 }}>
-              <Box sx={{ px: 0, pb: 1 }}>
-                <SettingsSearchInputStyled
-                  value={searchQuery}
-                  onChange={(e): void => setSearch(e.target.value)}
-                  onKeyDown={handleSearchKeyDown}
-                  placeholder={locales.search_settings}
-                  fullWidth
-                  startAdornment={
-                    <InputAdornment position='start'>
-                      <CustomIcon type='search' size='xs' />
-                    </InputAdornment>
-                  }
-                  inputProps={{ 'aria-label': locales.search_settings }}
-                />
-              </Box>
-              {!showResults && (
-                <Tabs
-                  value={activeTab.id}
-                  onChange={(_, id: number): void => handleSectionChange(menuTabs.find((tab) => tab.id === id))}
-                  variant='scrollable'
-                  scrollButtons='auto'
-                  sx={(theme) => ({
-                    minHeight: 36,
-                    borderBottom: `1px solid ${theme.palette.divider}`,
-                    '& .MuiTab-root': {
-                      minHeight: 36,
-                      textTransform: 'none',
-                      color: theme.palette.text.secondary,
-                      fontSize: 13
-                    },
-                    '& .Mui-selected': {
-                      color: theme.palette.text.primary
-                    },
-                    '& .MuiTabs-indicator': {
-                      backgroundColor: theme.palette.primary.main
-                    }
-                  })}
-                >
-                  {menuTabs.map((tab) => (
-                    <Tab key={tab.id} value={tab.id} label={tab.name} />
-                  ))}
-                </Tabs>
-              )}
-            </Box>
-          )}
-
-          {showResults && isMobile && (
-            <Box sx={{ mb: 2 }}>
-              {searchResults.length === 0 ? (
-                <Typography color='textSecondary' variant='body2'>
-                  {locales.no_settings_matched}
-                </Typography>
-              ) : (
-                <SettingsResultListStyled>
-                  {searchResults.map((result, index) => (
-                    <SettingsResultItemStyled
-                      key={result.id}
-                      active={index === activeResultIndex}
-                      onClick={(): void => openSearchResult(index)}
-                    >
-                      <Typography variant='subtitle2'>{result.label}</Typography>
-                      <Typography variant='caption' color='textSecondary'>
-                        {result.sectionName}
-                      </Typography>
-                    </SettingsResultItemStyled>
-                  ))}
-                </SettingsResultListStyled>
-              )}
-            </Box>
-          )}
-
-          {!showResults && (
-            <>
-              <Box sx={{ mb: 1.5 }}>
-                <Typography color='textTitle' variant='subtitle1' sx={{ fontWeight: 600 }}>
-                  {activeTab.name}
-                </Typography>
-                {activeTab.description && (
-                  <Typography color='textText' variant='body2'>
-                    {activeTab.description}
-                  </Typography>
-                )}
-              </Box>
-              {activeTab.id === 3 ? (
-                <Box data-settings-id='ai.providers'>
-                  <AiPanel key={settingsTab?.aiTab ?? 'providers'} initialTab={settingsTab?.aiTab ?? 'providers'} />
-                </Box>
-              ) : (
-                activeTab.content
-              )}
-            </>
-          )}
-        </SettingsContentInnerStyled>
+        <SettingsContentInnerStyled>{sectionContent}</SettingsContentInnerStyled>
       </SettingsContentPaneStyled>
     </SettingsRootStyled>
   );

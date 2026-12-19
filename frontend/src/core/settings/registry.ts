@@ -1,6 +1,5 @@
-import type { UserPermissions } from '@/api/auth/types';
 import type { IconTypes } from '@/components/base/CustomIcon/types';
-import { fullPermissions } from '@/core/auth/permissions';
+import { type Can, PERM } from '@/core/auth/permissions';
 import locales from '@/locales';
 
 export type SettingsNavGroup = 'prefs' | 'workspace';
@@ -30,7 +29,19 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     id: 0,
     name: locales.general,
     icon: 'settings',
-    keywords: ['general', 'debug', 'analytics', 'logs', 'update', 'version', 'session', 'auth', 'timeout'],
+    keywords: [
+      'general',
+      'debug',
+      'analytics',
+      'logs',
+      'update',
+      'version',
+      'session',
+      'auth',
+      'timeout',
+      'timezone',
+      'time zone'
+    ],
     group: 'prefs'
   },
   {
@@ -65,6 +76,32 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     group: 'prefs'
   },
   {
+    id: 7,
+    name: locales.notifications,
+    icon: 'bell',
+    keywords: ['notifications', 'alerts', 'background', 'tray', 'sound', 'query', 'export', 'import'],
+    group: 'prefs'
+  },
+  {
+    id: 8,
+    name: locales.backup,
+    description: locales.backup_settings_description,
+    icon: 'backup',
+    keywords: [
+      'backup',
+      'restore',
+      'destination',
+      'destinations',
+      'channel',
+      'notification',
+      's3',
+      'slack',
+      'email',
+      'drive'
+    ],
+    group: 'prefs'
+  },
+  {
     id: 5,
     name: locales.about,
     icon: 'about',
@@ -84,6 +121,12 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
 
 export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
   {
+    id: 'general.timezone',
+    sectionId: 0,
+    label: locales.settings_time_zone,
+    keywords: ['timezone', 'time zone', 'utc', 'timestamp', 'date']
+  },
+  {
     id: 'general.session',
     sectionId: 0,
     label: locales.auth_session,
@@ -94,6 +137,12 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
     sectionId: 0,
     label: locales.check_for_updates,
     keywords: ['update', 'version', 'release']
+  },
+  {
+    id: 'general.account',
+    sectionId: 0,
+    label: locales.account_row_title,
+    keywords: ['account', 'sign in', 'login', 'log in', 'sign out', 'dbo']
   },
   {
     id: 'general.analytics',
@@ -120,6 +169,42 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
     label: locales.reset_factory,
     keywords: ['reset', 'factory', 'clear'],
     instanceAdminOnly: true
+  },
+  {
+    id: 'notifications.enabled',
+    sectionId: 7,
+    label: locales.notification_settings_enabled,
+    keywords: ['notifications', 'alerts', 'desktop']
+  },
+  {
+    id: 'notifications.background',
+    sectionId: 7,
+    label: locales.notification_settings_background,
+    keywords: ['background', 'long query', 'seconds']
+  },
+  {
+    id: 'notifications.keep-running',
+    sectionId: 7,
+    label: locales.notification_settings_keep_running,
+    keywords: ['tray', 'background', 'close', 'quit']
+  },
+  {
+    id: 'backup.destinations',
+    sectionId: 8,
+    label: locales.backup_nav_destinations,
+    keywords: ['backup', 'destination', 's3', 'folder', 'sftp', 'ftp']
+  },
+  {
+    id: 'backup.tools',
+    sectionId: 8,
+    label: locales.backup_tools,
+    keywords: ['backup', 'tools', 'pg_dump', 'mysqldump', 'mongodump', 'mongorestore', 'download', 'install']
+  },
+  {
+    id: 'backup.channels',
+    sectionId: 8,
+    label: locales.backup_nav_notifications,
+    keywords: ['backup', 'channel', 'email', 'slack', 'discord', 'telegram', 'webhook']
   },
   {
     id: 'appearance.theme',
@@ -195,15 +280,12 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
   }
 ];
 
-export function getVisibleSections(
-  isAdmin: boolean,
-  permissions: UserPermissions = fullPermissions
-): SettingsSectionDef[] {
+export function getVisibleSections(isAdmin: boolean, can: Can = () => true): SettingsSectionDef[] {
   return SETTINGS_SECTIONS.filter((section) => {
     if (section.adminOnly && !isAdmin) {
       return false;
     }
-    if (section.id === 3 && !permissions.aiSettings && !permissions.mcpSettings) {
+    if (section.id === 3 && !can(PERM.aiSettings) && !can(PERM.aiMcp)) {
       return false;
     }
     return true;
@@ -213,24 +295,27 @@ export function getVisibleSections(
 export function searchSettingsEntries(
   query: string,
   isAdmin: boolean,
-  permissions: UserPermissions = fullPermissions
+  can: Can = () => true
 ): Array<SettingsEntryDef & { sectionName: string }> {
   const normalized = query.trim().toLowerCase();
   if (!normalized) {
     return [];
   }
 
-  const visibleSectionIds = new Set(getVisibleSections(isAdmin, permissions).map((s) => s.id));
+  const visibleSectionIds = new Set(getVisibleSections(isAdmin, can).map((s) => s.id));
   const sectionNameById = new Map(SETTINGS_SECTIONS.map((s) => [s.id, s.name]));
 
   return SETTINGS_ENTRIES.filter((entry) => {
     if (!visibleSectionIds.has(entry.sectionId)) {
       return false;
     }
-    if (entry.id === 'ai.providers' && !permissions.aiSettings) {
+    if (entry.id === 'ai.providers' && !can(PERM.aiSettings)) {
       return false;
     }
-    if (entry.id === 'ai.mcp' && !permissions.mcpSettings) {
+    if (entry.id === 'backup.tools' && !can(PERM.backupTools)) {
+      return false;
+    }
+    if (entry.id === 'ai.mcp' && !can(PERM.aiMcp)) {
       return false;
     }
     if (entry.instanceAdminOnly && !isAdmin) {

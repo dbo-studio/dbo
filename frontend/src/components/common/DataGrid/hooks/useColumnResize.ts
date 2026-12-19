@@ -1,5 +1,5 @@
 import type { ColumnType } from '@/types';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 type UseColumnResizeProps = {
   columns: ColumnType[];
@@ -30,30 +30,26 @@ export function useColumnResize({
     return sizes;
   }, [columns, defaultColumnWidth, resizedColumnSizes]);
 
-  // Refs for tracking resize state
   const startXRef = useRef<number>(0);
   const startWidthRef = useRef<number>(0);
 
-  // Refs for event handlers to avoid stale closures
+  // Event handlers close over refs so a document listener does not see a stale render.
   const isResizingRef = useRef(isResizing);
   const resizingColumnIdRef = useRef(resizingColumnId);
   const columnSizesRef = useRef(columnSizes);
 
-  // Update refs when state changes
   useEffect(() => {
     isResizingRef.current = isResizing;
     resizingColumnIdRef.current = resizingColumnId;
     columnSizesRef.current = columnSizes;
   }, [isResizing, resizingColumnId, columnSizes]);
 
-  // Event handlers
   const handleMouseMove = useCallback((event: MouseEvent) => {
     if (!isResizingRef.current || !resizingColumnIdRef.current) return;
 
     const deltaX = event.clientX - startXRef.current;
     const newWidth = startWidthRef.current + deltaX;
 
-    // Only update the width of the column being resized
     setResizedColumnSizes((prev) => ({
       ...prev,
       [resizingColumnIdRef.current as string]: newWidth
@@ -66,35 +62,35 @@ export function useColumnResize({
     const deltaX = event.touches[0].clientX - startXRef.current;
     const newWidth = startWidthRef.current + deltaX;
 
-    // Only update the width of the column being resized
     setResizedColumnSizes((prev) => ({
       ...prev,
       [resizingColumnIdRef.current as string]: newWidth
     }));
   }, []);
 
-  const handleMouseUp = useCallback(() => {
-    if (isResizingRef.current && resizingColumnIdRef.current && onColumnResize) {
-      onColumnResize(columnSizesRef.current);
-    }
+  const onEndResizeRef = useRef<() => void>(() => {});
+  const onEndResize = useMemo(() => () => onEndResizeRef.current(), []);
 
-    setIsResizing(false);
-    setResizingColumnId(null);
+  useLayoutEffect(() => {
+    onEndResizeRef.current = (): void => {
+      if (isResizingRef.current && resizingColumnIdRef.current && onColumnResize) {
+        onColumnResize(columnSizesRef.current);
+      }
 
-    // Remove document-level event listeners
-    document.removeEventListener('mousemove', handleMouseMove);
-    document.removeEventListener('mouseup', handleMouseUp);
-    document.removeEventListener('touchmove', handleTouchMove);
-    document.removeEventListener('touchend', handleMouseUp);
-  }, [handleMouseMove, handleTouchMove, onColumnResize]);
+      setIsResizing(false);
+      setResizingColumnId(null);
 
-  // Start resize handler
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', onEndResize);
+      document.removeEventListener('touchmove', handleTouchMove);
+      document.removeEventListener('touchend', onEndResize);
+    };
+  }, [handleMouseMove, handleTouchMove, onColumnResize, onEndResize]);
+
   const startResize = useCallback(
     (columnId: string, event: React.MouseEvent | React.TouchEvent) => {
-      // Skip resize for checkbox column
       if (columnId === 'select') return;
 
-      // Get initial position
       const clientX = 'touches' in event ? event.touches[0].clientX : event.clientX;
 
       startXRef.current = clientX;
@@ -103,27 +99,24 @@ export function useColumnResize({
       setIsResizing(true);
       setResizingColumnId(columnId);
 
-      // Add document-level event listeners for resize tracking
       document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
+      document.addEventListener('mouseup', onEndResize);
       document.addEventListener('touchmove', handleTouchMove);
-      document.addEventListener('touchend', handleMouseUp);
+      document.addEventListener('touchend', onEndResize);
 
-      // Prevent default to avoid text selection during resize
       event.preventDefault();
     },
-    [defaultColumnWidth, handleMouseMove, handleMouseUp, handleTouchMove]
+    [defaultColumnWidth, handleMouseMove, handleTouchMove, onEndResize]
   );
 
-  // Clean up event listeners on unmount
   useEffect(() => {
     return (): void => {
       document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('mouseup', onEndResize);
       document.removeEventListener('touchmove', handleTouchMove);
-      document.removeEventListener('touchend', handleMouseUp);
+      document.removeEventListener('touchend', onEndResize);
     };
-  }, [handleMouseMove, handleMouseUp, handleTouchMove]);
+  }, [handleMouseMove, handleTouchMove, onEndResize]);
 
   return {
     columnSizes,

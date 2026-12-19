@@ -5,7 +5,7 @@ export const ConnectionFormContainerStyled = styled(Box)(() => ({
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
-  minWidth: 'min(480px, calc(100vw - 64px))',
+  minWidth: 0,
   overflow: 'hidden'
 })) as typeof Box;
 
@@ -19,17 +19,24 @@ export const ConnectionFormBodyStyled = styled(Box)(({ theme }) => ({
   flexDirection: 'column'
 }));
 
-export const ConnectionFormFooterStyled = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  marginTop: theme.spacing(2),
-  justifyContent: 'space-between',
-  flexShrink: 0
+// Side-by-side fields share the row equally, like the full-width ones above and below them.
+export const ConnectionFormRowStyled = styled(Box, { shouldForwardProp: (p) => p !== 'hostPort' })<{
+  /** A wide first field with a narrow second one, e.g. host and port. */
+  hostPort?: boolean;
+}>(({ theme, hostPort }) => ({
+  display: 'grid',
+  gridTemplateColumns: hostPort ? 'minmax(0, 1fr) 120px' : 'repeat(2, minmax(0, 1fr))',
+  columnGap: theme.spacing(2)
 }));
 
 export const ConnectionFormCheckboxRowStyled = styled(Box)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
-  marginBottom: theme.spacing(1)
+  marginBottom: theme.spacing(1),
+  // The checkbox's own padding would make this row taller than every field around it.
+  '& .MuiCheckbox-root': { padding: theme.spacing(0.5) },
+  // MUI pulls the label left by the default 9px padding; keep the icon flush with the field edge instead.
+  '& .MuiFormControlLabel-root': { marginLeft: theme.spacing(-0.5) }
 }));
 
 export const ConnectionFormTabsRootStyled = styled(Box)(({ theme }) => ({
@@ -41,12 +48,11 @@ export const ConnectionFormTabsRootStyled = styled(Box)(({ theme }) => ({
 
 type ConnectionFormTabStyledProps = {
   selected: boolean;
-  isLast: boolean;
 };
 
 export const ConnectionFormTabStyled = styled(Box, {
-  shouldForwardProp: (prop) => prop !== 'selected' && prop !== 'isLast'
-})<ConnectionFormTabStyledProps>(({ theme, selected, isLast }) => ({
+  shouldForwardProp: (prop) => prop !== 'selected'
+})<ConnectionFormTabStyledProps>(({ theme, selected }) => ({
   flex: 1,
   display: 'flex',
   alignItems: 'center',
@@ -55,30 +61,19 @@ export const ConnectionFormTabStyled = styled(Box, {
   minWidth: 0,
   borderRadius: 0,
   border: 'none',
-  borderRight: isLast ? 'none' : `1px solid ${theme.palette.divider}`,
   borderBottom: `2px solid ${selected ? theme.palette.primary.main : 'transparent'}`,
-  background: selected ? theme.palette.background.default : theme.palette.background.subdued,
-  color: selected ? theme.palette.text.text : theme.palette.text.subdued,
+  background: 'transparent',
+  color: selected ? theme.palette.text.link : theme.palette.text.subdued,
   fontSize: theme.typography.caption.fontSize,
   fontWeight: selected ? theme.typography.fontWeightMedium : theme.typography.fontWeightRegular,
-  letterSpacing: '0.04em',
-  textTransform: 'uppercase',
   padding: `0 ${theme.spacing(1)}`,
   cursor: 'pointer',
   userSelect: 'none',
   '&:hover': {
-    color: theme.palette.text.text,
-    background: selected ? theme.palette.background.default : theme.palette.action.hover
+    color: theme.palette.text.text
   },
   '&:focus-visible': {
     outline: `1px solid ${theme.palette.primary.main}`,
     outlineOffset: -1
   }
-}));
-
-export const SQLitePathRowStyled = styled(Box)(() => ({
-  display: 'flex',
-  flexDirection: 'row',
-  flex: 1,
-  alignItems: 'center'
 }));

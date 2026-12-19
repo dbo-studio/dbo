@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { PaddingTableCell } from '../DataGrid.styled';
+import { useCellRangeSelection } from '../hooks/useCellRangeSelection';
 import { useRowStateLookup } from '../hooks/useRowStateLookup';
 import type { DataGridTableBodyRowsProps } from '../types';
 import DataGridTableRow from './DataGridTableRow/DataGridTableRow';
@@ -13,16 +14,21 @@ export default function DataGridTableBodyRows({
   paddingTop,
   paddingBottom,
   searchTerm,
-  currentMatch
+  currentMatch,
+  columnWindow,
+  renderCell,
+  standalone
 }: DataGridTableBodyRowsProps & {
   virtualRows: Array<{ index: number; start: number; end: number; size: number }>;
   paddingTop: number;
   paddingBottom: number;
+  standalone: boolean;
 }): JSX.Element {
   const { getRowState } = useRowStateLookup();
+  const rangeHandlers = useCellRangeSelection(columns);
 
   return (
-    <tbody>
+    <tbody {...(!standalone ? rangeHandlers : undefined)}>
       {paddingTop > 0 && (
         <tr>
           <PaddingTableCell colSpan={columns.length} height={paddingTop} />
@@ -36,6 +42,8 @@ export default function DataGridTableBodyRows({
 
         return (
           <DataGridTableRow
+            renderCell={renderCell}
+            standalone={standalone}
             key={`row-${row.dbo_index}`}
             editable={editable}
             row={row}
@@ -43,11 +51,16 @@ export default function DataGridTableBodyRows({
             columns={columns}
             context={context}
             isSelected={rowState.isSelected}
+            selectedColumn={rowState.selectedColumn}
+            rangeStart={rowState.rangeStart}
+            rangeEnd={rowState.rangeEnd}
+            rangeEdges={rowState.rangeEdges}
             isEdited={rowState.isEdited}
             isUnsaved={rowState.isUnsaved}
             isRemoved={rowState.isRemoved}
             searchTerm={searchTerm}
             currentMatch={currentMatch}
+            columnWindow={columnWindow}
           />
         );
       })}

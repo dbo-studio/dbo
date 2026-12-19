@@ -1,204 +1,68 @@
-import api from '@/api';
-import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
-import FieldInput from '@/components/base/FieldInput/FieldInput';
-import SelectInput from '@/components/base/SelectInput/SelectInput';
-import { SelectInputOption } from '@/components/base/SelectInput/types';
-import { aiStatusLabel, getAiStatus } from '@/core/ai/aiStatus';
+import { PROVIDER_NAMES } from '@/core/ai/providerNames';
+import { onTabListKeyDown } from '@/core/utils/keyboard';
 import { canManageAiSettings } from '@/core/auth/permissions';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useAuthStore } from '@/store/authStore/auth.store';
-import type { AiProviderType } from '@/types';
-import { Box, Button, Chip, IconButton, Stack } from '@mui/material';
-import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-import { toast } from 'sonner';
-import { AiPanelFooterStyled, AiPanelFormStyled } from './AiProviders.styled';
+import { Box, Typography } from '@mui/material';
+import { useState, type JSX } from 'react';
+import { AiProviderItemStyled, AiProviderListStyled } from './AiProviders.styled';
+import ProviderForm from './ProviderForm/ProviderForm';
+import ProviderLogo from './ProviderLogo';
+import { providerStatus } from './providerStatus';
 
-export default function AiProvidersPanel() {
+export default function AiProvidersPanel(): JSX.Element {
   const providers = useAiStore((state) => state.providers);
-  const updateProviders = useAiStore((state) => state.updateProviders);
   const mode = useAuthStore((s) => s.mode);
   const user = useAuthStore((s) => s.user);
   const canEdit = canManageAiSettings(mode, user);
-  const [provider, setProvider] = useState<AiProviderType | undefined>(providers?.[0]);
-  const status = getAiStatus(providers);
-  const [newModel, setNewModel] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<number | undefined>();
 
-  const [error, setError] = useState<{
-    url: string | undefined;
-    timeout: string | undefined;
-  }>({
-    url: undefined,
-    timeout: undefined
-  });
-
-  const { mutateAsync: updateProviderMutation, isPending: pendingUpdateProvider } = useMutation({
-    mutationFn: async (provider: AiProviderType): Promise<AiProviderType> => {
-      setError({
-        url: undefined,
-        timeout: undefined
-      });
-
-      if (!provider?.url || provider?.url.length === 0) {
-        setError({ ...error, url: locales.url_required });
-        return provider;
-      }
-
-      const updatedProvider = await api.aiProvider.updateProvider(provider.id, {
-        apiKey: provider.apiKey,
-        url: provider.url,
-        timeout: provider.timeout,
-        models: provider.models,
-        isActive: true,
-        model: provider.model || provider.models[0]
-      });
-      setNewModel('');
-      updateProviders(
-        (useAiStore.getState().providers ?? []).map((item) =>
-          item.id === updatedProvider.id ? updatedProvider : { ...item, isActive: false }
-        )
-      );
-      setProvider(updatedProvider);
-      toast.success(locales.changes_saved_successfully);
-      return updatedProvider;
-    }
-  });
-
-  const handleSubmit = () => {
-    updateProviderMutation(provider as AiProviderType).catch(() => undefined);
-  };
-
-  const handleAddModel = () => {
-    setProvider({
-      ...provider,
-      models: [...(provider?.models ?? []), newModel]
-    } as AiProviderType);
-  };
-
-  const handleRemoveModel = (model: string) => {
-    setProvider({
-      ...provider,
-      models: provider?.models?.filter((m) => m !== model) ?? []
-    } as AiProviderType);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleAddModel();
-    }
-  };
+  const selected =
+    providers?.find((item) => item.id === selectedId) ?? providers?.find((item) => item.isActive) ?? providers?.[0];
 
   return (
-    <AiPanelFormStyled
-      component='form'
-      onSubmit={(e): void => {
-        e.preventDefault();
-        e.stopPropagation();
-        handleSubmit();
-      }}
-    >
-      <SelectInput
-        label={locales.provider}
-        value={provider?.type}
-        disabled={!canEdit}
-        onChange={(e) => {
-          setProvider(providers?.find((p) => p.type === (e as SelectInputOption)?.value) ?? providers?.[0]);
-        }}
-        options={providers?.map((m) => ({ label: m.type, value: m.type })) ?? []}
-      />
+    <>
+      <AiProviderListStyled role='tablist' aria-label={locales.ai_providers_heading} onKeyDown={onTabListKeyDown}>
+        {providers?.map((item) => {
+          const status = providerStatus(item);
+          return (
+            <AiProviderItemStyled
+              key={item.id}
+              role='tab'
+              selected={item.id === selected?.id}
+              aria-selected={item.id === selected?.id}
+              tabIndex={item.id === selected?.id ? 0 : -1}
+              onClick={() => setSelectedId(item.id)}
+              data-testid={`ai-provider-${item.type}`}
+            >
+              <ProviderLogo type={item.type} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant='subtitle2' noWrap>
+                  {PROVIDER_NAMES[item.type]}
+                </Typography>
+                <Typography
+                  variant='caption'
+                  color={
+                    status.tone === 'success'
+                      ? 'success.main'
+                      : status.tone === 'warning'
+                        ? 'warning.main'
+                        : 'text.secondary'
+                  }
+                  noWrap
+                  component='div'
+                  data-testid={`ai-provider-status-${item.type}`}
+                >
+                  {status.label}
+                </Typography>
+              </Box>
+            </AiProviderItemStyled>
+          );
+        })}
+      </AiProviderListStyled>
 
-      <FieldInput
-        label={locales.api_key}
-        value={provider?.apiKey ?? ''}
-        disabled={!canEdit}
-        onChange={(e) => setProvider({ ...provider, apiKey: e.target.value } as AiProviderType)}
-      />
-
-      <FieldInput
-        label={locales.url}
-        value={provider?.url}
-        disabled={!canEdit}
-        onChange={(e) => setProvider({ ...provider, url: e.target.value } as AiProviderType)}
-        helpertext={error.url}
-        error={!!error.url}
-      />
-
-      <FieldInput
-        placeholder='30'
-        typelabel={`${locales.max} 1000`}
-        type='number'
-        label={locales.timeout}
-        value={provider?.timeout ?? ''}
-        disabled={!canEdit}
-        onChange={(e) =>
-          setProvider({
-            ...provider,
-            timeout: Number.parseInt(e.target.value)
-          } as AiProviderType)
-        }
-      />
-
-      {canEdit ? (
-        <Stack direction={'row'} spacing={1} sx={{ alignItems: 'center' }}>
-          <Box sx={{ flex: 1 }}>
-            <FieldInput
-              label={locales.add_model}
-              onKeyDown={handleKeyDown}
-              onChange={(e) => setNewModel(e.target.value)}
-              value={newModel}
-            />
-          </Box>
-          <Box>
-            <IconButton type='button' onClick={handleAddModel}>
-              <CustomIcon type='plus' />
-            </IconButton>
-          </Box>
-        </Stack>
-      ) : null}
-
-      <Stack direction={'row'} spacing={1} sx={{ flexWrap: 'wrap' }}>
-        {provider?.models.map((model) => (
-          <Chip key={model} label={model} onDelete={canEdit ? () => handleRemoveModel(model) : undefined} />
-        ))}
-      </Stack>
-
-      <SelectInput
-        label={locales.model}
-        value={provider?.model || provider?.models[0]}
-        disabled={!canEdit}
-        options={provider?.models.map((model) => ({ label: model, value: model })) ?? []}
-        onChange={(e) =>
-          setProvider({
-            ...provider,
-            model: (e as SelectInputOption)?.value as string
-          } as AiProviderType)
-        }
-      />
-
-      <Chip
-        size='small'
-        color={status.ready ? 'success' : 'warning'}
-        label={aiStatusLabel(status)}
-        data-testid='ai-status-badge'
-      />
-
-      {canEdit ? (
-        <AiPanelFooterStyled>
-          <Button
-            type='submit'
-            fullWidth
-            loadingPosition='start'
-            disabled={pendingUpdateProvider}
-            loading={pendingUpdateProvider}
-            size='small'
-            variant='contained'
-          >
-            <span>{locales.save}</span>
-          </Button>
-        </AiPanelFooterStyled>
-      ) : null}
-    </AiPanelFormStyled>
+      {selected ? <ProviderForm key={selected.id} provider={selected} canEdit={canEdit} /> : null}
+    </>
   );
 }

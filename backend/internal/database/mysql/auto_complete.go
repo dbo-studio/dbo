@@ -6,6 +6,7 @@ import (
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
+	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/samber/lo"
 	"golang.org/x/sync/errgroup"
 )
@@ -22,17 +23,39 @@ func (r *MySQLRepository) AutoComplete(ctx context.Context, data *dto.AutoComple
 	)
 
 	g.Go(func() error {
-		if configured := databaseConnection.DefaultMysqlDatabase(r.base.Connection()); configured != "" {
-			databases = []Database{{Name: configured}}
-			return nil
-		}
-
 		result, err := r.databases(gctx, true)
 		if err != nil {
 			return err
 		}
 
-		databases = result
+		names := make([]string, 0, len(result))
+		for _, db := range result {
+			if isMySQLSystemSchema(db.Name) {
+				continue
+			}
+
+			names = append(names, db.Name)
+		}
+
+		visible, err := databaseCore.VisibleDatabaseNames(gctx, r.base.Cache(), r.base.Connection().ID, databaseConnection.DefaultMysqlDatabase(r.base.Connection()), names)
+		if err != nil {
+			return err
+		}
+
+		allow := make(map[string]struct{}, len(visible))
+		for _, name := range visible {
+			allow[name] = struct{}{}
+		}
+
+		filtered := make([]Database, 0, len(visible))
+
+		for _, db := range result {
+			if _, ok := allow[db.Name]; ok {
+				filtered = append(filtered, db)
+			}
+		}
+
+		databases = filtered
 
 		return nil
 	})

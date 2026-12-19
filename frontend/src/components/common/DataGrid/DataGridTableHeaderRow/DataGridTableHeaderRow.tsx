@@ -36,7 +36,9 @@ export default function DataGridTableHeaderRow({
   startResize,
   resizingColumnId,
   editable = false,
-  onHeaderContextMenu
+  sortable = true,
+  onHeaderContextMenu,
+  columnWindow
 }: DataGridTableHeaderRowProps): JSX.Element {
   const selectedTab = useSelectedTab<DataTabType>();
   const theme = useTheme();
@@ -68,7 +70,7 @@ export default function DataGridTableHeaderRow({
   }, [selectedTab, updateSelectedTab]);
 
   const handleColumnSort = useCallback(
-    (column: string, e: React.MouseEvent) => {
+    (column: string, e: Pick<React.SyntheticEvent, 'target' | 'stopPropagation'>) => {
       const target = e.target as HTMLElement;
 
       if (target.closest('[data-resizer]') || target.closest('input')) return;
@@ -126,7 +128,10 @@ export default function DataGridTableHeaderRow({
   return (
     <StyledTableHead>
       <StyledTableRow>
-        {columns.map((column) => {
+        {columnWindow && columnWindow.leftPad > 0 && (
+          <th aria-hidden style={{ padding: 0, border: 0 }} colSpan={columnWindow.start} />
+        )}
+        {columns.slice(columnWindow?.start ?? 0, columnWindow?.end ?? columns.length).map((column) => {
           const isResizing = resizingColumnId === column.name;
 
           if (column.name === 'select') {
@@ -143,7 +148,27 @@ export default function DataGridTableHeaderRow({
           return (
             <SortableTableHeader
               key={column.name}
-              onClick={(e) => handleColumnSort(column.name, e)}
+              onClick={sortable ? (e) => handleColumnSort(column.name, e) : undefined}
+              scope='col'
+              aria-sort={
+                !sortable
+                  ? undefined
+                  : columnSort?.operator === 'ASC'
+                    ? 'ascending'
+                    : columnSort?.operator === 'DESC'
+                      ? 'descending'
+                      : 'none'
+              }
+              tabIndex={sortable ? 0 : undefined}
+              onKeyDown={
+                sortable
+                  ? (e): void => {
+                      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                      e.preventDefault();
+                      handleColumnSort(column.name, e);
+                    }
+                  : undefined
+              }
               onContextMenu={(e): void => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -159,7 +184,7 @@ export default function DataGridTableHeaderRow({
                   }}
                 >
                   <Typography variant='body2'>{column.name}</Typography>
-                  <HeaderColumnTypeStyled>({column.type})</HeaderColumnTypeStyled>
+                  {column.type && <HeaderColumnTypeStyled>({column.type})</HeaderColumnTypeStyled>}
                   {column.isPrimaryKey && <CustomIcon type={'key'} size='xs' color={theme.palette.text.placeholder} />}
                   {column.isForeignKey && (
                     <HeaderBadgeStyled data-testid='grid-fk-badge' title={formatForeignKeyTooltip(column)}>
@@ -170,12 +195,15 @@ export default function DataGridTableHeaderRow({
                     <CustomIcon type='lock' size='xs' color={theme.palette.text.placeholder} />
                   )}
                 </Stack>
-                <CustomIcon type={sortIcon} size='xs' />
+                {sortable && <CustomIcon type={sortIcon} size='xs' />}
               </HeaderColumnContentStyled>
               <DataGridResizer columnId={column.name} isResizing={isResizing} onResizeStart={startResize} />
             </SortableTableHeader>
           );
         })}
+        {columnWindow && columnWindow.rightPad > 0 && (
+          <th aria-hidden style={{ padding: 0, border: 0 }} colSpan={columns.length - columnWindow.end} />
+        )}
       </StyledTableRow>
     </StyledTableHead>
   );

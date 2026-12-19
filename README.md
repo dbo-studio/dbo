@@ -7,15 +7,15 @@
 <h1 align="center">DBO Studio</h1>
 
 <p align="center">
-  <strong>A minimal, AI-powered database GUI for modern developers</strong>
+  <strong>A minimal, AI-powered database GUI for SQL and NoSQL</strong>
   <br />
-  Manage, design, and query your data — open source and free to use.
+  Browse, design, query, back up and share your data — open source, desktop or self-hosted.
 </p>
 
 <p align="center">
   <a href="https://dbo-studio.com">Website</a> ·
   <a href="https://github.com/dbo-studio/dbo/releases">Releases</a> ·
-  <a href="https://dbo-studio.com">Live demo</a> ·
+  <a href="docs/index.md">Docs</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -26,52 +26,104 @@
   <a href="https://github.com/dbo-studio/dbo/actions"><img src="https://img.shields.io/github/actions/workflow/status/dbo-studio/dbo/tests.yml?branch=master&label=CI" alt="CI"></a>
 </p>
 
-> [!WARNING]
-> DBO Studio is under active development and is not yet considered stable. APIs, UI, and features may change between releases.
+<p align="center">
+  <img src="docs/img/table_view.png" width="100%" alt="DBO Studio table view">
+</p>
+
+> [!NOTE]
+> **DBO Studio 2.0** adds MongoDB and Redis, SSH tunnels, scheduled backups, dashboards and shareable reports, transactions, and a much more capable AI assistant. See [What's new in 2.0](#whats-new-in-20).
 
 ---
+
+## Why DBO
+
+- **Minimal by design** — a fast, focused UI that stays out of your way.
+- **One tool for many engines** — PostgreSQL, MySQL, SQLite, MongoDB, Redis, SQL Server, ClickHouse and their cloud variants.
+- **AI that knows your schema** — chat with your data, but keep every change reviewable.
+- **Yours to run** — a desktop app, or a single Docker image on your own server. MIT licensed.
+
+## What's new in 2.0
+
+| Area | Highlights |
+| ---- | ---------- |
+| **NoSQL** | Full MongoDB editor (documents, indexes, aggregation, import/export, backup and restore) and a Redis-family key browser with an AI assistant for both |
+| **Connectivity** | SSH tunnels / bastion hosts for PostgreSQL, MySQL, MongoDB and Redis; per-connection SSL; locked connections that prompt for the password inline |
+| **Backups** | Scheduled backups with smart retention, retries and missed-run alerts; Google Drive, Dropbox, OneDrive, S3 (Object Lock) and WebDAV destinations; restore tests into a scratch database |
+| **Dashboards** | Boards of saved reports with more chart types (combo, scatter, bubble, funnel, gauge, heatmap, pivot, trend), bound report filters, share links with visit logs and email subscriptions |
+| **Data editing** | Transactions, cell selection in the grid, row totals, time-zone aware datetimes, import preview with column mapping |
+| **AI** | Claude-style chat composer, `@` context picker, agent mode with a reviewable change set, explain-this-failed-backup, bring your own provider or a local model |
+| **More engines** | SQL Server and ClickHouse (beta), SQLite indexes / triggers / checks, MySQL keys and events |
+| **Desktop** | Tray and background running, stable MCP port, first-run onboarding, account sign-in |
 
 ## Screenshots
 
 <p align="center">
-  <a href="docs/img/table_view.png"><img src="docs/img/table_view.png" width="48%" alt="Table view"></a>
-  <a href="docs/img/db_design.png"><img src="docs/img/db_design.png" width="48%" alt="Database design"></a>
+  <a href="docs/img/query_tab.png"><img src="docs/img/query_tab.png" width="49%" alt="SQL editor with results"></a>
+  <a href="docs/img/db_design.png"><img src="docs/img/db_design.png" width="49%" alt="Table designer"></a>
 </p>
 <p align="center">
-  <a href="docs/img/query_builder.png"><img src="docs/img/query_builder.png" width="48%" alt="Query builder"></a>
-  <a href="docs/img/query_tab.png"><img src="docs/img/query_tab.png" width="48%" alt="SQL editor"></a>
+  <a href="docs/img/diagram.png"><img src="docs/img/diagram.png" width="49%" alt="ER diagram"></a>
+  <a href="docs/img/mongo.png"><img src="docs/img/mongo.png" width="49%" alt="MongoDB document editor"></a>
 </p>
 
 ## Features
 
-- **Table browser** — browse, filter, sort, and edit rows without writing SQL
-- **SQL editor** — Monaco-based editor with autocomplete powered by the DBO engine and AI
-- **Object designer** — create and manage schemas, tables, and other database objects
-- **Query builder** — compose queries visually when you prefer not to write SQL by hand
-- **AI assistant** — chat with your data, generate SQL, explain errors, and filter with natural language
-- **MCP server** — expose databases to external AI tools (e.g. Cursor) via the Model Context Protocol
-- **Desktop & web** — run as a desktop app or self-host with Docker
+### Explore and edit
+- **Table browser** — browse, filter, sort and edit rows without writing SQL, with typed cells, foreign-key autocomplete, row totals and transactions
+- **Object designer** — create and alter schemas, tables, indexes, constraints, triggers and views visually, with a DDL preview before anything runs
+- **ER diagram** — see how your tables relate
+- **Import / export** — CSV, JSON and SQL with a column-mapping preview
+
+### Query
+- **SQL editor** — Monaco-based, with schema-aware autocomplete, multiple tabs, history and saved queries
+- **Filter and sort builders** — narrow a table visually without hand-writing SQL
+- **Safe Mode** — per-connection guards that confirm or block destructive statements (`DROP`, unfiltered `UPDATE`/`DELETE`)
+
+### AI
+- **Assistant** — generate SQL, explain errors, filter with natural language and chat with your data
+- **Agent with review** — proposed changes arrive as a change set you approve or reject
+- **Bring your own model** — OpenAI-compatible providers or a local LLM such as llama.cpp
+- **MCP server** — expose your databases to external tools such as Cursor or Claude Code via the Model Context Protocol
+
+### Operate
+- **Backups** — scheduled, encrypted, retained smartly, sent to cloud storage, with notifications
+- **Dashboards** — build reports and charts, arrange them on boards, share by link or subscribe by email
+- **SSH tunnels & SSL** — reach private databases safely
+- **Teams** — local accounts, permissions and shared connections when self-hosted
 
 ## Supported databases
 
-| Database                                             | Status    |
-| ---------------------------------------------------- | --------- |
-| PostgreSQL                                           | Supported |
-| Supabase, Neon, AlloyDB, TimescaleDB                 | Supported |
-| Amazon RDS / Aurora / Cloud SQL / Azure (PostgreSQL) | Supported |
-| MySQL                                                | Supported |
-| MariaDB, Percona, HeatWave                           | Supported |
-| Amazon RDS / Aurora / Cloud SQL / Azure (MySQL)      | Supported |
-| SQLite                                               | Supported |
-| SQL Server                                           | Planned   |
+| Database | Status |
+| -------- | ------ |
+| PostgreSQL — plus Supabase, Neon, AlloyDB, TimescaleDB, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
+| MySQL — plus MariaDB, Percona, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
+| SQLite | Supported |
+| MongoDB | Supported |
+| Redis, Valkey, KeyDB, Dragonfly | Supported |
+| SQL Server, ClickHouse | Beta — browse, query, edit rows, create and alter tables (ClickHouse: mutations, engines, materialized views) |
 
 ## Quick start
 
 ### Desktop
 
-Download the latest build for macOS, Windows, or Linux from the [Releases](https://github.com/dbo-studio/dbo/releases) page, or visit [dbo-studio.com](https://dbo-studio.com).
+Download the latest build for macOS, Windows or Linux from the [Releases](https://github.com/dbo-studio/dbo/releases) page, or visit [dbo-studio.com](https://dbo-studio.com).
 
-> **Note (macOS):** If macOS blocks the app (quarantine / “damaged” / cannot be opened), run:
+On Debian/Ubuntu:
+
+```bash
+# APT
+curl -fsSL https://dbo-studio.github.io/dbo/dbo-archive-keyring.gpg | sudo tee /usr/share/keyrings/dbo-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/dbo-archive-keyring.gpg] https://dbo-studio.github.io/dbo stable main" | sudo tee /etc/apt/sources.list.d/dbo.list
+sudo apt update
+sudo apt install dbo
+
+# Snap
+sudo snap install dbo-studio
+```
+
+See [Linux packages](docs/deployment/linux-packages.md) for Snap interface notes and the release CI.
+
+> **macOS:** if the system blocks the app ("damaged" / cannot be opened), run:
 >
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/DBO.app
@@ -86,26 +138,34 @@ docker run -d \
   ghcr.io/dbo-studio/dbo/dbo:latest
 ```
 
-Open [http://localhost:9000](http://localhost:9000).
+Open [http://localhost:9000](http://localhost:9000). For Compose, environment variables, upgrades and security, see the [deployment docs](docs/deployment/docker.md).
+
+## Documentation
+
+| Guide | |
+| ----- | - |
+| [Getting started](docs/development/getting-started.md) | Local web stack, sample databases, desktop dev |
+| [Configuration](docs/deployment/configuration.md) | Every environment variable |
+| [Docker](docs/deployment/docker.md) | Production image, volumes, upgrades |
+| [Linux packages](docs/deployment/linux-packages.md) | APT repository and Snap Store install |
+| [Security](docs/deployment/security.md) | Trust model, authentication, Safe Mode, secrets |
+| [SSH tunnels](docs/deployment/ssh-tunnel.md) | Reaching databases through a bastion |
+| [Testing](docs/development/testing.md) | Playwright e2e suite |
+
+Full index: [`docs/index.md`](docs/index.md).
 
 ## Development
 
 DBO is a monorepo:
 
-| Package  | Path        | Stack                        |
-| -------- | ----------- | ---------------------------- |
-| Backend  | `backend/`  | Go, Fiber, GORM              |
+| Package | Path | Stack |
+| ------- | ---- | ----- |
+| Backend | `backend/` | Go, Fiber, GORM |
 | Frontend | `frontend/` | React, TypeScript, Vite, MUI |
-| Desktop  | `desktop/`  | Tauri                        |
-| E2E      | `e2e/`      | Playwright                   |
+| Desktop | `desktop/` | Tauri |
+| E2E | `e2e/` | Playwright |
 
-### Prerequisites
-
-- Go (see `backend/go.mod`)
-- Node.js 20+
-- npm
-
-### Web (API + UI)
+**Prerequisites:** Go (see `backend/go.mod`), Node.js 22.18+ on Node 22 or 24.11+, npm.
 
 ```bash
 # Terminal 1 — API
@@ -113,38 +173,28 @@ cd backend && go run .
 
 # Terminal 2 — UI (proxies to http://localhost:8080/api)
 cd frontend && npm install && npm run dev
-```
 
-### Desktop
-
-```bash
+# Desktop
 ./docs/scripts/desktop_dev.sh
 ```
 
-### Useful commands
-
 ```bash
-# Backend
-cd backend && go fmt ./... && golangci-lint run && go test ./...
-
-# Frontend
-cd frontend && npm run lint && npm run build
-
-# E2E
-cd e2e && npm test
+cd backend && go fmt ./... && golangci-lint run   # backend
+cd frontend && npm run lint && npm run build      # frontend
+cd e2e && npm test                                # end-to-end
 ```
 
-For architecture and contribution conventions, see [`AGENTS.md`](AGENTS.md), [`backend/AGENTS.md`](backend/AGENTS.md), and [`frontend/AGENTS.md`](frontend/AGENTS.md).
+Architecture and conventions: [`AGENTS.md`](AGENTS.md), [`backend/AGENTS.md`](backend/AGENTS.md), [`frontend/AGENTS.md`](frontend/AGENTS.md).
 
 ## Contributing
 
-DBO Studio is free and open source under the [MIT License](LICENSE). You can use it, fork it, or even offer it as a paid service.
+DBO Studio is free and open source under the [MIT License](LICENSE). Use it, fork it, or even offer it as a paid service.
 
-We welcome contributions of every kind — code, docs, bug reports, and design feedback.
+We welcome contributions of every kind — code, docs, bug reports and design feedback.
 
-- Please follow the [Code of Conduct](code_of_conduct.md)
+- Follow the [Code of Conduct](code_of_conduct.md)
 - Read the [Contributor Guidelines](CONTRIBUTING.md) before opening a PR
-- Prefer opening an issue first for larger changes so we can align on design
+- Open an issue first for larger changes so we can align on design
 
 ## License
 

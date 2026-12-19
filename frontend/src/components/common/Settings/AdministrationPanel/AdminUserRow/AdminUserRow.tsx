@@ -4,6 +4,7 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import FieldInput from '@/components/base/FieldInput/FieldInput';
 import { FormError } from '@/components/base/FormError/FormError';
 import Modal from '@/components/base/Modal/Modal';
+import ModalFooter from '@/components/base/Modal/ModalFooter/ModalFooter';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import PasswordStrengthMeter from '@/components/common/Auth/PasswordStrengthMeter/PasswordStrengthMeter';
@@ -13,12 +14,8 @@ import { Button, Chip, IconButton, Menu, MenuItem, Stack, TableCell, TableRow, T
 import { type JSX, type MouseEvent, useState } from 'react';
 import * as v from 'valibot';
 import AdminShareConnectionsModal from '../AdminShareConnectionsModal/AdminShareConnectionsModal';
-import AdminUserPermissionCells from '../AdminUserPermissions/AdminUserPermissionCells';
-import {
-  AdministrationModalContainerStyled,
-  AdministrationModalContentStyled,
-  AdministrationModalFooterStyled
-} from './AdminUserRow.styled';
+import AdminUserPermissions from '../AdminUserPermissions/AdminUserPermissions';
+import { AdministrationModalContainerStyled, AdministrationModalContentStyled } from './AdminUserRow.styled';
 
 export const adminRoleOptions: SelectInputOption[] = [
   { label: locales.admin_role_member, value: 'member' },
@@ -95,7 +92,6 @@ export default function AdminUserRow({ user, selfId, pending, onUpdate }: AdminU
       <TableCell sx={{ width: 148 }}>
         <SelectInput
           value={user.role}
-          size='small'
           disabled={pending}
           options={adminRoleOptions}
           testId={`admin-user-role-${user.email}`}
@@ -108,21 +104,20 @@ export default function AdminUserRow({ user, selfId, pending, onUpdate }: AdminU
           }}
         />
       </TableCell>
-      <AdminUserPermissionCells
-        value={user.permissions}
-        disabled={pending || isAdmin}
-        testIdPrefix={`admin-user-perm-${user.email}`}
-        onChange={(next): void => {
-          if (isAdmin) {
-            return;
-          }
-          void onUpdate(user.id, { permissions: next });
-        }}
-      />
+      <TableCell sx={{ width: 96 }}>
+        <AdminUserPermissions
+          value={user.permissions}
+          isAdmin={isAdmin}
+          disabled={pending}
+          testIdPrefix={`admin-user-perm-${user.email}`}
+          onSave={(next): void => {
+            void onUpdate(user.id, { permissions: next });
+          }}
+        />
+      </TableCell>
       <TableCell sx={{ width: 160 }}>
         <Stack spacing={0.25} sx={{ alignItems: 'flex-start' }}>
           <Chip
-            size='small'
             variant='outlined'
             color={disabled ? 'default' : 'success'}
             label={disabled ? locales.admin_disabled : locales.admin_active}
@@ -136,7 +131,6 @@ export default function AdminUserRow({ user, selfId, pending, onUpdate }: AdminU
       </TableCell>
       <TableCell sx={{ width: 88 }}>
         <Chip
-          size='small'
           variant='outlined'
           color={user.totpEnabled ? 'info' : 'default'}
           label={user.totpEnabled ? locales.admin_on : locales.admin_off}
@@ -145,7 +139,6 @@ export default function AdminUserRow({ user, selfId, pending, onUpdate }: AdminU
       </TableCell>
       <TableCell align='right' sx={{ width: 48, px: 0.5 }}>
         <IconButton
-          size='small'
           aria-label={locales.admin_actions}
           disabled={pending}
           data-testid={`admin-user-menu-${user.email}`}
@@ -226,20 +219,19 @@ export default function AdminUserRow({ user, selfId, pending, onUpdate }: AdminU
               <PasswordStrengthMeter password={resetPassword} />
               {resetError ? <FormError mb={0} errors={[resetError]} /> : null}
             </AdministrationModalContentStyled>
-            <AdministrationModalFooterStyled>
-              <Button type='button' size='small' onClick={closeReset}>
+            <ModalFooter>
+              <Button type='button' onClick={closeReset}>
                 {locales.cancel}
               </Button>
               <Button
                 type='submit'
                 variant='contained'
-                size='small'
                 disabled={pending || resetPassword.length === 0}
                 data-testid='admin-reset-password-submit'
               >
                 {locales.admin_reset_password}
               </Button>
-            </AdministrationModalFooterStyled>
+            </ModalFooter>
           </AdministrationModalContainerStyled>
         </Modal>
         <AdminShareConnectionsModal

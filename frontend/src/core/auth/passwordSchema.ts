@@ -30,11 +30,8 @@ export const authChangePasswordSchema = v.pipe(
   )
 );
 
-const userPermissionsSchema = v.object({
-  createConnection: v.boolean(),
-  aiSettings: v.boolean(),
-  mcpSettings: v.boolean()
-});
+// Only the toggled permissions are set; the form fills the rest from the server's catalog defaults.
+const userPermissionsSchema = v.record(v.string(), v.boolean());
 
 export const adminCreateUserSchema = v.object({
   email: v.pipe(v.string(), v.email('Valid email is required')),
@@ -46,6 +43,19 @@ export const adminCreateUserSchema = v.object({
 export const adminResetPasswordSchema = v.object({
   password: authPasswordSchema
 });
+
+export const authSetupSchema = v.pipe(
+  v.object({
+    token: v.pipe(v.string(), v.trim(), v.minLength(1, 'Setup token is required')),
+    email: v.pipe(v.string(), v.email('Valid email is required')),
+    password: authPasswordSchema,
+    confirm: authPasswordSchema
+  }),
+  v.forward(
+    v.partialCheck([['password'], ['confirm']], (input) => input.password === input.confirm, 'Passwords must match'),
+    ['confirm']
+  )
+);
 
 export const authForcedChangePasswordSchema = v.pipe(
   v.object({

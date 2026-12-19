@@ -4,11 +4,19 @@ import { variables } from '../variables';
 export default function Button(theme: Theme): Components {
   return {
     MuiButton: {
+      defaultProps: { disableElevation: true, loadingPosition: 'start' },
       styleOverrides: {
         root: {
-          height: 32,
+          textTransform: 'none',
+          fontWeight: 500,
+          height: variables.control,
+          fontSize: theme.typography.caption.fontSize,
+          lineHeight: 1,
           borderRadius: variables.radius.medium,
           padding: '0 8px',
+          '&.MuiButton-textPrimary, &.MuiButton-outlinedPrimary': {
+            color: theme.palette.text.link
+          },
           '&.Mui-disabled': {
             background: theme.palette.action.disabledBackground,
             color: theme.palette.action.disabled,
@@ -23,22 +31,20 @@ export default function Button(theme: Theme): Components {
           ':after': {
             borderBottom: 'none !important'
           },
-          '&.MuiButton-sizeSmall': {
-            minHeight: 24,
-            height: 'auto',
-            padding: '2px 8px',
-            fontSize: theme.typography.caption.fontSize,
-            lineHeight: theme.typography.caption.lineHeight
-          },
-          '&.MuiButton-loading.MuiButton-loadingPositionCenter > *:not(.MuiButton-loadingWrapper)': {
-            visibility: 'hidden'
-          },
           '&.MuiButton-loading.MuiButton-loadingPositionStart .MuiButton-startIcon': {
             visibility: 'hidden'
           },
           '&.MuiButton-loading.MuiButton-loadingPositionEnd .MuiButton-endIcon': {
             visibility: 'hidden'
           }
+        },
+        // MUI centers the spinner, and on a full-width button it drops back into the flex row,
+        // so a long label puts the spinner in the middle. Keep it at the start, beside the text.
+        loadingIndicator: {
+          position: 'absolute',
+          left: 6,
+          right: 'auto',
+          transform: 'none'
         }
       }
     }

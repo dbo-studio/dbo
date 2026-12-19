@@ -9,7 +9,9 @@ export type SettingsPanel =
   | "AI"
   | "Security"
   | "About"
-  | "Administration";
+  | "Administration"
+  | "Notifications"
+  | "Backup";
 
 /**
  * Page Object for Settings workspace tab
@@ -25,6 +27,8 @@ export class SettingsPage extends BasePage {
   readonly aiMenuItem: Locator;
   readonly securityMenuItem: Locator;
   readonly aboutMenuItem: Locator;
+  readonly notificationsMenuItem: Locator;
+  readonly backupMenuItem: Locator;
   readonly administrationMenuItem: Locator;
 
   readonly lightTheme: Locator;
@@ -46,9 +50,14 @@ export class SettingsPage extends BasePage {
     this.generalMenuItem = page.getByText("General").first();
     this.appearanceMenuItem = page.getByText("Appearance").first();
     this.shortcutsMenuItem = page.getByText("Shortcuts").first();
-    this.aiMenuItem = this.panel.getByRole("button", { name: "AI", exact: true });
+    this.aiMenuItem = this.panel.getByRole("button", {
+      name: "AI",
+      exact: true,
+    });
     this.securityMenuItem = page.getByText("Security").first();
     this.aboutMenuItem = page.getByText("About").first();
+    this.notificationsMenuItem = this.panel.getByText("Notifications", { exact: true }).first();
+    this.backupMenuItem = this.panel.getByText("Backup", { exact: true }).first();
     this.administrationMenuItem = this.panel.getByRole("button", {
       name: "Administration",
     });
@@ -105,7 +114,24 @@ export class SettingsPage extends BasePage {
       case "Administration":
         await this.administrationMenuItem.click();
         break;
+      case "Backup":
+        await this.backupMenuItem.click();
+        break;
+      case "Notifications":
+        await this.notificationsMenuItem.click();
+        break;
     }
+  }
+
+  async selectDisplayTimeZone(name: string): Promise<void> {
+    await this.navigateTo("General");
+    const root = this.page.getByTestId("settings-timezone");
+    await expect(root).toBeVisible({ timeout: 10000 });
+    const input = root.locator("input");
+    await input.click();
+    await input.fill(name);
+    await this.page.getByRole("option", { name, exact: true }).click();
+    await expect(root).toContainText(name);
   }
 
   async expectMemberSettingsScope(): Promise<void> {
@@ -129,15 +155,10 @@ export class SettingsPage extends BasePage {
     await expect(
       this.page.getByRole("columnheader", { name: "2FA" }),
     ).toBeVisible();
-    const table = this.page.getByTestId("admin-users-table");
     await expect(
-      table.getByRole("columnheader", { name: "Create connection" }),
-    ).toBeVisible();
-    await expect(
-      table.getByRole("columnheader", { name: "AI settings" }),
-    ).toBeVisible();
-    await expect(
-      table.getByRole("columnheader", { name: "MCP settings" }),
+      this.page
+        .getByTestId("admin-users-table")
+        .getByRole("columnheader", { name: "Permissions" }),
     ).toBeVisible();
   }
 
@@ -199,7 +220,15 @@ export class SettingsPage extends BasePage {
       .fill(currentPassword);
     await this.page.getByTestId("account-new-password").fill(nextPassword);
     await this.page.getByTestId("account-confirm-password").fill(nextPassword);
+    // Wait for the request itself: the "Password updated." toast from an earlier
+    // change can still be on screen, and the response rotates the session cookie.
+    const changed = this.page.waitForResponse(
+      (res) =>
+        res.url().endsWith("/api/auth/password") &&
+        res.request().method() === "POST",
+    );
     await this.page.getByTestId("account-password-submit").click();
+    await changed;
   }
 
   async setupTotpAndEnable(code: string): Promise<void> {
@@ -231,15 +260,6 @@ export class SettingsPage extends BasePage {
     await this.page.getByTestId("admin-create-password").fill(password);
     await this.page.getByTestId("admin-create-submit").click();
     await expect(this.adminUserRow(email)).toBeVisible({ timeout: 10000 });
-  }
-
-  async openMcpTab(): Promise<void> {
-    const mcpTab = this.page.getByRole("tab", { name: "MCP" });
-    await expect(mcpTab).toBeVisible({ timeout: 10000 });
-    await mcpTab.click();
-    await expect(
-      this.page.getByRole("switch", { name: /Enable MCP server/i }),
-    ).toBeVisible({ timeout: 10000 });
   }
 
   async expectMcpPanelVisible(): Promise<void> {
@@ -280,6 +300,25 @@ export class SettingsPage extends BasePage {
 
   async toggleRightSidebar(): Promise<void> {
     await this.rightSidebarButton.click();
+  }
+
+  /**
+   * Opens the right sidebar unless it is already open. Layout settings load
+   * after first paint, so give a persisted open sidebar time to appear before
+   * toggling; otherwise the toggle would close it.
+   */
+  async openRightSidebar(): Promise<void> {
+    const tab = this.rightSidebarTab();
+    const alreadyOpen = await tab
+      .waitFor({ state: "visible", timeout: 3000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!alreadyOpen) {
+      await this.toggleRightSidebar();
+    }
+    await expect(tab).toBeVisible({ timeout: 15000 });
   }
 
   leftSidebarTab(): Locator {

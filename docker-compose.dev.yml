@@ -1,50 +1,111 @@
 services:
-  backend:
-    container_name: dbo-studio-dev-api
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.dev
-    volumes:
-      - ./backend:/back/
-    environment:
-      APP_PORT: "8080"
-      APP_ENV: "docker"
-      # Public URL when accessed outside localhost — see docs/deployment/configuration.md
-      # APP_PUBLIC_URL: "https://dbo.example.com"
-    ports:
-      - "8080:8080"
-    depends_on:
-      - sample-pgsql
-      - sample-mysql
+  # backend:
+  #   container_name: dbo-studio-dev-api
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile.dev
+  #   volumes:
+  #     - ./backend:/back/
+  #   environment:
+  #     APP_PORT: "8080"
+  #     APP_ENV: "docker"
+  #     # Public URL when accessed outside localhost — see docs/deployment/configuration.md
+  #     # APP_PUBLIC_URL: "https://dbo.example.com"
+  #   ports:
+  #     - "8080:8080"
+  #   depends_on:
+  #     - sample-pgsql
+  #     - sample-mysql
 
-  frontend:
-    container_name: dbo-studio-dev-frontend
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.dev
-    volumes:
-      - ./frontend/src:/app/src
-      - ./frontend/public:/app/public
-      - ./frontend/index.html:/index.html
-      - ./frontend/package.json:/package.json
-    environment:
-      VITE_PUBLIC_SERVER_URL: "http://localhost:8080/api"
-      NODE_ENV: "development"
+  # frontend:
+  #   container_name: dbo-studio-dev-frontend
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile.dev
+  #   volumes:
+  #     - ./frontend/src:/app/src
+  #     - ./frontend/public:/app/public
+  #     - ./frontend/index.html:/index.html
+  #     - ./frontend/package.json:/package.json
+  #   environment:
+  #     VITE_PUBLIC_SERVER_URL: "http://localhost:8080/api"
+  #     NODE_ENV: "development"
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     - backend
+  #     - sample-pgsql
+  #     - sample-mysql
+
+  sample-redis:
+    container_name: dbo-studio-sample-redis
+    image: redis:7
+    entrypoint: ["sh", "/entrypoint.sh"]
     ports:
-      - "3000:3000"
-    depends_on:
-      - backend
-      - sample-pgsql
-      - sample-mysql
+      - "${REDIS_TEST_PORT-46379}:6379"
+    volumes:
+      - "./docs/sample_db/redis-entrypoint.sh:/entrypoint.sh:ro"
+      - "./docs/sample_db/redis-seed.sh:/seed.sh:ro"
+
+  sample-mongo:
+    container_name: dbo-studio-sample-mongo
+    image: mongo:7
+    ports:
+      - "${MONGO_TEST_PORT-47017}:27017"
+    volumes:
+      - "./docker/data/mongo:/data/db"
+      - "./docs/sample_db/mongo-seed.js:/docker-entrypoint-initdb.d/seed.js:ro"
+
+  sample-mssql:
+    container_name: dbo-studio-sample-mssql
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+    platform: "linux/amd64"
+    ports:
+      - "${MSSQL_TEST_PORT-41433}:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Secret_pass1"
+    volumes:
+      - "./docker/data/mssql:/var/lib/mssql"
+      - "./docs/sample_db/mssql-entrypoint.sh:/entrypoint.sh:ro"
+      - "./docs/sample_db/shop_mssql.sql:/seed.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/seeded"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+
+  sample-clickhouse:
+    container_name: dbo-studio-sample-clickhouse
+    image: clickhouse/clickhouse-server:24.8
+    ports:
+      - "${CLICKHOUSE_TEST_PORT-49000}:9000"
+    environment:
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: secret
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      - "./docker/data/clickhouse:/var/lib/clickhouse"
+      - "./docs/sample_db/shop_clickhouse.sql:/docker-entrypoint-initdb.d/shop.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --password secret -q 'SELECT count() FROM shop.page_views' | grep -q 40000"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
 
   sample-pgsql:
     container_name: dbo-studio-sample-pgsql
     image: postgres:16.1
     ports:
-      - "${DB_TEST_PORT-5432}:5432"
+      - "${PGSQL_TEST_PORT-45432}:5432"
     volumes:
       - "./docker/data/pgsql:/var/lib/postgresql/data"
       - "./docs/sample_db/public.sql:/docker-entrypoint-initdb.d/public.sql"
+      - "./docs/sample_db/shop_pg.sql:/docker-entrypoint-initdb.d/shop.sql"
     restart: always
     platform: "linux/amd64"
     environment:
@@ -56,10 +117,11 @@ services:
     container_name: dbo-studio-sample-pgsql-ssl
     image: postgres:16.1
     ports:
-      - "${PGSQL_SSL_TEST_PORT-5433}:5432"
+      - "${PGSQL_SSL_TEST_PORT-45433}:5432"
     volumes:
-      - "./docker/pgsql-ssl/certs:/certs:ro"
-      - "./docker/pgsql-ssl/entrypoint.sh:/usr/local/bin/dbo-ssl-entrypoint.sh:ro"
+      - "./docker/data/pgsql-ssl:/var/lib/postgresql/data"
+      - "./docs/sample_db/certs:/certs:ro"
+      - "./docs/sample_db/pgsql-ssl-entrypoint.sh:/usr/local/bin/dbo-ssl-entrypoint.sh:ro"
     entrypoint: ["/bin/bash", "/usr/local/bin/dbo-ssl-entrypoint.sh"]
     restart: always
     platform: "linux/amd64"
@@ -68,11 +130,32 @@ services:
       POSTGRES_USER: default
       POSTGRES_PASSWORD: secret
 
+  sample-sshd:
+    container_name: dbo-studio-sample-sshd
+    image: lscr.io/linuxserver/openssh-server:latest
+    ports:
+      - "${SSH_TEST_PORT-42222}:2222"
+    volumes:
+      - "./e2e/fixtures/ssh/id_ed25519.pub:/keys/id_ed25519.pub:ro"
+      - "./docs/sample_db/sshd-enable-forwarding.sh:/custom-cont-init.d/10-enable-forwarding.sh:ro"
+    restart: always
+    environment:
+      PUID: 1000
+      PGID: 1000
+      USER_NAME: tunnel
+      USER_PASSWORD: secret
+      PASSWORD_ACCESS: "true"
+      PUBLIC_KEY_FILE: /keys/id_ed25519.pub
+
   sample-mysql:
     container_name: dbo-studio-sample-mysql
     image: mysql:8.4
     ports:
-      - "${MYSQL_TEST_PORT-3307}:3306"
+      - "${MYSQL_TEST_PORT-43306}:3306"
+    volumes:
+      - "./docker/data/mysql:/var/lib/mysql"
+      - "./docs/sample_db/mysql.sql:/docker-entrypoint-initdb.d/01-product.sql:ro"
+      - "./docs/sample_db/shop_mysql.sql:/docker-entrypoint-initdb.d/02-shop.sql:ro"
     restart: always
     platform: "linux/amd64"
     environment:

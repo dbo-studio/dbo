@@ -1,5 +1,6 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { canCreateConnection } from '@/core/auth/permissions';
+import { hasEditorTab } from '@/core/db/connectionAliases';
 import { TabMode } from '@/core/enums';
 import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useShortcut } from '@/hooks';
@@ -33,12 +34,6 @@ export default function ConnectionInfo({ compact = false }: ConnectionInfoProps)
   const reloadTree = useTreeStore((state) => state.reloadTree);
   const addEditorTab = useTabStore((state) => state.addEditorTab);
 
-  useShortcut(shortcuts.reloadTab, () => void handleRefresh());
-
-  const handleAddEditorTab = (): void => {
-    addEditorTab();
-  };
-
   const handleRefresh = async (): Promise<void> => {
     const selectedTab = useTabStore.getState().selectedTab();
 
@@ -65,13 +60,18 @@ export default function ConnectionInfo({ compact = false }: ConnectionInfoProps)
     }
   };
 
+  useShortcut(shortcuts.reloadTab, () => void handleRefresh());
+
+  const handleAddEditorTab = (): void => {
+    addEditorTab();
+  };
+
   return (
     <ConnectionInfoStyled direction={'row'}>
       {!compact && (
         <Grid size={{ md: 3 }}>
           <Stack
             direction={'row'}
-            onMouseDown={(event) => event.stopPropagation()}
             sx={{
               justifyContent: 'flex-end'
             }}
@@ -114,7 +114,6 @@ export default function ConnectionInfo({ compact = false }: ConnectionInfoProps)
         <Grid size={{ md: 3 }}>
           <Stack
             direction={'row'}
-            onMouseDown={(event) => event.stopPropagation()}
             sx={{
               justifyContent: 'flex-start'
             }}
@@ -133,7 +132,11 @@ export default function ConnectionInfo({ compact = false }: ConnectionInfoProps)
             </Tooltip>
             <Tooltip title={locales.open_editor}>
               <span>
-                <IconButton aria-label={'sql'} disabled={!currentConnection} onClick={handleAddEditorTab}>
+                <IconButton
+                  aria-label={'sql'}
+                  disabled={!currentConnection || !hasEditorTab(currentConnection.type)}
+                  onClick={handleAddEditorTab}
+                >
                   <CustomIcon type={'sql'} size={'m'} />
                 </IconButton>
               </span>

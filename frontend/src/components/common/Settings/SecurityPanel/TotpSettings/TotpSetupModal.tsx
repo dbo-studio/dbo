@@ -3,6 +3,7 @@ import Modal from '@/components/base/Modal/Modal';
 import locales from '@/locales';
 import { Box, CircularProgress } from '@mui/material';
 import { type JSX } from 'react';
+import { TotpSetupActions } from './TotpSetupActions/TotpSetupActions';
 import { TotpSetupPanel } from './TotpSetupPanel';
 
 export type TotpSetupModalProps = {
@@ -29,14 +30,24 @@ export function TotpSetupModal({
   onEnable
 }: TotpSetupModalProps): JSX.Element {
   return (
-    <Modal open={open} title={locales.auth_totp_title} onClose={onClose}>
+    <Modal
+      open={open}
+      title={locales.auth_totp_title}
+      onClose={onClose}
+      footer={
+        !isLoading &&
+        setup && (
+          <TotpSetupActions enableCode={enableCode} isEnabling={isEnabling} onCancel={onClose} onEnable={onEnable} />
+        )
+      }
+    >
       <Box
         data-testid='auth-totp-setup-modal'
         sx={{ display: 'flex', flexDirection: 'column', minWidth: 360, maxWidth: 420 }}
       >
         {isLoading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-            <CircularProgress size={28} />
+            <CircularProgress aria-label={locales.loading} size={28} />
           </Box>
         ) : setup ? (
           <TotpSetupPanel

@@ -1,12 +1,12 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
-import FieldInput from '@/components/base/FieldInput/FieldInput';
 import locales from '@/locales';
-import { Box, IconButton } from '@mui/material';
+import { Box, IconButton, InputBase } from '@mui/material';
 import { Stack } from '@mui/system';
 import type { JSX } from 'react';
 import { useEffect, useRef } from 'react';
 import { SearchBarContainer, SearchMatchCountStyled } from '../DataGrid.styled';
 import type { SearchDialogProps } from '../types';
+import { isEnter } from '@/core/utils/keyboard';
 
 export default function SearchDialog({ open, onClose, search }: SearchDialogProps): JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -24,7 +24,7 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'Enter') {
+    if (isEnter(e)) {
       search.nextMatch();
     }
 
@@ -45,13 +45,12 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
           alignContent: 'center'
         }}
       >
-        <FieldInput
+        <InputBase
           margin='none'
           inputRef={inputRef}
           placeholder={locales.search}
           value={search.searchTerm}
           onChange={(e): void => search.setSearchTerm(e.target.value)}
-          size='small'
           onKeyDown={handleKeyDown}
         />
 
@@ -65,7 +64,7 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
           }}
         >
           <IconButton
-            size='small'
+            aria-label={locales.previous_page}
             onClick={search.previousMatch}
             disabled={search.matches.length === 0}
             sx={{ padding: '4px' }}
@@ -73,7 +72,7 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
             <CustomIcon type='arrowUp' size='xs' />
           </IconButton>
           <IconButton
-            size='small'
+            aria-label={locales.next_page}
             onClick={search.nextMatch}
             disabled={search.matches.length === 0}
             sx={{ padding: '4px' }}
@@ -81,7 +80,7 @@ export default function SearchDialog({ open, onClose, search }: SearchDialogProp
             <CustomIcon type='arrowDown' size='xs' />
           </IconButton>
 
-          <IconButton size='small' onClick={handleClose} sx={{ padding: '4px' }}>
+          <IconButton aria-label={locales.close} onClick={handleClose} sx={{ padding: '4px' }}>
             <CustomIcon type='close' size='xs' />
           </IconButton>
         </Box>

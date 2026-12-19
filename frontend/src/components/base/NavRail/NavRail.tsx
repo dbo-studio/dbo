@@ -1,24 +1,33 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { Typography } from '@mui/material';
-import { type KeyboardEvent, type JSX } from 'react';
+import SelectionIndicator from '@/components/base/SelectionIndicator/SelectionIndicator';
+import { type KeyboardEvent, type JSX, useRef } from 'react';
 import { NavRailItemStyled, NavRailListStyled, NavRailStyled } from './NavRail.styled';
 import type { NavRailItemProps, NavRailProps } from './types';
 
 export default function NavRail({
   children,
   hideOnMobile = false,
+  fullWidth = false,
   role,
   'aria-label': ariaLabel
 }: NavRailProps): JSX.Element {
   return (
-    <NavRailStyled hideOnMobile={hideOnMobile} role={role} aria-label={ariaLabel}>
+    <NavRailStyled hideOnMobile={hideOnMobile} fullWidth={fullWidth} role={role} aria-label={ariaLabel}>
       {children}
     </NavRailStyled>
   );
 }
 
 export function NavRailList({ children }: { children: NavRailProps['children'] }): JSX.Element {
-  return <NavRailListStyled>{children}</NavRailListStyled>;
+  const ref = useRef<HTMLDivElement>(null);
+
+  return (
+    <NavRailListStyled ref={ref}>
+      <SelectionIndicator rootRef={ref} variant='nav' />
+      {children}
+    </NavRailListStyled>
+  );
 }
 
 export function NavRailItem({

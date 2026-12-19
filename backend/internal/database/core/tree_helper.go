@@ -1,7 +1,6 @@
 package databaseCore
 
 import (
-	"strings"
 	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
@@ -55,8 +54,4 @@ func (*BaseRepository) CommandResponseBuilder(queryResult *dto.RawQueryResponse,
 		},
 		Columns: newStructures,
 	}
-}
-
-func (*BaseRepository) IsQuery(query string) bool {
-	return strings.Contains(strings.ToLower(query), "select")
 }

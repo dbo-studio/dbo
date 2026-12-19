@@ -2,13 +2,17 @@ import { SelectInputStyles } from '@/components/base/SelectInput/SelectInput.sty
 import type { SelectInputOption, SelectInputProps } from '@/components/base/SelectInput/types.ts';
 import { Box, Typography, useTheme } from '@mui/material';
 import type { JSX } from 'react';
-import Select from 'react-select';
+import Select, { components, type InputProps } from 'react-select';
+import { PASSWORD_MANAGER_OFF } from '../FieldInput/FieldInput';
+
+const SelectSearchInput = (props: InputProps<SelectInputOption, boolean>): JSX.Element => (
+  <components.Input {...props} autoComplete='off' {...PASSWORD_MANAGER_OFF} />
+);
 
 export default function SelectInput({
   label,
   helpertext,
   value,
-  size,
   options,
   onChange,
   emptylabel,
@@ -43,13 +47,13 @@ export default function SelectInput({
       }}
     >
       {label && (
-        <Typography color={theme.palette.text.text} variant='caption'>
+        <Typography color={theme.palette.text.text} variant='caption' sx={{ mb: '4px' }}>
           {label}
         </Typography>
       )}
       <Select
         isMulti={isMulti}
-        components={{ IndicatorSeparator: null }}
+        components={{ IndicatorSeparator: null, Input: SelectSearchInput }}
         placeholder={options.length === 0 && emptylabel}
         isDisabled={disabled || options.length === 0}
         value={getValue()}
@@ -59,14 +63,14 @@ export default function SelectInput({
         onMenuOpen={onMenuOpen}
         formatOptionLabel={formatOptionLabel}
         classNamePrefix={classNamePrefix}
-        styles={SelectInputStyles(theme, error, size)}
+        styles={SelectInputStyles(theme, error)}
         menuPortalTarget={document.body}
       />
       {helpertext && (
         <Typography
           color={theme.palette.error.main}
           variant='caption'
-          sx={{ marginBottom: (theme) => theme.spacing(1) }}
+          sx={{ marginTop: (theme) => theme.spacing(1), marginBottom: (theme) => theme.spacing(1) }}
         >
           {helpertext}
         </Typography>

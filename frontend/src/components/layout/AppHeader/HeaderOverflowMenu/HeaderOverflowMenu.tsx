@@ -2,6 +2,8 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { constants } from '@/core/constants';
 import { TabMode } from '@/core/enums';
 import { canCreateConnection, canManageMcpSettings } from '@/core/auth/permissions';
+import { hasEditorTab } from '@/core/db/connectionAliases';
+import { openDocs } from '@/core/help/openDocs';
 import { openSettings } from '@/core/settings/openSettings';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import locales from '@/locales';
@@ -75,6 +77,11 @@ export default function HeaderOverflowMenu(): JSX.Element {
     handleClose();
   };
 
+  const handleOpenDocs = (): void => {
+    void openDocs();
+    handleClose();
+  };
+
   const handleRefresh = async (): Promise<void> => {
     const selectedTab = useTabStore.getState().selectedTab();
 
@@ -122,7 +129,7 @@ export default function HeaderOverflowMenu(): JSX.Element {
 
   return (
     <>
-      <IconButton aria-label='header-menu' onClick={handleOpen} onMouseDown={(event) => event.stopPropagation()}>
+      <IconButton aria-label='header-menu' onClick={handleOpen}>
         <CustomIcon type='ellipsisVertical' size='m' />
       </IconButton>
       <Menu anchorEl={anchorEl} open={open} onClose={handleClose}>
@@ -132,7 +139,7 @@ export default function HeaderOverflowMenu(): JSX.Element {
           </ListItemIcon>
           <ListItemText>{locales.refresh}</ListItemText>
         </MenuItem>
-        <MenuItem onClick={handleAddEditorTab} disabled={!currentConnection}>
+        <MenuItem onClick={handleAddEditorTab} disabled={!currentConnection || !hasEditorTab(currentConnection.type)}>
           <ListItemIcon>
             <CustomIcon type='sql' size='s' />
           </ListItemIcon>
@@ -175,6 +182,12 @@ export default function HeaderOverflowMenu(): JSX.Element {
             )}
           </ListItemIcon>
           <ListItemText>{release ? locales.new_version_available : locales.settings}</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={handleOpenDocs}>
+          <ListItemIcon>
+            <CustomIcon type='externalLink' size='s' />
+          </ListItemIcon>
+          <ListItemText>{locales.documentation}</ListItemText>
         </MenuItem>
         {canManageMcp ? (
           <MenuItem onClick={openMcpSettings}>

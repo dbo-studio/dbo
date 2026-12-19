@@ -38,6 +38,12 @@ func (r *MySQLRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequest
 		return nil
 	})
 
+	var total int64
+
+	g.Go(func() error {
+		return r.base.DB().WithContext(gctx).Raw(r.countQuery(req, node)).Scan(&total).Error
+	})
+
 	g.Go(func() error {
 		result, err := r.columns(gctx, &node.Database, &node.Table, req.Columns, true, true)
 		if err != nil {
@@ -66,25 +72,14 @@ func (r *MySQLRepository) RunQuery(ctx context.Context, req *dto.RunQueryRequest
 		Query:   query,
 		Columns: columnListToResponse(columns),
 		Data:    queryResults,
+		Total:   &total,
 	}, nil
 }
 
-func (r *MySQLRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+func (r *MySQLRepository) fromWhere(req *dto.RunQueryRequest, node contract.DBNode) string {
 	var sb strings.Builder
 
-	selectColumns := "*"
-
-	if len(req.Columns) > 0 {
-		quoted := make([]string, len(req.Columns))
-		for i, col := range req.Columns {
-			quoted[i] = databaseCore.QuoteMySQLIdent(col)
-		}
-
-		selectColumns = strings.Join(quoted, ", ")
-	}
-
-	_, _ = fmt.Fprintf(&sb, "SELECT %s FROM %s.%s", selectColumns,
-		databaseCore.QuoteMySQLIdent(node.Database), databaseCore.QuoteMySQLIdent(node.Table))
+	_, _ = fmt.Fprintf(&sb, "FROM %s.%s", databaseCore.QuoteMySQLIdent(node.Database), databaseCore.QuoteMySQLIdent(node.Table))
 
 	if len(req.Filters) > 0 {
 		sb.WriteString(" WHERE ")
@@ -101,6 +96,30 @@ func (r *MySQLRepository) runQueryGenerator(ctx context.Context, req *dto.RunQue
 			}
 		}
 	}
+
+	return sb.String()
+}
+
+// countQuery counts the rows the grid filters match, ignoring sort and page.
+func (r *MySQLRepository) countQuery(req *dto.RunQueryRequest, node contract.DBNode) string {
+	return "SELECT COUNT(*) " + r.fromWhere(req, node)
+}
+
+func (r *MySQLRepository) runQueryGenerator(ctx context.Context, req *dto.RunQueryRequest, node contract.DBNode) string {
+	var sb strings.Builder
+
+	selectColumns := "*"
+
+	if len(req.Columns) > 0 {
+		quoted := make([]string, len(req.Columns))
+		for i, col := range req.Columns {
+			quoted[i] = databaseCore.QuoteMySQLIdent(col)
+		}
+
+		selectColumns = strings.Join(quoted, ", ")
+	}
+
+	_, _ = fmt.Fprintf(&sb, "SELECT %s %s", selectColumns, r.fromWhere(req, node))
 
 	if len(req.Sorts) > 0 {
 		sb.WriteString(" ORDER BY ")

@@ -1,5 +1,5 @@
 export type TreeNodeActionTypesType = 'form' | 'command' | 'action' | 'route' | 'tab';
-export type FormFieldTypesType = 'text' | 'select' | 'multi-select' | 'checkbox' | 'query';
+export type FormFieldTypesType = 'text' | 'password' | 'select' | 'multi-select' | 'checkbox' | 'query';
 
 export type FormValue = string | number | boolean | string[] | null | undefined;
 
@@ -26,23 +26,6 @@ export type ObjectTabType = {
   name: string;
 };
 
-// export type FormFieldType = {
-//   id: string;
-//   name: string;
-//   type: FormFieldTypesType;
-//   required: boolean;
-//   options?: FormFieldOptionType[];
-//   dependsOn?: FieldDependencyType;
-// };
-
-// export type FormFieldWithState = FormFieldType & {
-//   value?: FormValue;
-//   originalValue?: FormValue;
-//   added?: boolean;
-//   deleted?: boolean;
-//   updated?: boolean;
-// };
-
 export type FormFieldOptionType = {
   value: string | number | Record<string, string>;
   label: string;
@@ -52,8 +35,6 @@ export type FieldDependencyType = {
   fieldId: string;
   parameters?: Record<string, string>;
 };
-
-//////////////////////
 
 export type GeneralFieldType = {
   id: string;

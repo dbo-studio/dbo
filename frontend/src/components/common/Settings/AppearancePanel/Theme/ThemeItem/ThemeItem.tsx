@@ -1,4 +1,5 @@
 import locales from '@/locales';
+import { buttonProps } from '@/core/utils/keyboard';
 import { Typography } from '@mui/material';
 import type { JSX } from 'react';
 import type { ThemeItemProps } from '../../../types';
@@ -6,7 +7,13 @@ import { ThemeItemStyled } from './ThemeItem.styled';
 
 export default function ThemeItem({ isDark, selected, onClick }: ThemeItemProps): JSX.Element {
   return (
-    <ThemeItemStyled onClick={(): void => onClick()} selected={selected}>
+    <ThemeItemStyled
+      onClick={(): void => onClick()}
+      {...buttonProps(() => onClick())}
+      role='radio'
+      aria-checked={selected}
+      selected={selected}
+    >
       <img
         width={150}
         height={93}

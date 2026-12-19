@@ -1,4 +1,5 @@
 import { useAiBridge } from '@/hooks/useAiBridge';
+import locales from '@/locales';
 import { useCurrentConnection } from '@/hooks';
 import { useSelectedTab } from '@/hooks/useSelectedTab';
 import { useFormObjectStore } from '@/store/formObject/formObject.store';
@@ -7,7 +8,7 @@ import { CircularProgress, Stack } from '@mui/material';
 import React, { useCallback } from 'react';
 import ArrayForm from './components/ArrayForm/ArrayForm';
 import GeneralForm from './components/GeneralForm/GeneralForm';
-import QueryPreviewModal from './components/QueryPreviewModal/QueryPreviewModal';
+import QueryPreviewModal from '@/components/common/QueryPreviewModal/QueryPreviewModal';
 import FormStatusBar from './components/StatusBar/FormStatusBar';
 import FormTabs from './components/Tabs/FormTabs';
 import { useFormData } from './hooks/useFormData';
@@ -19,7 +20,12 @@ import {
   readObjectNameFromForm
 } from './utils/buildObjectDefinitionSummary';
 import { prefetchObjectFormTabs } from './utils/prefetchObjectFormTabs';
-import { ObjectFormContentStyled, ObjectFormLoadingStyled, ObjectFormStyled } from './ObjectForm.styled';
+import {
+  ObjectFormContentStyled,
+  ObjectFormFillerStyled,
+  ObjectFormLoadingStyled,
+  ObjectFormStyled
+} from './ObjectForm.styled';
 
 export default function ObjectForm(): React.JSX.Element {
   const { tabs, selectedTabId, isLoading: isLoadingTabs, handleTabChange } = useTabs();
@@ -57,7 +63,7 @@ export default function ObjectForm(): React.JSX.Element {
       querySnippet: undefined,
       selectedQuery: undefined
     });
-  }, [currentConnection?.id, prefillChat, selectedTab, tabs]);
+  }, [currentConnection, prefillChat, selectedTab, tabs]);
 
   const { handleSave, handleCancel, handleConfirmExecute, handleClosePreview, isSaving, previewState } = useFormSave({
     tabs: tabs as ObjectTabType[],
@@ -75,7 +81,7 @@ export default function ObjectForm(): React.JSX.Element {
       )}
       {(isLoadingTabs || isLoading) && (
         <ObjectFormLoadingStyled>
-          <CircularProgress size={30} />
+          <CircularProgress aria-label={locales.loading} size={30} />
         </ObjectFormLoadingStyled>
       )}
       {!isLoadingTabs && !isLoading && (
@@ -92,6 +98,7 @@ export default function ObjectForm(): React.JSX.Element {
               <ArrayForm objectTabId={objectTabId} />
             </Stack>
           )}
+          {!showArrayForm && <ObjectFormFillerStyled data-form-filler />}
 
           <FormStatusBar
             onSave={() => void handleSave()}

@@ -9,6 +9,16 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
+    "fileAssociations": [
+      {
+        "ext": ["sql"],
+        "contentTypes": ["org.iso.sql"],
+        "name": "SQL File",
+        "description": "SQL script",
+        "mimeType": "application/sql",
+        "role": "Editor"
+      }
+    ],
     "copyright": "",
     "publisher": "DBO Studio",
     "targets": [
@@ -58,7 +68,7 @@
   },
   "productName": "DBO",
   "mainBinaryName": "DBO",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "identifier": "com.dbostudio.dev",
   "plugins": {
     "updater": {
@@ -93,7 +103,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' asset: http://asset.localhost https://asset.localhost data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* http://localhost:*",
+        "connect-src": "'self' ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* http://localhost:* https://umami.dbo-studio.com",
         "worker-src": "'self' blob:"
       }
     }

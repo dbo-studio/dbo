@@ -26,7 +26,7 @@ Your daily app data (`~/Library/Application Support/dbo/…` on macOS) is never 
 | ----------- | ----- |
 | Go toolchain | Builds/runs backend via `go run . serve` |
 | Frontend deps | `cd frontend && npm install` |
-| Sample DBs | `docker compose -f docker-compose.dev.yml up -d sample-pgsql sample-mysql` |
+| Sample DBs | See the [E2E prerequisites](../../e2e/README.md#prerequisites) for all six external engines. SQLite is local. |
 | TLS sample (SSL tests) | `docker compose -f docker-compose.dev.yml up -d sample-pgsql-ssl` |
 | Playwright browser | `cd e2e && npx playwright install chromium` |
 
@@ -35,7 +35,7 @@ cp e2e/.env.example e2e/.env
 cd e2e && npm install
 ```
 
-Default e2e `.env` targets `127.0.0.1` and compose-published ports (`5432` Postgres, `3307` MySQL, `5433` SSL Postgres). Full variable list: [Configuration](../deployment/configuration.md#e2e-e2eenv).
+Default e2e `.env` targets `127.0.0.1` and compose-published ports (`45432` Postgres, `43306` MySQL, `45433` SSL Postgres). Full variable list: [Configuration](../deployment/configuration.md#e2e-e2eenv).
 
 ## Running tests
 
@@ -44,15 +44,19 @@ Default e2e `.env` targets `127.0.0.1` and compose-published ports (`5432` Postg
 ```bash
 cd e2e
 
-npm test                          # all projects (postgres + mysql + sqlite)
+npm test                          # all seven engine projects
 npm run test:pg                   # shared + postgres
 npm run test:mysql
 npm run test:sqlite
+npm run test:mssql
+npm run test:clickhouse
+npm run test:redis
+npm run test:mongo
 npm run test:ui                   # Playwright UI mode (all engines)
 npm test -- tests/shared/connections.spec.ts   # single spec
 ```
 
-From `frontend/`: `npm run test:e2e` forwards to this package.
+From `frontend/`, run `npm --prefix ../e2e test`.
 
 ### Host OS requirement
 
@@ -72,13 +76,17 @@ e2e/
 │   ├── shared/   # cross-engine UI (runs under postgres project)
 │   ├── pg/
 │   ├── mysql/
-│   └── sqlite/
+│   ├── sqlite/
+│   ├── mssql/
+│   ├── clickhouse/
+│   ├── redis/
+│   └── mongo/
 └── playwright.config.ts
 ```
 
 ## Writing tests
 
-Follow [`.cursor/rules/e2e-qa.mdc`](../../.cursor/rules/e2e-qa.mdc) and the `e2e-playwright` skill:
+Follow [`.agents/rules/e2e-qa.md`](../../.agents/rules/e2e-qa.md) and the `e2e-playwright` skill:
 
 - One user-visible flow per spec file
 - `test.step()` for each meaningful action
@@ -93,7 +101,7 @@ Follow [`.cursor/rules/e2e-qa.mdc`](../../.cursor/rules/e2e-qa.mdc) and the `e2e
 - **go-static-checks** — `go mod tidy`, `golangci-lint` on `backend/`
 - **front-quality** — Prettier check on `frontend/`
 
-E2e jobs (`e2e-postgres`, `e2e-mysql`, `e2e-sqlite`) are documented in `e2e/README.md` when enabled in CI.
+Run Playwright on the host using the commands above. Run `npm run check:coverage` from `e2e/` to check the [coverage matrix](../../e2e/coverage/capabilities.mjs). When `CI` is set, Playwright allows one retry and fails the run on flaky tests.
 
 ## Troubleshooting
 

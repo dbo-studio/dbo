@@ -15,13 +15,11 @@ This guide covers local development for the DBO Studio monorepo.
 
 | Tool | Version | Notes |
 | ---- | ------- | ----- |
-| Go | ≥ 1.23 (repo pins 1.27 in `go.mod`) | `go version` |
-| Node.js | ≥ 20.12.2 | Used by build scripts and frontend |
+| Go | 1.27.0+ (see [`backend/go.mod`](../../backend/go.mod)) | `go version` |
+| Node.js | 22.18+ on Node 22, or 24.11+ | Matches the frontend and root workspace dependencies |
 | npm | any recent | Bundled with Node |
 | Rust + Tauri CLI | stable | Required for desktop only |
 | Docker | optional | Sample Postgres/MySQL for e2e and manual testing |
-
-Build scripts enforce Go ≥ 1.23 and Node ≥ 20.12.2 (`docs/scripts/build_init.sh`).
 
 ## Backend (API)
 
@@ -62,15 +60,15 @@ For containerized API + UI + sample databases:
 docker compose -f docker-compose.dev.yml up -d
 ```
 
-Optional host port overrides (`DB_TEST_PORT`, `MYSQL_TEST_PORT`, `PGSQL_SSL_TEST_PORT`) — see [Configuration](../deployment/configuration.md#docker-compose--development-docker-composedevyml).
+Optional host port overrides (`PGSQL_TEST_PORT`, `MYSQL_TEST_PORT`, `PGSQL_SSL_TEST_PORT`, `REDIS_TEST_PORT`, `MONGO_TEST_PORT`) — see [Configuration](../deployment/configuration.md#docker-compose--development-docker-composedevyml).
 
 | Service | URL / port |
 | ------- | ---------- |
 | Frontend | http://localhost:3000 |
 | Backend API | http://localhost:8080/api |
-| Sample Postgres | `localhost:5432` (user `default`, password `secret`, db `default`) |
-| Sample MySQL | `localhost:3307` → container 3306 |
-| Sample Postgres (SSL) | `localhost:5433` — start with `sample-pgsql-ssl` |
+| Sample Postgres | `localhost:45432` (user `default`, password `secret`, db `default`) |
+| Sample MySQL | `localhost:43306` → container 3306 |
+| Sample Postgres (SSL) | `localhost:45433` — start with `sample-pgsql-ssl` |
 
 Makefile shortcuts:
 
@@ -88,7 +86,7 @@ If you run the API/UI on the host but want Docker sample DBs:
 docker compose -f docker-compose.dev.yml up -d sample-pgsql sample-mysql
 ```
 
-Seed SQL lives in `docs/sample_db/`. Data persists under `docker/data/pgsql/`.
+Seed SQL lives in `docs/sample_db/`. Data persists under `docker/data/` (one subdir per sample DB).
 
 ## Desktop development
 

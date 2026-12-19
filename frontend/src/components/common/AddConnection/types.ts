@@ -3,6 +3,8 @@ import type { IconTypes } from '@/components/base/CustomIcon/types';
 import type { ConnectionType } from '@/types';
 import type { ReactNode } from 'react';
 
+import type { SSHFormValues } from './ssh';
+
 export type SelectionConnectionType = {
   name: string;
   logo: keyof typeof IconTypes;
@@ -10,26 +12,12 @@ export type SelectionConnectionType = {
   component: React.ComponentType<ConnectionSettingsProps>;
 };
 
-export type ConnectionItemProps = {
-  connection: SelectionConnectionType;
-  selected: boolean;
-  onClick: (connection: SelectionConnectionType) => void;
-};
-
-export type ConnectionItemStyledProps = {
-  selected?: boolean | string;
-};
-
-export type ConnectionSelectionProps = {
-  connections: SelectionConnectionType[];
-  onSubmit: (connection: SelectionConnectionType | undefined) => void;
-  onClose: () => void;
-};
-
 export type ConnectionSettingsProps = {
   connection?: ConnectionType;
   /** Stored connection type / branding alias. */
   engine?: string;
+  /** Overrides the submit button text (default: Update when editing, Create otherwise). */
+  submitLabel?: string;
   pingLoading: boolean;
   submitLoading: boolean;
   onSubmit: (data: CreateConnectionRequestType) => void;
@@ -37,13 +25,10 @@ export type ConnectionSettingsProps = {
   onClose: () => void;
 };
 
-export type ConnectionFormTabId = 'general' | 'ssl';
-
 export type ConnectionFormTabsProps = {
   general: ReactNode;
   ssl: ReactNode;
-  generalLabel: string;
-  sslLabel: string;
+  ssh: ReactNode;
 };
 
 export type ConnectionSSLFieldsProps = {
@@ -65,4 +50,9 @@ export type SSLCertFieldProps = {
   placeholder: string;
   testId: string;
   onChange: (value: string) => void;
+};
+
+export type ConnectionSSHFieldsProps = {
+  value: SSHFormValues;
+  onChange: (value: SSHFormValues) => void;
 };
