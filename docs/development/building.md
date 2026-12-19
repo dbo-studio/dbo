@@ -14,6 +14,8 @@ Release version is read from `docs/scripts/VERSION` (used by CI and Tauri publis
 | `build_backend.sh` | CGO release backend binary → `desktop/bin/dbo-bin-<platform>` |
 | `desktop_dev.sh` | Build backend + `tauri dev` |
 | `desktop_build.sh` | Build backend + `npm i` + `tauri build` (installers) |
+| `build_snap.sh` | Pack the Tauri `.deb` into a Snap (`dbo-studio`) |
+| `publish_apt.sh` | Build a signed APT repository from a `.deb` |
 
 Run from repo root:
 
@@ -85,6 +87,8 @@ Artifacts land under `desktop/src-tauri/target/release/bundle/`.
 4. Steps: `npm run build` (frontend) → `build_backend.sh` → `tauri-action` with signing secrets
 
 Desktop release CI uses Node 24 and Go 1.27. See [Getting started](getting-started.md#prerequisites) for local requirements.
+
+After the Linux `.deb` is on the release, `.github/workflows/linux-packages.yml` builds the Snap, publishes it to the Snap Store when `SNAPCRAFT_STORE_CREDENTIALS` is set, and uploads the signed APT repository to the website (`https://dbo-studio.com/releases/apt`) when `APT_GPG_PRIVATE_KEY` is set. See [Linux packages](../deployment/linux-packages.md).
 
 ## Pre-PR checks
 

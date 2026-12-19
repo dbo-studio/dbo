@@ -1,0 +1,59 @@
+name: dbo-studio
+title: DBO Studio
+base: core24
+adopt-info: dbo
+summary: Minimal database GUI for SQL and NoSQL
+description: |
+  DBO Studio is an open-source database GUI for PostgreSQL, MySQL, SQLite,
+  MongoDB, Redis, SQL Server, and ClickHouse. Browse, design, query, back up,
+  and share your data from the desktop.
+grade: stable
+confinement: strict
+license: MIT
+website: https://dbo-studio.com
+issues: https://github.com/dbo-studio/dbo/issues
+source-code: https://github.com/dbo-studio/dbo
+icon: desktop/icons/icon.png
+
+platforms:
+  amd64:
+
+apps:
+  dbo-studio:
+    command: usr/bin/DBO
+    extensions: [gnome]
+    desktop: usr/share/applications/DBO.desktop
+    environment:
+      # ~/.dbo is a hidden home dir; strict snaps cannot write it through the home plug.
+      APP_DATABASE_PATH: $SNAP_USER_COMMON/storage/dbo.db
+      APP_SECRET_KEY_PATH: $SNAP_USER_COMMON/storage/app_secret.key
+      APP_LOG_PATH: $SNAP_USER_COMMON/logs
+    plugs:
+      - home
+      - network
+      - network-bind
+      - network-status
+      - ssh-keys
+      - removable-media
+
+parts:
+  dbo:
+    plugin: dump
+    source: .cache/linux-packages/dbo.deb
+    source-type: deb
+    stage-packages:
+      - libayatana-appindicator3-1
+      - libgtk-3-0
+      - libwebkit2gtk-4.1-0
+    override-pull: |
+      craftctl default
+      craftctl set version="$(tr -d '[:space:]' < "$CRAFT_PROJECT_DIR/docs/scripts/VERSION")"
+    override-prime: |
+      craftctl default
+      test -x "$CRAFT_PRIME/usr/bin/DBO"
+      test -x "$CRAFT_PRIME/usr/bin/dbo-bin"
+      desktop="$CRAFT_PRIME/usr/share/applications/DBO.desktop"
+      if [ -f "$desktop" ]; then
+        sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/128x128/apps/DBO.png|' "$desktop"
+        sed -i 's|^Name=.*|Name=DBO Studio|' "$desktop"
+      fi

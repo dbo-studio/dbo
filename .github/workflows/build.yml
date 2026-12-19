@@ -125,6 +125,16 @@ jobs:
           includeUpdaterJson: true
           appVersion: ${{ env.PACKAGE_VERSION }}
 
+  linux-packages:
+    needs: [create-release, build-tauri]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      version: ${{ needs.create-release.outputs.package_version }}
+      release_id: ${{ needs.create-release.outputs.release_id }}
+    secrets: inherit
+
   publish-release:
     permissions:
       contents: write
@@ -139,10 +149,27 @@ jobs:
           release_id: ${{ needs.create-release.outputs.release_id }}
         with:
           script: |
-            github.rest.repos.updateRelease({
+            await github.rest.repos.updateRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               release_id: process.env.release_id,
-              draft: true,
+              draft: false,
               prerelease: false
             });
+
+  sync-website:
+    # Runs even if linux-packages failed: the app assets are already on the release.
+    needs: [create-release, publish-release, linux-packages]
+    if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync release to the website
+        env:
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+          WEBSITE_URL: ${{ secrets.WEBSITE_URL }}
+          API_SYNC_TOKEN: ${{ secrets.API_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --retry-all-errors -X POST \
+            -H "Authorization: Bearer ${API_SYNC_TOKEN}" \
+            "${WEBSITE_URL}/api/sync/releases/${RELEASE_ID}"

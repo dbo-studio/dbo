@@ -108,6 +108,21 @@
 
 Download the latest build for macOS, Windows or Linux from the [Releases](https://github.com/dbo-studio/dbo/releases) page, or visit [dbo-studio.com](https://dbo-studio.com).
 
+On Debian/Ubuntu:
+
+```bash
+# APT
+curl -fsSL https://dbo-studio.com/releases/apt/dbo-archive-keyring.gpg | sudo tee /usr/share/keyrings/dbo-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/dbo-archive-keyring.gpg] https://dbo-studio.com/releases/apt stable main" | sudo tee /etc/apt/sources.list.d/dbo.list
+sudo apt update
+sudo apt install dbo
+
+# Snap
+sudo snap install dbo-studio
+```
+
+See [Linux packages](docs/deployment/linux-packages.md) for Snap interface notes and the release CI.
+
 > **macOS:** if the system blocks the app ("damaged" / cannot be opened), run:
 >
 > ```bash
@@ -132,6 +147,7 @@ Open [http://localhost:9000](http://localhost:9000). For Compose, environment va
 | [Getting started](docs/development/getting-started.md) | Local web stack, sample databases, desktop dev |
 | [Configuration](docs/deployment/configuration.md) | Every environment variable |
 | [Docker](docs/deployment/docker.md) | Production image, volumes, upgrades |
+| [Linux packages](docs/deployment/linux-packages.md) | APT repository and Snap Store install |
 | [Security](docs/deployment/security.md) | Trust model, authentication, Safe Mode, secrets |
 | [SSH tunnels](docs/deployment/ssh-tunnel.md) | Reaching databases through a bastion |
 | [Testing](docs/development/testing.md) | Playwright e2e suite |
