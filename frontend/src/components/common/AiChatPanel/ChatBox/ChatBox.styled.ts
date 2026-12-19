@@ -48,12 +48,11 @@ export const ComposerFooterStyled = styled(Box)(({ theme }) => ({
   width: '100%'
 }));
 
-/** One field: scope and context chips sit in the same flow as the text; the text wraps below when little room is left. */
+/** Chips wrap on their own row; the composer text stays full width underneath so a newline starts at the left edge. */
 export const ComposerFieldStyled = styled(Box)(({ theme }) => ({
   display: 'flex',
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  alignItems: 'flex-start',
+  flexDirection: 'column',
+  alignItems: 'stretch',
   gap: theme.spacing(0.5),
   width: '100%',
   minWidth: 0

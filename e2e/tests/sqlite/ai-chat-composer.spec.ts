@@ -283,4 +283,66 @@ test.describe("AI chat composer and message polish", () => {
       });
     });
   });
+
+  test("multiline composer text uses the full field width", async ({ page }, testInfo) => {
+    const suffix = uniqueTestSuffix(testInfo);
+    const connectionName = `ai-composer-wrap-${suffix}`;
+    const dbPath = `/tmp/dbo-e2e-ai-composer-wrap-${suffix}.db`;
+    ensureSqliteDbFile(dbPath);
+
+    await withConnectionCleanup(page, connectionName, async () => {
+      const connectionPage = new ConnectionPage(page);
+      await clearActiveAiProfile(page);
+      await connectionPage.goto();
+      await connectionPage.waitForReady();
+      await connectionPage.setupConnection(getDbConfig("sqlite", connectionName, dbPath));
+      await openAssistant(page);
+
+      const field = page.getByTestId("ai-composer-field");
+      const composer = page.getByTestId("ai-chat-input");
+      const chip = page.getByTestId("ai-context-target");
+
+      await test.step("Shift+Enter starts the next line at the left edge of the composer", async () => {
+        await composer.click();
+        await page.keyboard.type("sdasd");
+        await composer.press("Shift+Enter");
+        await page.keyboard.type("asdasdasd");
+        await expect(composer).toContainText("sdasd");
+        await expect(composer).toContainText("asdasdasd");
+
+        const fieldBox = await field.boundingBox();
+        const inputBox = await composer.boundingBox();
+        const chipBox = await chip.boundingBox();
+        expect(fieldBox).not.toBeNull();
+        expect(inputBox).not.toBeNull();
+        expect(chipBox).not.toBeNull();
+        expect(Math.abs(inputBox!.x - fieldBox!.x)).toBeLessThanOrEqual(1);
+        expect(inputBox!.width).toBeGreaterThanOrEqual(fieldBox!.width - 1);
+        expect(inputBox!.y).toBeGreaterThanOrEqual(chipBox!.y + chipBox!.height - 1);
+
+        const lineStarts = await composer.evaluate((el) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const chars: { x: number; y: number }[] = [];
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const value = node.textContent ?? "";
+            for (let i = 0; i < value.length; i += 1) {
+              if (value[i] === "\n" || value[i] === "\u200B") continue;
+              const range = document.createRange();
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rect = range.getBoundingClientRect();
+              chars.push({ x: rect.x, y: rect.y });
+            }
+          }
+          const first = chars[0];
+          const next = chars.find((char) => first !== undefined && char.y > first.y + 4);
+          return { firstX: first?.x, nextX: next?.x };
+        });
+        expect(lineStarts.firstX).toBeDefined();
+        expect(lineStarts.nextX).toBeDefined();
+        expect(Math.abs(lineStarts.nextX! - lineStarts.firstX!)).toBeLessThanOrEqual(1);
+      });
+    });
+  });
 });
