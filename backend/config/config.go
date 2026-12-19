@@ -64,7 +64,7 @@ func New() *Config {
 				AdminPassword: os.Getenv("APP_ADMIN_PASSWORD"),
 			},
 			AllowedOrigins: parseAllowedOrigins(os.Getenv("APP_ALLOWED_ORIGINS")),
-			Version:        "v1.2.0",
+			Version:        "v2.0.0",
 			DatabaseName:   "dbo.db",
 			ReleaseURL:     host + "/releases",
 			WebsiteAPIURL:  host + "/api",
