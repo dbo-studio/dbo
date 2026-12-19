@@ -100,7 +100,7 @@
 | SQLite | Supported |
 | MongoDB | Supported |
 | Redis, Valkey, KeyDB, Dragonfly | Supported |
-| SQL Server, ClickHouse | Beta — browse, query, row edit (SQL Server); no schema editing yet |
+| SQL Server, ClickHouse | Beta — browse, query, edit rows, create and alter tables (ClickHouse: mutations, engines, materialized views) |
 
 ## Quick start
 
