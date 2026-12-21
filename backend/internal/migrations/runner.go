@@ -9,6 +9,8 @@ import (
 )
 
 func Up(ctx context.Context, db *sql.DB) error {
+	goose.SetLogger(goose.NopLogger())
+
 	if err := goose.SetDialect("sqlite3"); err != nil {
 		return err
 	}

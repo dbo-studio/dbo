@@ -51,6 +51,10 @@ func New(cfg *config.Config) logger.Logger {
 	// The file sink records everything at Info and above; Info/Warn are part
 	// of the operation trail (job lifecycle, shutdown) and must reach it.
 	core := zapcore.NewCore(enc, ws, zapcore.InfoLevel)
+	if cfg.App.Env == config.EnvironmentDocker {
+		stderr := zapcore.NewCore(zapcore.NewJSONEncoder(encoderConfig), zapcore.AddSync(os.Stderr), zapcore.FatalLevel)
+		core = zapcore.NewTee(core, stderr)
+	}
 
 	z := zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
 

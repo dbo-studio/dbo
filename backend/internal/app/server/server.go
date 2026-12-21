@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"errors"
-	"github.com/dbo-studio/dbo/pkg/helper"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -13,6 +13,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/server/middleware"
 	"github.com/dbo-studio/dbo/internal/repository"
 	serviceAuth "github.com/dbo-studio/dbo/internal/service/auth"
+	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/logger"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/compress"
@@ -144,8 +145,14 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 	}
 
 	return r.app.Listen(host+":"+port, fiber.ListenConfig{
-		GracefulContext: gracefulCtx,
-		ShutdownTimeout: 15 * time.Second,
+		GracefulContext:       gracefulCtx,
+		ShutdownTimeout:       15 * time.Second,
+		DisableStartupMessage: true,
+		BeforeServeFunc: func(_ *fiber.App) error {
+			fmt.Printf("DBO %s\n", r.cfg.App.Version)
+
+			return nil
+		},
 	})
 }
 

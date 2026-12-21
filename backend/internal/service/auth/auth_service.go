@@ -3,6 +3,7 @@ package serviceAuth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -116,7 +117,7 @@ func (s *IAuthServiceImpl) Bootstrap(ctx context.Context) error {
 
 	if mode == config.AuthModeLocal && count == 0 && email != "" && password != "" {
 		if _, err := s.createFirstAdmin(ctx, email, password, true); err != nil {
-			return err
+			return fmt.Errorf("create initial admin from APP_ADMIN_EMAIL and APP_ADMIN_PASSWORD: %w", err)
 		}
 
 		seeded = true

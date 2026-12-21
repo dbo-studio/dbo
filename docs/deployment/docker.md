@@ -33,6 +33,19 @@ docker compose up -d
 
 For public deployment, set `APP_PUBLIC_URL`, `APP_AUTH_MODE=local`, and `APP_ALLOWED_ORIGINS` — see [Configuration](configuration.md) and [Security](security.md).
 
+## Troubleshoot startup failures
+
+If the container keeps restarting before DBO prints its version, check the container status and look for a `FATAL` entry in its logs.
+
+```bash
+docker compose ps -a dbo
+docker compose logs --tail=50 dbo
+```
+
+Fatal errors are also recorded in `/backend/data/logs/app-YYYY-MM-DD.log` by default. Older images may record fatal errors only in that file. With the Compose configuration above, look in `./docker/dbo/logs/` on the host.
+
+On the first startup with `APP_AUTH_MODE=local`, DBO validates `APP_ADMIN_PASSWORD` when both admin variables are set. The password must be 8–40 characters and contain a letter and a number. If validation fails, update the value passed to Compose and run `docker compose up -d dbo` to apply it. Recreating the container with the same data mount preserves the app database. After startup, sign in and change the initial password when prompted.
+
 ## Image build
 
 Multi-stage `Dockerfile` at repo root:
