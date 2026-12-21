@@ -16,7 +16,7 @@ jobs:
       package_version: ${{ steps.get-version.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get Version from File
         id: get-version
@@ -26,7 +26,7 @@ jobs:
 
       - name: Create GitHub Release
         id: create-release
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         env:
           PACKAGE_VERSION: ${{ steps.get-version.outputs.version }}
         with:
@@ -64,7 +64,7 @@ jobs:
     env:
       PACKAGE_VERSION: ${{ needs.create-release.outputs.package_version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Dependencies (Ubuntu Only)
         if: matrix.platform == 'ubuntu-24.04'
@@ -73,7 +73,7 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: "npm"
@@ -91,10 +91,12 @@ jobs:
           TAURI_ENV_ARCH: ${{ matrix.platform == 'macos-latest' && 'aarch64' || 'x86_64' }}
           TAURI_ENV_DEBUG: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: 1.27
           check-latest: true
+          cache: true
+          cache-dependency-path: backend/go.sum
 
       - name: Build Go Backend
         run: bash ./docs/scripts/build_backend.sh
@@ -144,7 +146,7 @@ jobs:
     steps:
       - name: Publish Release
         id: publish-release
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         env:
           release_id: ${{ needs.create-release.outputs.release_id }}
         with:
