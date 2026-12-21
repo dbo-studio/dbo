@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => {
                 ]
               },
               workbox: {
-                maximumFileSizeToCacheInBytes: 8000000,
+                maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
                 navigateFallbackDenylist: [/^\/api/],
                 // Monaco workers (ts/css/html/json, ~9 MB) and diagram chunks are huge and rarely used:
                 // cache them on first use instead of downloading them all on install.
