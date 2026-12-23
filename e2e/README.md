@@ -119,7 +119,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + missing-column driver error + in-flight submit lock + Ctrl+A stays in preview |
 | Import / Export          | `pg\|mysql\|sqlite/import-export.spec.ts`     | CSV/JSON/SQL export+import, round-trip, continue-on-error |
 | Export scopes            | `pg\|mysql\|sqlite/export-scope.spec.ts`      | tables/schema/database export, FK-ordered schema dump, zip bundle, 150-row (uncapped) export, invalid combinations |
-| Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; SQLite round trip, safety backup, Safe Mode block |
+| Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; PostgreSQL overwrite, rollback and restore drill; SQLite round trip, safety backup, Safe Mode block |
 | Backup tab (UI)          | `pg\|mysql\|sqlite/backup-ui.spec.ts`         | connection menu → Backup page: progress, history with restore and delete, tools section, typed-name restore confirm, cancel queues nothing, database node opens the tab on that database |
 | Backup schedules         | `pg\|mysql\|sqlite/backup-schedule.spec.ts`   | create/validate, run now, retention keeps newest N, pause/edit, delete keeps backups |
 | Backup schedules (UI)    | `pg\|mysql\|sqlite/backup-console.spec.ts`    | header → Backup tab → Schedules: 5-step job wizard, run now, last result, per-job runs, pause/delete |

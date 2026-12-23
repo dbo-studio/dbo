@@ -128,17 +128,18 @@ func (p *BackupProcessor) Process(ctx context.Context, job *model.Job) error {
 	}
 
 	p.finish(ctx, artifact, map[string]any{
-		"status":       model.BackupStatusCompleted,
-		"method":       artifact.Method,
-		"compressed":   artifact.Compressed,
-		"encrypted":    artifact.Encrypted,
-		"log":          artifact.Log,
-		"tool":         artifact.Tool,
-		"tool_version": artifact.ToolVersion,
-		"file_name":    artifact.FileName,
-		"file_path":    artifact.FilePath,
-		"size":         artifact.Size,
-		"checksum":     artifact.Checksum,
+		"status":         model.BackupStatusCompleted,
+		"method":         artifact.Method,
+		"compressed":     artifact.Compressed,
+		"encrypted":      artifact.Encrypted,
+		"log":            artifact.Log,
+		"tool":           artifact.Tool,
+		"tool_version":   artifact.ToolVersion,
+		"postgres_clean": artifact.PostgresClean,
+		"file_name":      artifact.FileName,
+		"file_path":      artifact.FilePath,
+		"size":           artifact.Size,
+		"checksum":       artifact.Checksum,
 	})
 
 	// The local file is the backup; a failed copy or upload is reported but never fails the job.
@@ -300,6 +301,7 @@ func (p *BackupProcessor) runNativeDump(ctx context.Context, job *model.Job, dum
 	artifact.Method = model.BackupMethodNative
 	artifact.Tool = dump.Tool
 	artifact.ToolVersion = dump.Version
+	artifact.PostgresClean = dump.Tool == "pg_dump"
 
 	if err := p.jobManager.UpdateJobProgress(ctx, job, 20, fmt.Sprintf("Running %s %s", dump.Tool, dump.Version)); err != nil {
 		return err

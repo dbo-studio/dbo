@@ -285,7 +285,9 @@ export function defineBackupTests(engine: DbEngine): void {
     });
 
     if (engine !== "sqlite") {
-      test("backup restores into a fresh database with matching rows", async ({
+      test(engine === "postgresql"
+        ? "Postgres restore replaces existing rows and rolls back on error"
+        : "backup restores into a fresh database with matching rows", async ({
         page,
       }, testInfo) => {
         const suffix = uniqueTestSuffix(testInfo);
@@ -304,6 +306,11 @@ export function defineBackupTests(engine: DbEngine): void {
         test.skip(
           !tools.data.some((tool) => tool.name === client && tool.found),
           `${client} is not installed on this host`,
+        );
+        test.skip(
+          engine === "postgresql" &&
+            !tools.data.some((tool) => tool.name === "pg_dump" && tool.found),
+          "pg_dump is not installed on this host",
         );
 
         await withConnectionCleanup(page, connectionName, async () => {
@@ -325,6 +332,28 @@ export function defineBackupTests(engine: DbEngine): void {
 
           try {
             const artifact = await runBackup(page, sourceId, engine);
+
+            if (engine === "postgresql") {
+              await test.step("The restore drill can replay the clean backup", async () => {
+                const jobId = await startJob(
+                  page,
+                  `/api/backups/${artifact.id}/drill`,
+                  {},
+                );
+                const job = await waitForJob(page, jobId);
+                expect(job.status, job.error).toBe("completed");
+                const response = await page.request.get(
+                  `/api/backups/history?connectionId=${sourceId}`,
+                );
+                expect(response.ok()).toBeTruthy();
+                const history = (await response.json()) as {
+                  data: Array<Artifact & { drillStatus: string }>;
+                };
+                expect(
+                  history.data.find((entry) => entry.id === artifact.id)?.drillStatus,
+                ).toBe("passed");
+              });
+            }
 
             await test.step("Restore creates the new database and fills it", async () => {
               const jobId = await startJob(page, "/api/backups/restore", {
@@ -355,6 +384,65 @@ export function defineBackupTests(engine: DbEngine): void {
             });
             expect(created.ok(), await created.text()).toBeTruthy();
             targetId = await connectionIdByName(page, targetName);
+
+            if (engine === "postgresql") {
+              const restore = async (artifactId: number) => {
+                const jobId = await startJob(page, "/api/backups/restore", {
+                  connectionId: targetId,
+                  database: scratch,
+                  schema: "public",
+                  artifactId,
+                  confirmName: scratch,
+                });
+                return waitForJob(page, jobId);
+              };
+
+              await test.step("Change the existing data and restore the backup over it", async () => {
+                await rawQuery(page, targetId!, `INSERT INTO ${parent} VALUES (3, 'extra')`);
+                const job = await restore(artifact.id);
+                expect(job.status, job.error).toBe("completed");
+                const rows = await rawQuery(
+                  page,
+                  targetId!,
+                  `SELECT id, name FROM ${parent} ORDER BY id`,
+                );
+                expect(rows).toMatchObject([
+                  { id: 1, name: "one" },
+                  { id: 2, name: "two" },
+                ]);
+              });
+
+              await test.step("A statement error rolls back preceding writes", async () => {
+                const upload = await page.request.post("/api/backups/upload", {
+                  multipart: {
+                    connectionId: String(targetId),
+                    file: {
+                      name: "rollback.sql",
+                      mimeType: "application/sql",
+                      buffer: Buffer.from(
+                        `UPDATE ${parent} SET name = 'changed' WHERE id = 2;\n` +
+                          `INSERT INTO ${parent} VALUES (3, 'extra');\n` +
+                          `INSERT INTO ${parent} VALUES (1, 'duplicate');\n`,
+                      ),
+                    },
+                  },
+                });
+                expect(upload.ok(), await upload.text()).toBeTruthy();
+                const failedArtifact = ((await upload.json()) as { data: Artifact }).data;
+                const job = await restore(failedArtifact.id);
+                expect(job.status).toBe("failed");
+                expect(job.error).toContain("duplicate key");
+                const rows = await rawQuery(
+                  page,
+                  targetId!,
+                  `SELECT id, name FROM ${parent} ORDER BY id`,
+                );
+                expect(rows).toMatchObject([
+                  { id: 1, name: "one" },
+                  { id: 2, name: "two" },
+                ]);
+              });
+            }
 
             await test.step("Tables and rows match the source", async () => {
               for (const table of [parent, child]) {

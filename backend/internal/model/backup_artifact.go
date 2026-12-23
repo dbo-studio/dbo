@@ -43,6 +43,8 @@ type BackupArtifact struct {
 	FilePath     string       `gorm:"not null;default:''"`
 	Size         int64        `gorm:"not null;default:0"`
 	Log          string       `gorm:"not null;default:''"`
+	// PostgresClean records whether the native dump includes drop statements.
+	PostgresClean bool `gorm:"not null;default:false"`
 	// SealCompress, SealPublicKey and SealWrappedKey carry a run\'s sealing choice
 	// to the end of the dump; they are not stored.
 	SealCompress   bool   `gorm:"-"`

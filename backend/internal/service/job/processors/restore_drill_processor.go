@@ -188,7 +188,7 @@ func (p *RestoreDrillProcessor) drillSQL(ctx context.Context, connection *model.
 		}
 	}()
 
-	cmd, err := serviceBackup.PlanNativeRestore(ctx, connection, password, name, artifact.FilePath)
+	cmd, err := serviceBackup.PlanNativeRestore(ctx, connection, password, name, artifact)
 	if errors.Is(err, serviceBackup.ErrNativeUnavailable) {
 		return drillResult{drillSkipped, err.Error()}
 	}

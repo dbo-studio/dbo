@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
@@ -251,7 +252,7 @@ func (p *RestoreProcessor) restoreSQL(ctx context.Context, job *model.Job, conne
 		}
 	}
 
-	cmd, err := serviceBackup.PlanNativeRestore(ctx, connection, password, jobData.Database, artifact.FilePath)
+	cmd, err := serviceBackup.PlanNativeRestore(ctx, connection, password, jobData.Database, artifact)
 	if errors.Is(err, serviceBackup.ErrNativeUnavailable) {
 		return fmt.Errorf("%w: %s", apperror.ErrRestoreToolMissing, err.Error())
 	}
@@ -269,8 +270,6 @@ func (p *RestoreProcessor) restoreSQL(ctx context.Context, job *model.Job, conne
 		return err
 	}
 
-	// psql keeps going after a failed statement, so its errors decide the
-	// outcome here. Re-creating the schema that always exists is harmless.
 	failures := restoreErrors(stderr)
 	if len(failures) > 0 {
 		return fmt.Errorf("restore finished with %d error(s); first: %s", len(failures), failures[0])
@@ -279,22 +278,14 @@ func (p *RestoreProcessor) restoreSQL(ctx context.Context, job *model.Job, conne
 	return p.jobManager.UpdateJobProgress(ctx, job, 100, "Restore completed successfully")
 }
 
-// restoreErrors returns the statement errors in psql's stderr, minus the
-// benign "schema already exists" a single-schema dump produces.
+var restoreErrorLine = regexp.MustCompile(`^(psql:.*:[0-9]+: )?(ERROR|FATAL|PANIC):`)
+
+// restoreErrors matches the diagnostic severity at the start of the message.
 func restoreErrors(stderr string) []string {
 	var failures []string
 
 	for _, line := range strings.Split(stderr, "\n") {
-		if !strings.Contains(line, "ERROR:") {
-			continue
-		}
-
-		if strings.Contains(line, "schema") && strings.Contains(line, "already exists") {
-			continue
-		}
-
-		// pg_dump from newer clients may SET params the replay server does not know (e.g. transaction_timeout on PG16).
-		if strings.Contains(line, "unrecognized configuration parameter") {
+		if !restoreErrorLine.MatchString(line) {
 			continue
 		}
 

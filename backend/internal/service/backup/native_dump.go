@@ -118,12 +118,26 @@ func planNativeDump(ctx context.Context, connection *model.Connection, password,
 		dumpName = "pg_dump"
 	}
 
-	tool, ok := bestTool(DetectTools(ctx), dumpName)
+	tools := DetectTools(ctx)
+
+	tool, ok := bestTool(tools, dumpName)
 	if !ok {
 		return nil, fmt.Errorf("%w: %s not found", ErrNativeUnavailable, dumpName)
 	}
 
 	if dumpName == "pg_dump" {
+		if tool.Source != ToolSourceConfigured {
+			// A newer pg_dump can emit SQL that the source server cannot replay.
+			server := versionPattern.FindString(lo.FromPtr(connection.Version))
+			matching := lo.Filter(tools, func(candidate dto.BackupTool, _ int) bool {
+				return majorOf(candidate.Version) == majorOf(server)
+			})
+
+			if sameMajor, found := bestTool(matching, dumpName); found {
+				tool = sameMajor
+			}
+		}
+
 		if err := checkPgDumpVersion(connection, tool); err != nil {
 			return nil, err
 		}
@@ -135,6 +149,7 @@ func planNativeDump(ctx context.Context, connection *model.Connection, password,
 		dump.Args = []string{
 			"--host", target.host, "--port", strconv.Itoa(int(target.port)), "--username", target.user,
 			"--dbname", database, "--no-password", "--format=plain", "--file", destPath,
+			"--clean", "--if-exists", "--no-owner", "--no-privileges",
 		}
 		if schema != "" {
 			dump.Args = append(dump.Args, "--schema", schema)
@@ -450,28 +465,38 @@ func majorOf(version string) string {
 
 // PlanNativeRestore builds the psql or mysql command that replays a plain SQL
 // artifact into database. Missing tools report ErrNativeUnavailable.
-func PlanNativeRestore(ctx context.Context, connection *model.Connection, password, database, filePath string) (*NativeCommand, error) {
+func PlanNativeRestore(ctx context.Context, connection *model.Connection, password, database string, artifact *model.BackupArtifact) (*NativeCommand, error) {
 	dial, tunnel, err := databaseConnection.OpenTunnel(ctx, connection)
 	if err != nil {
 		return nil, err
 	}
 
-	return withTunnel(planNativeRestore(ctx, dial, password, database, filePath))(tunnel)
+	return withTunnel(planNativeRestore(ctx, dial, password, database, artifact))(tunnel)
 }
 
-func planNativeRestore(ctx context.Context, connection *model.Connection, password, database, filePath string) (*NativeCommand, error) {
+func planNativeRestore(ctx context.Context, connection *model.Connection, password, database string, artifact *model.BackupArtifact) (*NativeCommand, error) {
 	cmd, target, err := nativeClient(ctx, connection, password)
 	if err != nil {
 		return nil, err
 	}
 
 	if cmd.Tool == "psql" {
-		// Errors do not stop the replay: pg_dump output can contain statements
-		// that are harmless on an existing database. The processor judges them.
 		cmd.Args = []string{
 			"--host", target.host, "--port", strconv.Itoa(int(target.port)), "--username", target.user,
-			"--dbname", database, "--no-password", "--quiet", "--file", filePath,
+			"--dbname", database, "--no-password", "--quiet", "--no-psqlrc",
+			"--set", "ON_ERROR_STOP=1", "--single-transaction",
 		}
+		if !artifact.PostgresClean && artifact.Method != model.BackupMethodUploaded {
+			cmd.Args = append(cmd.Args, "--command", requireEmptyPostgres)
+
+			// A legacy pg_dump --schema public explicitly creates the schema
+			// that PostgreSQL already supplies in an empty database.
+			if artifact.Tool == "pg_dump" && artifact.Schema == "public" {
+				cmd.Args = append(cmd.Args, "--command", "DROP SCHEMA IF EXISTS public RESTRICT")
+			}
+		}
+
+		cmd.Args = append(cmd.Args, "--file", artifact.FilePath)
 		cmd.Env = []string{"PGPASSWORD=" + password, "PGSSLMODE=" + pgSSLMode(target.sslMode)}
 
 		return cmd, nil
@@ -483,7 +508,28 @@ func planNativeRestore(ctx context.Context, connection *model.Connection, passwo
 	}
 
 	cmd.Env = []string{"MYSQL_PWD=" + password}
-	cmd.StdinPath = filePath
+	cmd.StdinPath = artifact.FilePath
 
 	return cmd, nil
 }
+
+// Check in the target session before replaying a legacy dump. The standard
+// public schema and system objects are present even in a fresh database.
+const requireEmptyPostgres = `DO $$
+BEGIN
+	IF EXISTS (
+		SELECT FROM pg_catalog.pg_namespace
+		WHERE nspname <> 'public' AND nspname <> 'information_schema' AND nspname !~ '^pg_'
+	) OR EXISTS (
+		SELECT FROM pg_catalog.pg_depend
+		WHERE refclassid = 'pg_catalog.pg_namespace'::regclass
+		  AND refobjid = pg_catalog.to_regnamespace('public')
+	) OR EXISTS (
+		SELECT FROM pg_catalog.pg_extension WHERE extname <> 'plpgsql'
+	) OR EXISTS (
+		SELECT FROM pg_catalog.pg_largeobject_metadata
+	) THEN
+		RAISE EXCEPTION 'This PostgreSQL backup was made without overwrite support. Restore it into an empty database.';
+	END IF;
+END
+$$;`
