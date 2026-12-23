@@ -286,7 +286,16 @@ func (i IQueryServiceImpl) Update(ctx context.Context, req *dto.UpdateQueryReque
 		return nil, err
 	}
 
-	return repo.UpdateQuery(ctx, req)
+	result, err := repo.UpdateQuery(ctx, req)
+	if err != nil {
+		if apperror.Resolve(err) != nil || apperror.IsCanceled(err) {
+			return nil, err
+		}
+
+		return nil, apperror.DriverError(err)
+	}
+
+	return result, nil
 }
 
 func (i IQueryServiceImpl) AutoComplete(ctx context.Context, req *dto.AutoCompleteRequest) (*dto.AutoCompleteResponse, error) {

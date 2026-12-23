@@ -150,7 +150,60 @@ export function defineDataBrowserTests(engine: DbEngine): void {
       });
     });
 
-    test("Unknown inline column returns the driver error", async ({ page }, testInfo) => {
+    test("Grid save shows the database error", async ({ page }, testInfo) => {
+      test.skip(
+        engine === "clickhouse",
+        "ClickHouse does not enforce unique constraints",
+      );
+
+      await withSeed(page, testInfo, "save-driver-err", async (seed) => {
+        await test.step("Add a unique constraint on name", async () => {
+          await seed.sqlEditor.open();
+          if (engine === "postgresql") {
+            await seed.sqlEditor.selectContext("default", "public");
+          } else if (engine === "mysql") {
+            await seed.sqlEditor.selectContext("default");
+          }
+          await seed.sqlEditor.typeAndRun(
+            `CREATE UNIQUE INDEX uq_${seed.tableName}_name ON ${seed.tableName} (name);`,
+          );
+        });
+
+        await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
+        await seed.dataGrid.waitForData("Alpha");
+
+        await test.step("Duplicate name is a driver error, not an internal error", async () => {
+          await seed.dataGrid.editCell("Bravo", "Alpha");
+          const response = await waitForResponseDuring(
+            page,
+            { path: apiRoute.queryUpdate.path, method: "POST" },
+            () => seed.dataGrid.clickSave(),
+            API_DB_TIMEOUT,
+          );
+          expect(response.status()).toBeGreaterThanOrEqual(400);
+          expect(response.status()).toBeLessThan(500);
+          const body = (await response.json()) as { message?: string };
+          expect(body.message ?? "").toMatch(/unique|duplicate|constraint/i);
+          await expect(
+            page
+              .locator("[data-sonner-toast]")
+              .filter({
+                hasText: /unique|duplicate|constraint/i,
+              })
+              .first(),
+          ).toBeVisible();
+          await expect(
+            page.locator("[data-sonner-toast]").filter({
+              hasText: /Internal server error/i,
+            }),
+          ).toHaveCount(0);
+        });
+      });
+    });
+
+    test("Unknown inline column returns the driver error", async ({
+      page,
+    }, testInfo) => {
       await withSeed(page, testInfo, "inline-miss", async (seed) => {
         await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
         await seed.dataGrid.waitForData("Alpha");
@@ -170,17 +223,22 @@ export function defineDataBrowserTests(engine: DbEngine): void {
             data?: { data?: Array<{ Message?: string }> };
           };
           expect(body.data?.data?.[0]?.Message ?? "").toMatch(/not_a_column/i);
-          await expect(seed.dataGrid.grid.getByText(/not_a_column/i).first()).toBeVisible();
+          await expect(
+            seed.dataGrid.grid.getByText(/not_a_column/i).first(),
+          ).toBeVisible();
           await expect(
             page.locator("[data-sonner-toast]").filter({
-              hasText: /invalid inline query|Query failed|Internal server error/i,
+              hasText:
+                /invalid inline query|Query failed|Internal server error/i,
             }),
           ).toHaveCount(0);
         });
       });
     });
 
-    test("Inline query ignores a second submit while running", async ({ page }, testInfo) => {
+    test("Inline query ignores a second submit while running", async ({
+      page,
+    }, testInfo) => {
       await withSeed(page, testInfo, "inline-lock", async (seed) => {
         await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
         await seed.dataGrid.waitForData("Alpha");
@@ -206,7 +264,10 @@ export function defineDataBrowserTests(engine: DbEngine): void {
               .waitForRequest(/\/api\/query\/run/, { timeout: 1500 })
               .then(() => true)
               .catch(() => false);
-            await page.getByTestId("inline-query").locator(".monaco-editor").click();
+            await page
+              .getByTestId("inline-query")
+              .locator(".monaco-editor")
+              .click();
             await page.keyboard.press("Enter");
             await seed.dataBrowser.inlineQueryRunButton.click({ force: true });
             expect(await second).toBe(false);
