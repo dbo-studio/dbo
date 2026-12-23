@@ -39,7 +39,12 @@ export function ExportModal({ show, connectionId, query, table, target, onClose 
     connectionId,
     ...(target
       ? {
-          scope: target.kind === 'table' ? ('tables' as const) : target.kind === 'schema' ? ('schema' as const) : ('database' as const),
+          scope:
+            target.kind === 'table'
+              ? ('tables' as const)
+              : target.kind === 'schema'
+                ? ('schema' as const)
+                : ('database' as const),
           tables: target.kind === 'table' ? (target.tables ?? (target.table ? [target.table] : undefined)) : undefined,
           database: target.database || undefined,
           schema: target.schema || undefined,

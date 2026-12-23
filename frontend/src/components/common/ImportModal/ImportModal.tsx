@@ -28,7 +28,11 @@ const quote = (engine: string | undefined, name: string): string =>
   isMysqlDriver(engine) ? `\`${name.replaceAll('`', '``')}\`` : `"${name.replaceAll('"', '""')}"`;
 
 const formatBytes = (bytes: number): string =>
-  bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  bytes < 1024
+    ? `${bytes} B`
+    : bytes < 1024 * 1024
+      ? `${(bytes / 1024).toFixed(1)} KB`
+      : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const matchTable = (fileTable: string, tables: string[]): string =>
   tables.find((name) => name.toLowerCase() === fileTable.toLowerCase()) ?? '';
@@ -78,11 +82,17 @@ export function ImportModal({ show, connectionId, table, scope, onClose }: Impor
     if (!file) return;
     try {
       if (databaseScope) {
-        const read = await api.importExport.previewImport(file, format, format === 'csv' ? delimiter : undefined, 'database', {
-          connectionId,
-          database: scope?.database,
-          schema: scope?.schema
-        });
+        const read = await api.importExport.previewImport(
+          file,
+          format,
+          format === 'csv' ? delimiter : undefined,
+          'database',
+          {
+            connectionId,
+            database: scope?.database,
+            schema: scope?.schema
+          }
+        );
         const tables = read.existingTables ?? [];
         setKnownTables(tables);
         setPreview(read);
@@ -257,7 +267,9 @@ export function ImportModal({ show, connectionId, table, scope, onClose }: Impor
                       options={[
                         { label: locales.import_skip_file, value: '' },
                         ...knownTables.map((name) => ({ label: name, value: name })),
-                        ...(row.table && !knownTables.includes(row.table) ? [{ label: row.table, value: row.table }] : [])
+                        ...(row.table && !knownTables.includes(row.table)
+                          ? [{ label: row.table, value: row.table }]
+                          : [])
                       ]}
                       value={row.skip ? '' : row.table}
                       onChange={(selected) => {
@@ -267,7 +279,12 @@ export function ImportModal({ show, connectionId, table, scope, onClose }: Impor
                         setFileMaps((current) =>
                           current.map((item, i) =>
                             i === index
-                              ? { ...item, table: value, skip: value === '', create: value !== '' && !knownTables.includes(value) }
+                              ? {
+                                  ...item,
+                                  table: value,
+                                  skip: value === '',
+                                  create: value !== '' && !knownTables.includes(value)
+                                }
                               : item
                           )
                         );
@@ -305,7 +322,10 @@ export function ImportModal({ show, connectionId, table, scope, onClose }: Impor
                   row.skip
                     ? []
                     : row.columns.map((col) => (
-                        <Box key={`${row.file}-${col}`} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, mb: 1 }}>
+                        <Box
+                          key={`${row.file}-${col}`}
+                          sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, mb: 1 }}
+                        >
                           <Typography variant='caption'>{row.file}</Typography>
                           <Typography variant='body2'>{col}</Typography>
                           <SelectInput
@@ -320,7 +340,9 @@ export function ImportModal({ show, connectionId, table, scope, onClose }: Impor
                               if (!option) return;
                               setFileMaps((current) =>
                                 current.map((item) =>
-                                  item.file === row.file ? { ...item, mapping: { ...item.mapping, [col]: option.value as string } } : item
+                                  item.file === row.file
+                                    ? { ...item, mapping: { ...item.mapping, [col]: option.value as string } }
+                                    : item
                                 )
                               );
                             }}

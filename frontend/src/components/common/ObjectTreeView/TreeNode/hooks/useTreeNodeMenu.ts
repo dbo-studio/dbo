@@ -256,15 +256,11 @@ export function useTreeNodeMenuBuilder(
     // Export button only exports the rows it shows.
     const data: MenuType[] = [];
     const wholeObject =
-      node.type === 'schema' || node.type === 'database' || (node.type === 'tableContainer' && currentConnection?.type === 'sqlite');
+      node.type === 'schema' ||
+      node.type === 'database' ||
+      (node.type === 'tableContainer' && currentConnection?.type === 'sqlite');
 
-    if (
-      perms.export &&
-      !isNoSQL &&
-      scope &&
-      currentConnection &&
-      (node.type === 'table' || wholeObject)
-    ) {
+    if (perms.export && !isNoSQL && scope && currentConnection && (node.type === 'table' || wholeObject)) {
       data.push({
         name: locales.export,
         action: () =>
