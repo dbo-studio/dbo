@@ -28,6 +28,7 @@ export const REQUIRED = {
   defineGeneratedColumnTests: SQL,
   defineHostSqlTests: ["mssql","clickhouse"],
   defineImportExportTests: SQL,
+  defineDatabaseRoundTripTests: ["pg", "mysql", "sqlite"],
   defineMultiColumnFkTests: SQL,
   defineQueryGuardsTests: SQL,
   defineQueryStatusBarTests: SQL,

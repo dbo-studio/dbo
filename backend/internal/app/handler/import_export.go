@@ -58,6 +58,25 @@ func (h ImportExportHandler) Export(c fiber.Ctx) error {
 	return response.SuccessBuilder().WithMessage("Export job started").WithData(result).Send(c)
 }
 
+func (h ImportExportHandler) ExportEstimate(c fiber.Ctx) error {
+	req := new(dto.ExportRequest)
+	if err := c.Bind().Body(req); err != nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	if err := req.Validate(); err != nil {
+		return response.ErrorBuilder().FromError(apperror.Validation(err)).Send(c)
+	}
+
+	result, err := h.importExportService.ExportEstimate(c, req)
+	if err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().WithData(result).Send(c)
+}
+
 func (h ImportExportHandler) Preview(c fiber.Ctx) error {
 	req := new(dto.ImportPreviewRequest)
 	if err := c.Bind().Body(req); err != nil {

@@ -1,9 +1,16 @@
-export type ImportFormat = 'sql' | 'json' | 'csv';
+export type ImportFormat = 'sql' | 'json' | 'csv' | 'zip';
+
+export type ImportScope = {
+  kind: 'schema' | 'database';
+  database: string;
+  schema: string;
+};
 
 export type ImportModalProps = {
   show: boolean;
   connectionId: number;
   table: string;
+  scope?: ImportScope;
   onClose: () => void;
 };
 
@@ -15,4 +22,13 @@ export type ImportButtonProps = {
 
 export type ImportButtonStyledProps = {
   drag?: boolean;
+};
+
+export type FileMapRow = {
+  file: string;
+  table: string;
+  create: boolean;
+  skip: boolean;
+  mapping: Record<string, string>;
+  columns: string[];
 };

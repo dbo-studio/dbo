@@ -93,6 +93,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `mysql/dashboard-sharing.spec.ts`
 - `mysql/data-browser.spec.ts`
 - `mysql/data-grid-context-menus.spec.ts`
+- `mysql/database-roundtrip.spec.ts`
 - `mysql/export-scope.spec.ts`
 - `mysql/generated-column-api.spec.ts`
 - `mysql/import-export.spec.ts`
@@ -129,6 +130,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `pg/dashboard-sharing.spec.ts`
 - `pg/data-browser.spec.ts`
 - `pg/data-grid-context-menus.spec.ts`
+- `pg/database-roundtrip.spec.ts`
 - `pg/export-scope.spec.ts`
 - `pg/grid-time-zone.spec.ts`
 - `pg/import-export.spec.ts`
@@ -257,10 +259,13 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/data-grid-context-menus.spec.ts`
 - `sqlite/editor-persistence.spec.ts`
 - `sqlite/empty-state-connections.spec.ts`
+- `sqlite/database-import-wizard.spec.ts`
+- `sqlite/database-roundtrip.spec.ts`
 - `sqlite/export-scope.spec.ts`
 - `sqlite/grid-persistence.spec.ts`
 - `sqlite/grid-wide.spec.ts`
 - `sqlite/import-export.spec.ts`
+- `sqlite/import-stream.spec.ts`
 - `sqlite/mobile-shell.spec.ts`
 - `sqlite/mobile-tab-switcher.spec.ts`
 - `sqlite/notification-center.spec.ts`

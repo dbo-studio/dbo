@@ -116,8 +116,11 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Query CRUD SQLite        | `sqlite/query-crud-sqlite.spec.ts`            | same split + JOIN                                       |
 | Query format             | `shared/query-format.spec.ts`                 | Beautify / format messy SQL                              |
 | SQL editor context       | `shared/editor-context.spec.ts`               | PG/MySQL/SQLite: select visibility + autofill           |
-| Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + missing-column driver error + in-flight submit lock + Ctrl+A stays in preview |
+| Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + missing-column driver error + grid-save driver error + in-flight submit lock + Ctrl+A stays in preview |
 | Import / Export          | `pg\|mysql\|sqlite/import-export.spec.ts`     | CSV/JSON/SQL export+import, round-trip, continue-on-error |
+| Database round trip      | `pg\|mysql\|sqlite/database-roundtrip.spec.ts` | whole-database SQL dump and CSV zip import into an empty database; parent/child row counts match; skip/map zip files; statement-level SQL errors; export estimate |
+| Database import wizard   | `sqlite/database-import-wizard.spec.ts`       | tree Import on the SQLite connection: zip table mapping, skip a file, review estimate |
+| Streaming import         | `sqlite/import-stream.spec.ts`                | 1M-row CSV preview estimate, import, and export complete |
 | Export scopes            | `pg\|mysql\|sqlite/export-scope.spec.ts`      | tables/schema/database export, FK-ordered schema dump, zip bundle, 150-row (uncapped) export, invalid combinations |
 | Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; PostgreSQL overwrite, rollback and restore drill; SQLite round trip, safety backup, Safe Mode block |
 | Backup tab (UI)          | `pg\|mysql\|sqlite/backup-ui.spec.ts`         | connection menu → Backup page: progress, history with restore and delete, tools section, typed-name restore confirm, cancel queues nothing, database node opens the tab on that database |

@@ -8,7 +8,7 @@ import { SelectInputOption } from '@/components/base/SelectInput/types';
 import { tools } from '@/core/utils';
 import locales from '@/locales';
 import { Box, Button, Typography } from '@mui/material';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { save } from '@tauri-apps/plugin-dialog';
 import type React from 'react';
 import type { ExportContentType } from '@/api/importExport/types';
@@ -24,7 +24,6 @@ export function ExportModal({ show, connectionId, query, table, target, onClose 
   const [jobId, setJobId] = useState<string | null>(null);
   const [isTauri, setIsTauri] = useState(false);
   const [savePath, setSavePath] = useState('');
-
   const { mutateAsync: exportDataMutation } = useMutation({
     mutationFn: api.importExport.exportData
   });
@@ -35,6 +34,26 @@ export function ExportModal({ show, connectionId, query, table, target, onClose 
       .then((tauriResult) => setIsTauri(tauriResult))
       .catch(() => undefined);
   }, []);
+
+  const estimateRequest = {
+    connectionId,
+    ...(target
+      ? {
+          scope: target.kind === 'table' ? ('tables' as const) : target.kind === 'schema' ? ('schema' as const) : ('database' as const),
+          tables: target.kind === 'table' ? (target.tables ?? (target.table ? [target.table] : undefined)) : undefined,
+          database: target.database || undefined,
+          schema: target.schema || undefined,
+          content: 'data' as const
+        }
+      : { table, query }),
+    format
+  };
+
+  const { data: estimate } = useQuery({
+    queryKey: ['export-estimate', estimateRequest],
+    queryFn: () => api.importExport.estimateExport(estimateRequest),
+    enabled: show && connectionId > 0
+  });
 
   // A tree export covers a whole object; a grid export covers only the rows it shows.
   const multiTable = !!target;
@@ -129,6 +148,21 @@ export function ExportModal({ show, connectionId, query, table, target, onClose 
             <Typography variant='caption' color='textSecondary' component='p' data-testid='export-scope-hint'>
               {target ? locales[`export_hint_${target.kind}` as const] : locales.export_hint_result}
             </Typography>
+            {estimate && (
+              <Typography variant='caption' color='textSecondary' component='p' data-testid='export-estimate'>
+                {(target ? locales.export_estimate : locales.export_estimate_query)
+                  .replace('{tables}', String(estimate.tables))
+                  .replace('{rows}', String(estimate.rows))
+                  .replace(
+                    '{size}',
+                    estimate.estimatedBytes < 1024
+                      ? `${estimate.estimatedBytes} B`
+                      : estimate.estimatedBytes < 1024 * 1024
+                        ? `${(estimate.estimatedBytes / 1024).toFixed(1)} KB`
+                        : `${(estimate.estimatedBytes / 1024 / 1024).toFixed(1)} MB`
+                  )}
+              </Typography>
+            )}
             <SelectInput
               emptylabel={locales.no_column_found}
               value={format}

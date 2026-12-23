@@ -255,18 +255,21 @@ export function useTreeNodeMenuBuilder(
     // Whole-object transfer: a table's rows, a schema's tables or a database. The grid's own
     // Export button only exports the rows it shows.
     const data: MenuType[] = [];
+    const wholeObject =
+      node.type === 'schema' || node.type === 'database' || (node.type === 'tableContainer' && currentConnection?.type === 'sqlite');
+
     if (
       perms.export &&
       !isNoSQL &&
       scope &&
       currentConnection &&
-      (node.type === 'table' || node.type === 'schema' || node.type === 'database')
+      (node.type === 'table' || wholeObject)
     ) {
       data.push({
         name: locales.export,
         action: () =>
           openExport(currentConnection.id, {
-            kind: node.type as 'table' | 'schema' | 'database',
+            kind: node.type === 'table' ? 'table' : node.type === 'schema' ? 'schema' : 'database',
             database: scope.database,
             schema: scope.schema,
             table: scope.focusTables?.[0]
@@ -312,6 +315,19 @@ export function useTreeNodeMenuBuilder(
       data.push({
         name: locales.import,
         action: () => openImport(currentConnection.id, scope.focusTables?.[0] as string),
+        closeAfterAction: true
+      });
+    }
+
+    if (perms.import && !isNoSQL && scope && currentConnection && wholeObject) {
+      data.push({
+        name: locales.import,
+        action: () =>
+          openImport(currentConnection.id, '', {
+            kind: node.type === 'schema' ? 'schema' : 'database',
+            database: scope.database,
+            schema: scope.schema
+          }),
         closeAfterAction: true
       });
     }

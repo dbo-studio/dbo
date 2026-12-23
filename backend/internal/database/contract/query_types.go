@@ -132,20 +132,38 @@ type (
 		Columns   map[string][]string `json:"columns"`
 	}
 
+	// ImportTableMap is one file inside a zip (or one table inside a SQL dump)
+	// and the table it should land in.
+	ImportTableMap struct {
+		File    string            `json:"file"`
+		Table   string            `json:"table"`
+		Create  bool              `json:"create"`
+		Skip    bool              `json:"skip"`
+		Mapping map[string]string `json:"mapping,omitempty"`
+	}
+
 	// ImportJob is the background-job payload for a data import.
 	ImportJob struct {
 		OwnerID      string
 		ConnectionID int32
 		Table        string
-		Data         []byte
-		Format       string
-		Delimiter    string
+		// Data is the legacy in-memory payload. New jobs store FilePath instead.
+		Data      []byte
+		FilePath  string
+		Format    string
+		Delimiter string
 		// Mapping sends a file column to a table column; a file column left out is not imported.
 		// Nil means every file column goes to the table column of the same name.
 		Mapping         map[string]string
 		ContinueOnError bool
 		SkipErrors      bool
 		MaxErrors       int
+		ChunkSize       int
+		// Scope is empty or "table" for a single table, "database" for a dump or zip.
+		Scope    string
+		Database string
+		Schema   string
+		Tables   []ImportTableMap
 	}
 )
 

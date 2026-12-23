@@ -71,14 +71,11 @@ func New(
 ) *Server {
 	return &Server{
 		app: fiber.New(fiber.Config{
-			ReadBufferSize: 32 * 1024,
-			// Backup uploads and imports arrive as one multipart body.
-			BodyLimit:    helper.MaxUploadSize,
-			ReadTimeout:  30 * time.Second,
-			WriteTimeout: 0,
-			IdleTimeout:  120 * time.Second,
-			// A reverse proxy on the host or a Docker network sends the client address in X-Forwarded-For;
-			// only those private peers are believed, so rate limits key on the real client.
+			ReadBufferSize:     32 * 1024,
+			BodyLimit:          helper.MaxUploadSize,
+			ReadTimeout:        30 * time.Second,
+			WriteTimeout:       0,
+			IdleTimeout:        120 * time.Second,
 			TrustProxy:         true,
 			TrustProxyConfig:   fiber.TrustProxyConfig{Loopback: true, Private: true},
 			ProxyHeader:        fiber.HeaderXForwardedFor,
@@ -108,11 +105,8 @@ func New(
 }
 
 func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) error {
-	// Recover middleware must run in every environment: without it a panic in
-	// a handler (or processor goroutine) kills the whole process on desktop.
 	r.app.Use(recover.New())
 
-	// Keep the UI out of frames on other sites and share-link tokens out of Referer headers.
 	r.app.Use(func(c fiber.Ctx) error {
 		c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
 		c.Set(fiber.HeaderXFrameOptions, "SAMEORIGIN")
@@ -124,7 +118,6 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 	if isLocal {
 		r.app.Use(fiberLogger.New())
 	} else {
-		// Compression would hold the event stream back until its buffer fills.
 		r.app.Use(compress.New(compress.Config{Next: func(c fiber.Ctx) bool { return c.Path() == "/api/events" }}))
 	}
 

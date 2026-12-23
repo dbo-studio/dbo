@@ -12,6 +12,8 @@ const (
 	MaxUploadSize = 256 << 20
 
 	ExportDir = "exports"
+	// ImportDir holds uploaded import files until the job finishes.
+	ImportDir = "data/imports"
 	// BackupDir holds backup artifacts; downloads are constrained to it.
 	BackupDir = "backups"
 	// ToolsDir holds native tools DBO manages itself, one folder per driver and

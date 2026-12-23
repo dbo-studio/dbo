@@ -85,7 +85,7 @@ func (p *ExportProcessor) Process(ctx context.Context, job *model.Job) error {
 		return err
 	}
 
-	targets, err := exportTargets(ctx, p.cache, repo, connection, &jobData)
+	targets, err := ExportTargets(ctx, p.cache, repo, connection, &jobData)
 	if err != nil {
 		return err
 	}
@@ -151,6 +151,10 @@ func (p *ExportProcessor) Process(ctx context.Context, job *model.Job) error {
 	return nil
 }
 
+// ExportTarget is one SELECT whose rows become a table section (sql) or a
+// file inside the zip (csv/json).
+type ExportTarget = exportTarget
+
 // exportTarget is one SELECT whose rows become a table section (sql) or a
 // file inside the zip (csv/json).
 type exportTarget struct {
@@ -158,6 +162,11 @@ type exportTarget struct {
 	Query string
 	// Schema qualifies INSERTs for SQL Server, whose restore has no schema context to fall back on.
 	Schema string
+}
+
+// ExportTargets lists the tables (or the single query) an export will read.
+func ExportTargets(ctx context.Context, appCache cache.Cache, repo databaseContract.DatabaseRepository, connection *model.Connection, req *dto.ExportJob) ([]ExportTarget, error) {
+	return exportTargets(ctx, appCache, repo, connection, req)
 }
 
 func exportTargets(ctx context.Context, appCache cache.Cache, repo databaseContract.DatabaseRepository, connection *model.Connection, req *dto.ExportJob) ([]exportTarget, error) {

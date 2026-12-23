@@ -19,7 +19,7 @@ func (r *Server) routing() {
 	clearBody := middleware.SkipClearRequestBody()
 
 	api.Get("/auth/status", r.handlers.Auth.Status)
-	// Slows password and code guessing, per client IP (see TrustProxy in server.go for proxies).
+
 	authLimit := limiter.New(limiter.Config{
 		Max:        10,
 		Expiration: time.Minute,
@@ -167,8 +167,7 @@ func (r *Server) routing() {
 	mcp.Post("/update", r.handlers.Mcp.Update)
 	mcp.Post("/regenerate-token", r.handlers.Mcp.RegenerateToken)
 	mcp.Post("/rebind", r.handlers.Mcp.Rebind)
-	// The catch-all proxy must stay registered after every concrete mcp
-	// route; MCP clients authenticate with their own bearer token.
+
 	mcp.All("/", r.handlers.Mcp.Proxy)
 	mcp.All("/*", r.handlers.Mcp.Proxy)
 
@@ -231,8 +230,6 @@ func (r *Server) routing() {
 	dashboards.Delete("/:id/shares/:shareId", r.handlers.DashboardShare.Revoke)
 	dashboards.Get("/:id/shares/:shareId/visits", r.handlers.DashboardShare.Visits)
 
-	// Visitors of a share link have no session: the token is their proof, so this group skips sign-in
-	// (see OwnerSessionMiddleware) and is rate limited per address and link.
 	public := api.Group("public", limiter.New(limiter.Config{
 		Max:        30,
 		Expiration: time.Minute,
@@ -242,11 +239,9 @@ func (r *Server) routing() {
 	}))
 	public.Post("/dashboards/:token", r.handlers.DashboardShare.View)
 
-	// The one outgoing mail account the schedules send through; an instance admin sets it.
 	api.Get("/subscriptions/smtp", r.handlers.DashboardSubscription.GetSMTP)
 	api.Put("/subscriptions/smtp", r.handlers.DashboardSubscription.SaveSMTP)
 
-	// One live stream per client replaces polling jobs, and the inbox of finished jobs.
 	api.Get("/events", r.handlers.Notification.Stream)
 	notifications := api.Group("notifications")
 	notifications.Get("/", r.handlers.Notification.List)
@@ -261,6 +256,7 @@ func (r *Server) routing() {
 	api.Post("/import", r.handlers.ImportExport.Start)
 	api.Post("/import/preview", r.handlers.ImportExport.Preview)
 	api.Post("/export", r.handlers.ImportExport.Export)
+	api.Post("/export/estimate", r.handlers.ImportExport.ExportEstimate)
 
 	backup := api.Group("backups")
 	backup.Post("/", r.handlers.Backup.Create)
@@ -272,7 +268,6 @@ func (r *Server) routing() {
 	backup.Put("/tools/:name/path", r.handlers.Backup.SetToolPath)
 	backup.Post("/tools/:name/path/test", r.handlers.Backup.TestToolPath)
 	backup.Delete("/tools/:name/path", r.handlers.Backup.ClearToolPath)
-	// Registered after the /path routes: ':driver/:version' would swallow them.
 	backup.Delete("/tools/:driver/:version", r.handlers.Backup.RemoveTool)
 	backup.Get("/history", r.handlers.Backup.History)
 	backup.Post("/:id/verify", r.handlers.Backup.Verify)
@@ -308,9 +303,6 @@ func (r *Server) routing() {
 	job.Delete("/:id", r.handlers.Job.Cancel)
 	job.Get("/:id/result", r.handlers.Job.Result)
 
-	// The SPA catch-all is registered last so it can never shadow an API
-	// route regardless of registration order.
-	// A share link is a page of the SPA: serve its shell for any token.
 	r.app.Get("/share/*", func(c fiber.Ctx) error { return c.SendFile("out/index.html") })
 	r.app.Get("/*", static.New("out"))
 }

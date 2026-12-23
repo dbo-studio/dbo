@@ -25,6 +25,7 @@ export default function TransferHost(): JSX.Element {
         show={importRequest !== null}
         connectionId={importRequest?.connectionId ?? 0}
         table={importRequest?.table ?? ''}
+        scope={importRequest?.scope}
         onClose={close}
       />
       {mongoExport && <MongoExportDialog {...mongoExport} onClose={close} />}

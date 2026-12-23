@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -27,6 +28,43 @@ func Reader(data string, delimiter rune) (rows [][]string, headers []string, err
 	rows = allRows[1:]
 
 	return rows, headers, nil
+}
+
+// Stream reads a CSV from r, calling fn once with the header and then once per
+// data row. The whole file is never held in memory.
+func Stream(r io.Reader, delimiter rune, fn func(headers []string, row []string) error) error {
+	reader := csv.NewReader(r)
+	if delimiter != 0 {
+		reader.Comma = delimiter
+	}
+
+	headers, err := reader.Read()
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return errors.New("empty CSV file")
+		}
+
+		return err
+	}
+
+	if err := fn(headers, nil); err != nil {
+		return err
+	}
+
+	for {
+		row, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
+		if err != nil {
+			return err
+		}
+
+		if err := fn(headers, row); err != nil {
+			return err
+		}
+	}
 }
 
 func Writer(headers []string, rows []map[string]any) string {

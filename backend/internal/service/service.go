@@ -132,7 +132,7 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 		NoSQLService:                 nosqlService,
 		CLIService:                   serviceCLI.NewService(repo.ConnectionRepo, queryService, nosqlService, deps.Logger),
 		QueryService:                 queryService,
-		ImportExportService:          serviceImportExport.NewImportExportService(jobManager, deps.Config, deps.Logger),
+		ImportExportService:          serviceImportExport.NewImportExportService(jobManager, deps.Config, deps.Logger, repo.ConnectionRepo, cm, ss, deps.Cache),
 		JobService:                   serviceJob.NewJobService(repo.JobRepo, jobManager),
 		JobManager:                   jobManager,
 		ConnectorService:             connectorService,
