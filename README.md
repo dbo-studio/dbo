@@ -48,7 +48,7 @@
 | ---- | ---------- |
 | **NoSQL** | Full MongoDB editor (documents, indexes, aggregation, import/export, backup and restore) and a Redis-family key browser with an AI assistant for both |
 | **Connectivity** | SSH tunnels / bastion hosts for PostgreSQL, MySQL, MongoDB and Redis; per-connection SSL; locked connections that prompt for the password inline |
-| **Backups** | Scheduled backups with smart retention, retries and missed-run alerts; Google Drive, Dropbox, OneDrive, S3 (Object Lock) and WebDAV destinations; restore tests into a scratch database |
+| **Backups** | Scheduled backups with smart retention, retries and missed-run alerts; folder, S3 (Object Lock), SFTP and FTP destinations; restore tests into a scratch database |
 | **Dashboards** | Boards of saved reports with more chart types (combo, scatter, bubble, funnel, gauge, heatmap, pivot, trend), bound report filters, share links with visit logs and email subscriptions |
 | **Data editing** | Transactions, cell selection in the grid, row totals, time-zone aware datetimes, import preview with column mapping |
 | **AI** | Claude-style chat composer, `@` context picker, agent mode with a reviewable change set, explain-this-failed-backup, bring your own provider or a local model |
