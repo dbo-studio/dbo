@@ -267,11 +267,16 @@ export function defineBackupTests(engine: DbEngine): void {
         expect(response.ok()).toBeTruthy();
         const downloads = (
           (await response.json()) as {
-            data: Array<{ url: string; size: number }>;
+            data: Array<{ driver: string; url: string; size: number }>;
           }
         ).data;
+        expect(downloads.map((item) => item.driver)).toEqual(
+          expect.arrayContaining(["sqlite", "mongodb", "postgresql", "mysql"]),
+        );
         for (const item of downloads) {
-          expect(item.url).toMatch(/^https:\/\//);
+          expect(item.url).toMatch(
+            /^https:\/\/dbo-studio\.com\/releases\/tools\//,
+          );
           expect(item.size).toBeGreaterThan(0);
         }
       });

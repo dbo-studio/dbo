@@ -1,12 +1,302 @@
 [
-  {"driver": "sqlite", "version": "3.54.1", "os": "linux", "arch": "amd64", "url": "https://www.sqlite.org/2026/sqlite-tools-linux-x64-3540100.zip", "sha256": "a21062b333c7d66d7d8c42054c0fab1c1899729185289ad14bd4f25f9f576d14", "size": 4324601, "archive": "zip", "tools": ["sqlite3"]},
-  {"driver": "sqlite", "version": "3.54.1", "os": "darwin", "arch": "arm64", "url": "https://www.sqlite.org/2026/sqlite-tools-osx-arm64-3540100.zip", "sha256": "f5ba6f9c08bcb3b7220dea07238cd3de88b936cf5b956d7fe458bf2ff0782db6", "size": 4538997, "archive": "zip", "tools": ["sqlite3"]},
-  {"driver": "sqlite", "version": "3.54.1", "os": "darwin", "arch": "amd64", "url": "https://www.sqlite.org/2026/sqlite-tools-osx-x64-3540100.zip", "sha256": "57f9bee875e82ff97541704f49b2def7ebd9d3f831b377f706b5fb41e339976f", "size": 4563670, "archive": "zip", "tools": ["sqlite3"]},
-  {"driver": "sqlite", "version": "3.54.1", "os": "windows", "arch": "arm64", "url": "https://www.sqlite.org/2026/sqlite-tools-win-arm64-3540100.zip", "sha256": "b5f77486ce53f3458b8443eda928ddf4312eea5d4dd3adb68851ff39028eee05", "size": 5622381, "archive": "zip", "tools": ["sqlite3"]},
-  {"driver": "sqlite", "version": "3.54.1", "os": "windows", "arch": "amd64", "url": "https://www.sqlite.org/2026/sqlite-tools-win-x64-3540100.zip", "sha256": "fb20997ade5583a5fbf1e36db7bc3c82c9416b3f314f16961e1572aa4e49487d", "size": 6984432, "archive": "zip", "tools": ["sqlite3"]},
-  {"driver": "mongodb", "version": "100.20.1", "os": "linux", "arch": "amd64", "url": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-x86_64-100.20.1.tgz", "sha256": "2d56bb351383f7a42ffb866666631da8b7bcd82503b273e0c16d3be201ad12c1", "size": 82538791, "archive": "tgz", "tools": ["mongodump", "mongorestore"]},
-  {"driver": "mongodb", "version": "100.20.1", "os": "linux", "arch": "arm64", "url": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-arm64-100.20.1.tgz", "sha256": "02e492384155af7d0623148668bc9eaf228529c32555e33d450b3ec18c8dcdd0", "size": 75163520, "archive": "tgz", "tools": ["mongodump", "mongorestore"]},
-  {"driver": "mongodb", "version": "100.20.1", "os": "darwin", "arch": "arm64", "url": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-macos-arm64-100.20.1.zip", "sha256": "2d49b4bd58477ce7ffbad2c4d1a686f2befa3ce27e8c7cf8fcd2869d8f73063a", "size": 80808131, "archive": "zip", "tools": ["mongodump", "mongorestore"]},
-  {"driver": "mongodb", "version": "100.20.1", "os": "darwin", "arch": "amd64", "url": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-macos-x86_64-100.20.1.zip", "sha256": "de677258cb2dd2f8dfce714021dcf5ebdd812b07f391118d3af5200370d2f67c", "size": 88941330, "archive": "zip", "tools": ["mongodump", "mongorestore"]},
-  {"driver": "mongodb", "version": "100.20.1", "os": "windows", "arch": "amd64", "url": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-windows-x86_64-100.20.1.zip", "sha256": "5a1a8aa2c87ca0685ffdcad403601b110d495d44afe579473b8f75ec46621c80", "size": 45744557, "archive": "zip", "tools": ["mongodump", "mongorestore"]}
+  {
+    "driver": "sqlite",
+    "version": "3.55.0",
+    "os": "linux",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/sqlite/3.55.0/linux-amd64.zip",
+    "sha256": "77e83378033c617c880d5ee6973a4900118193d2ab5003992b7094e82f48aa59",
+    "size": 2782892,
+    "archive": "zip",
+    "tools": [
+      "sqlite3"
+    ],
+    "signature": "NPm3gcB5A9qCK5WnkteZfFBjPInoWDgx3Lrrc+hbfQbMpsKSwcJb9KIOSj6xJtMaymTC7w+2to0/3zmclgpUCw=="
+  },
+  {
+    "driver": "sqlite",
+    "version": "3.55.0",
+    "os": "darwin",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/sqlite/3.55.0/darwin-arm64.zip",
+    "sha256": "46953198ba5d158507d41b518c8e7aa5621e5ceb9da19f128f18b9f90195e9eb",
+    "size": 2890564,
+    "archive": "zip",
+    "tools": [
+      "sqlite3"
+    ],
+    "signature": "/Jy0Gz1f2z8YXfRhCtGZsTCNGl+m+Q5Kk6KNYpNjq0IUpcEgZHjGRffiuUMhIA4LqiJb32dgbZe5oj6G3yMdBQ=="
+  },
+  {
+    "driver": "sqlite",
+    "version": "3.55.0",
+    "os": "darwin",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/sqlite/3.55.0/darwin-amd64.zip",
+    "sha256": "ea43c3d8c308e1e37d12fa17266f5b40fa3d05e8159a7466e8e4d50eb0307756",
+    "size": 3038231,
+    "archive": "zip",
+    "tools": [
+      "sqlite3"
+    ],
+    "signature": "bEYXyMUgJiom2M9jfxzNy4aszC1YCq1FNOwdwF825Kkzy0z1Md1XyVDeuCPi5UQehshZ9vrJmQcqk14bdVT5AA=="
+  },
+  {
+    "driver": "sqlite",
+    "version": "3.55.0",
+    "os": "windows",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/sqlite/3.55.0/windows-arm64.zip",
+    "sha256": "dc60af97fc2ce758519a5a41fae033078e32270dba915da2f01454d3b5cada83",
+    "size": 3688654,
+    "archive": "zip",
+    "tools": [
+      "sqlite3"
+    ],
+    "signature": "SXmQg8iV7mPgb3kzIaWTEwi9I3AY4TdH8UukK9CP6pes0F7h7r3Uzrkb0tDewkwlr1rHQJkDGev6gqeYxM9ADQ=="
+  },
+  {
+    "driver": "sqlite",
+    "version": "3.55.0",
+    "os": "windows",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/sqlite/3.55.0/windows-amd64.zip",
+    "sha256": "dc37d68b0009281e489531dbd76b078161e5d002a08056ec4f79e6e31542ebfe",
+    "size": 4676892,
+    "archive": "zip",
+    "tools": [
+      "sqlite3"
+    ],
+    "signature": "eurU2GXROFOOPWiDB43qa6iULqwVcEyeiZvkBxpe765Vq/hgqd1ybrgMRevhoehTtMAKGYVTYKAxEUmxH2R6DA=="
+  },
+  {
+    "driver": "mongodb",
+    "version": "100.20.1",
+    "os": "linux",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/mongodb/100.20.1/linux-amd64.tgz",
+    "sha256": "2d56bb351383f7a42ffb866666631da8b7bcd82503b273e0c16d3be201ad12c1",
+    "size": 82538791,
+    "archive": "tgz",
+    "tools": [
+      "mongodump",
+      "mongorestore"
+    ],
+    "signature": "0Fsx8gxUEo+mWa2IvF1/pJbPoNBMk4pp2t4IykHRnO6N+ZK8Wt3EppnoS7Cux4ASER/URlNYqgluoIjv/98aAQ=="
+  },
+  {
+    "driver": "mongodb",
+    "version": "100.20.1",
+    "os": "linux",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/mongodb/100.20.1/linux-arm64.tgz",
+    "sha256": "02e492384155af7d0623148668bc9eaf228529c32555e33d450b3ec18c8dcdd0",
+    "size": 75163520,
+    "archive": "tgz",
+    "tools": [
+      "mongodump",
+      "mongorestore"
+    ],
+    "signature": "4fWyaNm2q1bYfYWWajrOCddy7Z/Ep9b2jjz4wnt/61vG14/kHWitbG+iB25pG5D3OmR/qA/hUDZA+v6ohm12Ag=="
+  },
+  {
+    "driver": "mongodb",
+    "version": "100.20.1",
+    "os": "darwin",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/mongodb/100.20.1/darwin-arm64.zip",
+    "sha256": "2d49b4bd58477ce7ffbad2c4d1a686f2befa3ce27e8c7cf8fcd2869d8f73063a",
+    "size": 80808131,
+    "archive": "zip",
+    "tools": [
+      "mongodump",
+      "mongorestore"
+    ],
+    "signature": "QjUL3KQqoNshQEG8muLgGYXEhk7PixytkCuKz20oD0vJk1n7j1RZ712XErLyAUayuV3PwrFg3dVBrL+kKN6vBQ=="
+  },
+  {
+    "driver": "mongodb",
+    "version": "100.20.1",
+    "os": "darwin",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/mongodb/100.20.1/darwin-amd64.zip",
+    "sha256": "de677258cb2dd2f8dfce714021dcf5ebdd812b07f391118d3af5200370d2f67c",
+    "size": 88941330,
+    "archive": "zip",
+    "tools": [
+      "mongodump",
+      "mongorestore"
+    ],
+    "signature": "nQL0suP4YrOV2Siz12oTJ5f15vzWdeGL6Xm+5Fdu+OVItxFrswtKnQ+h2QAqUAfRA5fzKfpS/5SK4hAsCpthAg=="
+  },
+  {
+    "driver": "mongodb",
+    "version": "100.20.1",
+    "os": "windows",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/mongodb/100.20.1/windows-amd64.zip",
+    "sha256": "5a1a8aa2c87ca0685ffdcad403601b110d495d44afe579473b8f75ec46621c80",
+    "size": 45744557,
+    "archive": "zip",
+    "tools": [
+      "mongodump",
+      "mongorestore"
+    ],
+    "signature": "x0DkIVE/Rdbs6ZfQpJQef9DmLEMhrUZFNUi47aT/2heuUX+tTuo3e8wzeXx3l0oWRT4xRZeUJmwkInvqMTC2Ag=="
+  },
+  {
+    "driver": "postgresql",
+    "version": "19.0.0",
+    "os": "linux",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/postgresql/19.0.0/linux-amd64.zip",
+    "sha256": "91868125341d0a17238811206c310d10e8fcc803f1b1356337afcc1b18fddbe3",
+    "size": 28742310,
+    "archive": "zip",
+    "tools": [
+      "pg_dump",
+      "pg_restore",
+      "psql"
+    ],
+    "signature": "0WDeR0HC4DcEyTBL9yhbQzrQn/If4X3fq79bRrnKALVr5NGIiTqvmhEAgHM0zGeDRDv6Cn6bEYLdgmDLd3qRCg=="
+  },
+  {
+    "driver": "postgresql",
+    "version": "19.0.0",
+    "os": "linux",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/postgresql/19.0.0/linux-arm64.zip",
+    "sha256": "07ca54a3d1dc4884d22128c21e080c8be20d835fccf9e01235525a035735ed04",
+    "size": 28360120,
+    "archive": "zip",
+    "tools": [
+      "pg_dump",
+      "pg_restore",
+      "psql"
+    ],
+    "signature": "v4Sy6ztT00sjVzrEObI9Yr41ArwvPIpNotZEFhe9xT9uXT1YRGuYBSJWC9cg81vYQBxaSLYGy5K+TCrnvftqBw=="
+  },
+  {
+    "driver": "postgresql",
+    "version": "19.0.0",
+    "os": "darwin",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/postgresql/19.0.0/darwin-arm64.zip",
+    "sha256": "62f1595a9f6bae3646b9cec331a9e07f81a5f0673f0a82e167ddd57e6f08c702",
+    "size": 41401384,
+    "archive": "zip",
+    "tools": [
+      "pg_dump",
+      "pg_restore",
+      "psql"
+    ],
+    "signature": "yWzG19gG72eC6VvHx70exLfbJYXEhfOzTqbfIpWcbmKO4iijdT6D79dKZmzkPOS+ipQ+fve5pKAetgePQQSRAg=="
+  },
+  {
+    "driver": "postgresql",
+    "version": "19.0.0",
+    "os": "darwin",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/postgresql/19.0.0/darwin-amd64.zip",
+    "sha256": "92632e89735a5f4901b3049e3cb0975ddc45990f2fc1cc629ffe08d2461818ca",
+    "size": 41394497,
+    "archive": "zip",
+    "tools": [
+      "pg_dump",
+      "pg_restore",
+      "psql"
+    ],
+    "signature": "q4sE4CkqxL9Aki/e3UjR6cUS4Mv0cq5VFNXitpljIooDf+dS7J+unnv4c8DdaMePm/lgp2uWYyzhRI3lAezpDg=="
+  },
+  {
+    "driver": "postgresql",
+    "version": "19.0.0",
+    "os": "windows",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/postgresql/19.0.0/windows-amd64.zip",
+    "sha256": "c09c932b6108ee6b4eef15947d1701332e0b309ba24ba9ed82eb6447bbf40a18",
+    "size": 26606345,
+    "archive": "zip",
+    "tools": [
+      "pg_dump",
+      "pg_restore",
+      "psql"
+    ],
+    "signature": "gdgSOVlqEN7CKqj7qtIUWswgEddfuavxEnhwO3XhW34RcKU5FzoXXaKy2QkHO6maeKeq+A/8F9flIZvlun00Cg=="
+  },
+  {
+    "driver": "mysql",
+    "version": "8.4.13",
+    "os": "linux",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/mysql/8.4.13/linux-amd64.zip",
+    "sha256": "d6ecfad34c913b1baa57c41645361c3f63efc98a14ec556722ed815bfb679ae4",
+    "size": 156355024,
+    "archive": "zip",
+    "tools": [
+      "mysqldump",
+      "mysql"
+    ],
+    "signature": "4AuzHL+add1gLWT2vACUIlbrsn7tVPeLf/c24B0Qvttnfh9bhasBWGUjb8PuKHlslxyBgmzo83Pxobjl6S2wCQ=="
+  },
+  {
+    "driver": "mysql",
+    "version": "8.4.13",
+    "os": "linux",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/mysql/8.4.13/linux-arm64.zip",
+    "sha256": "f7339f10662aa827bc8d477139183147566c3c5c6054957f46ea2fa8f3d48a18",
+    "size": 122734701,
+    "archive": "zip",
+    "tools": [
+      "mysqldump",
+      "mysql"
+    ],
+    "signature": "u4Brqh49VTTf5gCC1Pgb2FC6pKP+1OEuUZw/lCuo1Rl3XGkyvZgVyXueibPXcRNGwS6B3MizQuKDmNCwsh9oBA=="
+  },
+  {
+    "driver": "mysql",
+    "version": "8.4.13",
+    "os": "darwin",
+    "arch": "arm64",
+    "url": "https://dbo-studio.com/releases/tools/mysql/8.4.13/darwin-arm64.zip",
+    "sha256": "3cc5feea6b4eec3c3f2584c9f0b7f8bcf7dc3c3b8e46217bab9ea957b3f1b849",
+    "size": 75370392,
+    "archive": "zip",
+    "tools": [
+      "mysqldump",
+      "mysql"
+    ],
+    "signature": "e00zP1tFQAa8w7NXI9AF4iTf7pXfLYkljPbhgfgBPLV7ZWF5yokwJgzVBPVfnNZxXSM+HC2shBK79Zsp6tDxAQ=="
+  },
+  {
+    "driver": "mysql",
+    "version": "8.4.11",
+    "os": "darwin",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/mysql/8.4.11/darwin-amd64.zip",
+    "sha256": "990d63e151924ea68da2ca4418826cf2982b779a2a19b5de33a5055389c377e9",
+    "size": 76408580,
+    "archive": "zip",
+    "tools": [
+      "mysqldump",
+      "mysql"
+    ],
+    "signature": "cFzK7fv1jPeiethkWvQ1x+DWBtb1aMOGd/2KrpZAOwR3fUP2OifqYNCzM8uwVNzMCDUQGx/gZKgdse9cLu4KBw=="
+  },
+  {
+    "driver": "mysql",
+    "version": "8.4.13",
+    "os": "windows",
+    "arch": "amd64",
+    "url": "https://dbo-studio.com/releases/tools/mysql/8.4.13/windows-amd64.zip",
+    "sha256": "f159ffdb9c571813208a236cdc5cf7743962ca91c20489db7a90ccb3d08d9b67",
+    "size": 86624527,
+    "archive": "zip",
+    "tools": [
+      "mysqldump",
+      "mysql"
+    ],
+    "signature": "X5/dtfbNJIj5DwMero28XVnJlHRx/oTGC/NdVvrbNfmtd8NRvHg9e6IJGlEeRY4kcQDP2iqL+LVOnDrgtY87DQ=="
+  }
 ]
