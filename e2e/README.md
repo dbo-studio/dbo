@@ -169,6 +169,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Object Form SQLite edit  | `sqlite/object-form-sqlite-edit-table.spec.ts`| serial FK edit / column rename copy / keys    |
 | Object Form SQLite STRICT | `sqlite/object-form-sqlite-table-options.spec.ts` | STRICT + WITHOUT ROWID create                        |
 | Object Form generated col | `pg|sqlite/object-form-generated-column.spec.ts` | Add generated column on edit (STORED / VIRTUAL)     |
+| Report builder | `sqlite/ai-report-chart.spec.ts` | Switch chart and table views and configure chart types |
 | Boards sidebar           | `sqlite/boards-sidebar.spec.ts`               | Boards tab: new/rename/duplicate/delete dashboard, new/save/delete report, `{{filters}}`, CSV/PNG/JSON export + import |
 | Dashboard share / schedule | `sqlite/dashboard-share.spec.ts`, `sqlite/dashboard-subscriptions.spec.ts`, `*/dashboard-sharing.spec.ts` | UI share modal + API share/webhook suite (`defineDashboardSharingTests`) |
 | Background jobs | `*/background-jobs.spec.ts`, `sqlite/background-queries.spec.ts` | Slow query → job, cancel, export isolation |

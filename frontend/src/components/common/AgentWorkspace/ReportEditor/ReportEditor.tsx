@@ -1,3 +1,6 @@
+import ResizableYBox from '@/components/base/ResizableBox/ResizableYBox';
+import { ToolbarStyled } from '@/components/base/Toolbar/Toolbar.styled';
+import ResultGrid from '../ResultGrid/ResultGrid';
 import { variables } from '@/core/theme/variables';
 import { useCan } from '@/hooks/useFeaturePermissions';
 import { PERM } from '@/core/auth/permissions';
@@ -23,6 +26,7 @@ import { Box, Button, CircularProgress, FormControlLabel, InputBase, Stack, Swit
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState, type JSX } from 'react';
 
+const HEIGHT_KEY = 'report-sql-height';
 const EMPTY_AUTOCOMPLETE = { databases: [], views: [], schemas: [], tables: [], columns: {} };
 
 /** The canvas's Report tab: the agent's chart large, with its SQL, type and axes editable, like a Metabase question. */
@@ -39,12 +43,18 @@ export default function ReportEditor({
   // A MongoDB or Redis report is a JSON pipeline or command: no SQL editor. Its {{filters}} still take values.
   const noSql = isNoSQLType(useCurrentConnection()?.type);
   const [edited, setEdited] = useState<ChartReport>(report);
+  const [height, setHeight] = useState(() =>
+    Math.min(480, Math.max(50, Number(localStorage.getItem(HEIGHT_KEY)) || 160))
+  );
+  const [view, setView] = useState<'chart' | 'table'>('chart');
+  const [elapsed, setElapsed] = useState<number>();
   const [sql, setSql] = useState(report.sql);
   // Values for the {{filters}}; saving keeps them as the report's defaults.
   const [params, setParams] = useState<Record<string, string>>(report.params ?? {});
   // A newer chart from the agent replaces what was being edited.
   const [shownId, setShownId] = useState(report.id);
   if (shownId !== report.id) {
+    setElapsed(undefined);
     setShownId(report.id);
     setEdited(report);
     setSql(report.sql);
@@ -70,12 +80,16 @@ export default function ReportEditor({
     mutationFn: async () => {
       const { database, schema } = scope ?? useAiStore.getState().context;
       runControllerRef.current = new AbortController();
-      return api.question.previewQuestion(
+      const start = performance.now();
+      const result = await api.question.previewQuestion(
         { connectionId: Number(connectionId), sql, params, database, schema },
         runControllerRef.current.signal
       );
+      return { result, duration: Math.round(performance.now() - start), id: report.id };
     },
-    onSuccess: (result) => {
+    onSuccess: ({ result, duration, id }) => {
+      if (id !== report.id) return;
+      setElapsed(duration);
       const columns = result.columns?.map((column) => column.name) ?? Object.keys(result.rows[0] ?? {});
       setEdited((current) => ({ ...current, sql, rows: result.rows, columns }));
     }
@@ -137,8 +151,8 @@ export default function ReportEditor({
   );
 
   return (
-    <Stack spacing={1.5} data-testid='ai-report-editor'>
-      <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+    <Stack spacing={1.5} sx={{ containerType: 'inline-size' }} data-testid='ai-report-editor'>
+      <ToolbarStyled>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {/* InputBase, not FieldInput: that adds an empty label row whose margin pushes the field off the buttons. */}
           <InputBase
@@ -179,77 +193,39 @@ export default function ReportEditor({
             <PinReportButton report={{ ...edited, sql, params }} onSaved={setEdited} />
           )}
         </Stack>
-      </Stack>
-      <Segmented
-        testId='ai-report-type'
-        value={edited.spec.type}
-        onChange={(type) => setEdited({ ...edited, spec: { ...edited.spec, type } })}
-        options={CHART_TYPES.map((type) => ({ value: type, label: locales[`ai_chart_type_${type}`] }))}
-      />
-      {['bar', 'row', 'area'].includes(edited.spec.type) && (
-        <FormControlLabel
-          label={locales.ai_report_stacked}
-          control={
-            <Switch
-              size='small'
-              checked={!!edited.spec.stacked}
-              onChange={(event) => setEdited({ ...edited, spec: { ...edited.spec, stacked: event.target.checked } })}
-              slotProps={{
-                input: { 'data-testid': 'ai-report-stacked' } as React.InputHTMLAttributes<HTMLInputElement>
-              }}
-            />
-          }
-        />
-      )}
-      <Stack direction='row' spacing={1}>
-        <Box sx={{ flex: 1 }}>
-          <SelectInput
-            label={locales.ai_report_x}
-            testId='ai-report-x'
-            value={edited.spec.x}
-            options={edited.columns.map(option)}
-            onChange={(value) =>
-              setEdited({ ...edited, spec: { ...edited.spec, x: (value as SelectInputOption).value as string } })
-            }
-          />
-        </Box>
-        <Box sx={{ flex: 1 }}>
-          <SelectInput
-            label={locales.ai_report_y}
-            testId='ai-report-y'
-            value={edited.spec.y[0]}
-            options={measures.map(option)}
-            onChange={(value) =>
-              setEdited({ ...edited, spec: { ...edited.spec, y: [(value as SelectInputOption).value as string] } })
-            }
-          />
-        </Box>
-      </Stack>
-      {extras}
-      <ChartView rows={edited.rows} columns={edited.columns} spec={edited.spec} height={320} />
-      <Box
-        data-testid='ai-report-sql'
-        sx={{
-          display: 'flex',
-          height: 160,
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: variables.radius.small,
-          overflow: 'hidden'
+      </ToolbarStyled>
+      <ResizableYBox
+        direction='ttb'
+        height={height}
+        maxHeight={480}
+        onChange={(next) => {
+          setHeight(next);
+          localStorage.setItem(HEIGHT_KEY, String(next));
         }}
       >
-        {noSql ? (
-          <CodeEditor value={sql} onChange={setSql} language='json' />
-        ) : (
-          <SqlEditor
-            editorHeight={160}
-            value={sql}
-            onChange={setSql}
-            autocomplete={autocomplete ?? EMPTY_AUTOCOMPLETE}
-            onRunQuery={() => run()}
-          />
-        )}
-      </Box>
+        <Box
+          data-testid='ai-report-sql'
+          sx={{
+            display: 'flex',
+            height: '100%',
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: variables.radius.small,
+            overflow: 'hidden'
+          }}
+        >
+          {noSql ? (
+            <CodeEditor value={sql} onChange={setSql} language='json' />
+          ) : (
+            <SqlEditor
+              value={sql}
+              onChange={setSql}
+              autocomplete={autocomplete ?? EMPTY_AUTOCOMPLETE}
+              onRunQuery={() => run()}
+            />
+          )}
+        </Box>
+      </ResizableYBox>
       {error && (
         <Typography variant='caption' color='error'>
           {error.message}
@@ -270,6 +246,88 @@ export default function ReportEditor({
           ))}
         </Stack>
       )}
+      <Stack direction='row' spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Segmented
+          testId='report-view'
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'chart', label: locales.ai_chart },
+            { value: 'table', label: locales.ai_unit_table }
+          ]}
+        />
+        <Typography variant='caption' data-testid='report-status'>
+          {edited.rows.length} {locales.ai_unit_rows}
+          {elapsed !== undefined && ` · ${elapsed} ms`}
+        </Typography>
+      </Stack>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: 'minmax(0,1fr) 220px',
+          '@container (max-width: 680px)': { gridTemplateColumns: 'minmax(0,1fr)' }
+        }}
+      >
+        <Box sx={{ height: 320, minWidth: 0 }}>
+          {view === 'chart' ? (
+            <ChartView rows={edited.rows} columns={edited.columns} spec={edited.spec} height={320} />
+          ) : (
+            <ResultGrid result={edited} showQuery={false} />
+          )}
+        </Box>
+        <Stack spacing={1}>
+          <SelectInput
+            testId='ai-report-type'
+            label={locales.ai_chart}
+            value={edited.spec.type}
+            onChange={(value) => patchSpec({ type: picked(value) as typeof edited.spec.type })}
+            options={CHART_TYPES.map((type) => ({ value: type, label: locales[`ai_chart_type_${type}`] }))}
+          />
+          {['bar', 'row', 'area'].includes(edited.spec.type) && (
+            <FormControlLabel
+              label={locales.ai_report_stacked}
+              control={
+                <Switch
+                  size='small'
+                  checked={!!edited.spec.stacked}
+                  onChange={(event) =>
+                    setEdited({ ...edited, spec: { ...edited.spec, stacked: event.target.checked } })
+                  }
+                  slotProps={{
+                    input: { 'data-testid': 'ai-report-stacked' } as React.InputHTMLAttributes<HTMLInputElement>
+                  }}
+                />
+              }
+            />
+          )}
+          <Stack spacing={1}>
+            <Box sx={{ flex: 1 }}>
+              <SelectInput
+                label={locales.ai_report_x}
+                testId='ai-report-x'
+                value={edited.spec.x}
+                options={edited.columns.map(option)}
+                onChange={(value) =>
+                  setEdited({ ...edited, spec: { ...edited.spec, x: (value as SelectInputOption).value as string } })
+                }
+              />
+            </Box>
+            <Box sx={{ flex: 1 }}>
+              <SelectInput
+                label={locales.ai_report_y}
+                testId='ai-report-y'
+                value={edited.spec.y[0]}
+                options={measures.map(option)}
+                onChange={(value) =>
+                  setEdited({ ...edited, spec: { ...edited.spec, y: [(value as SelectInputOption).value as string] } })
+                }
+              />
+            </Box>
+          </Stack>
+          {extras}
+        </Stack>
+      </Box>
     </Stack>
   );
 }

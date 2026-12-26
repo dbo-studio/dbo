@@ -10,7 +10,13 @@ import { useMemo, type JSX } from 'react';
 const HIDDEN_COLUMNS = new Set(['dbo_index', 'editable']);
 
 /** A query result on the canvas, in a light table: read-only, with its SQL and a way into the editor. */
-export default function ResultGrid({ result }: { result: QueryResult }): JSX.Element {
+export default function ResultGrid({
+  result,
+  showQuery = true
+}: {
+  result: QueryResult;
+  showQuery?: boolean;
+}): JSX.Element {
   const columns = useMemo((): ColumnType[] => {
     const names = (result.columns ?? Object.keys(result.rows[0] ?? {})).filter((name) => !HIDDEN_COLUMNS.has(name));
     const numbers = numericColumns(result.rows, names);
@@ -33,10 +39,12 @@ export default function ResultGrid({ result }: { result: QueryResult }): JSX.Ele
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }} data-testid='ai-result-grid'>
       {/* The workstation covers the editor tabs, so opening the query leaves it. */}
-      <QueryPreview
-        query={result.sql}
-        onBeforeOpen={() => useSettingStore.getState().updateUI({ agentWorkspaceOpen: false })}
-      />
+      {showQuery && (
+        <QueryPreview
+          query={result.sql}
+          onBeforeOpen={() => useSettingStore.getState().updateUI({ agentWorkspaceOpen: false })}
+        />
+      )}
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <DataTable rows={rows} columns={columns} />
       </Box>

@@ -113,7 +113,8 @@ test.describe("Boards in the sidebar", () => {
 
         await test.step("Rename, change the chart and save", async () => {
           await page.getByTestId("ai-report-title").fill(name);
-          await page.getByTestId("ai-report-type-number").click();
+          await page.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Number", exact:true}).click();
           await page.getByTestId("ai-report-run").click();
           await page.getByTestId("ai-report-save-canvas").click();
           await boards.open();
@@ -125,10 +126,7 @@ test.describe("Boards in the sidebar", () => {
           await tree.waitForTreeLoad();
           await boards.openItem(name);
           await expect(page.getByTestId("ai-report-title")).toHaveValue(name);
-          await expect(page.getByTestId("ai-report-type-number")).toHaveAttribute(
-            "aria-checked",
-            "true",
-          );
+          await expect(page.getByTestId("ai-report-type")).toContainText("Number");
         });
 
         await test.step("Delete asks first, then removes it and its tab", async () => {
