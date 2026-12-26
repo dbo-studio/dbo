@@ -7,6 +7,7 @@ import (
 	"github.com/dbo-studio/dbo/pkg/permission"
 	"gorm.io/gorm"
 	"sort"
+	"strings"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
@@ -152,7 +153,7 @@ func (s IDashboardServiceImpl) Duplicate(ctx context.Context, id uint) (*dto.Das
 		return nil, err
 	}
 
-	copied := &model.Dashboard{ConnectionID: source.ConnectionID, Name: source.Name + " (copy)"}
+	copied := &model.Dashboard{Tabs: source.Tabs, ConnectionID: source.ConnectionID, Name: source.Name + " (copy)"}
 	if err := s.dashboardRepo.Create(ctx, copied); err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
@@ -160,7 +161,7 @@ func (s IDashboardServiceImpl) Duplicate(ctx context.Context, id uint) (*dto.Das
 	ids := map[uint]uint{}
 
 	for _, card := range source.Cards {
-		next := &model.DashboardCard{DashboardID: copied.ID, QuestionID: card.QuestionID, Kind: card.Kind, Content: card.Content, X: card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position, Width: card.Width}
+		next := &model.DashboardCard{TabID: card.TabID, DashboardID: copied.ID, QuestionID: card.QuestionID, Kind: card.Kind, Content: card.Content, X: card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position, Width: card.Width}
 		if err := s.dashboardRepo.AddCard(ctx, next); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}
@@ -218,12 +219,25 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 		position = dashboard.Cards[len(dashboard.Cards)-1].Position + 1
 	}
 
+	if req.TabID == "" {
+		req.TabID = dashboardTabs(dashboard)[0].ID
+	}
+
+	if !lo.ContainsBy(dashboardTabs(dashboard), func(tab model.DashboardTab) bool { return tab.ID == req.TabID }) {
+		return nil, apperror.BadRequest(errInvalidTabs)
+	}
+
 	bottom := 0
+
 	for _, existing := range dashboard.Cards {
+		if existing.TabID != req.TabID {
+			continue
+		}
+
 		bottom = max(bottom, existing.Y+existing.H)
 	}
 
-	card := &model.DashboardCard{Y: bottom, W: 6, H: 4, DashboardID: dashboard.ID, QuestionID: req.QuestionID, Kind: req.Kind, Content: req.Content, Position: position, Width: 1}
+	card := &model.DashboardCard{TabID: req.TabID, Y: bottom, W: 6, H: 4, DashboardID: dashboard.ID, QuestionID: req.QuestionID, Kind: req.Kind, Content: req.Content, Position: position, Width: 1}
 	if req.Kind != "" {
 		card.W, card.Width, card.H = 12, 2, 3
 		if req.Kind == "heading" {
@@ -349,11 +363,38 @@ func (s IDashboardServiceImpl) saveLegacyOrder(ctx context.Context, dashboard *m
 		bottom = max(bottom, y+card.H)
 	}
 
-	if err := s.dashboardRepo.SaveLayout(ctx, dashboard.ID, dashboard.Cards); err != nil {
+	if err := s.dashboardRepo.SaveLayout(ctx, dashboard.ID, dashboard.Cards, nil); err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
 
 	return s.reload(ctx, dashboard.ID)
+}
+
+var errInvalidTabs = errors.New("invalid dashboard tabs or card assignment")
+
+func dashboardTabs(dashboard *model.Dashboard) []model.DashboardTab {
+	if len(dashboard.Tabs) > 0 {
+		return dashboard.Tabs
+	}
+
+	return []model.DashboardTab{{ID: "main", Name: "Main"}}
+}
+
+func tabOrder(tabs []model.DashboardTab) (map[string]int, error) {
+	if len(tabs) == 0 || len(tabs) > 100 {
+		return nil, errInvalidTabs
+	}
+
+	order := make(map[string]int, len(tabs))
+	for i, tab := range tabs {
+		if _, exists := order[tab.ID]; exists || strings.TrimSpace(tab.ID) == "" || len(tab.ID) > 80 || strings.TrimSpace(tab.Name) == "" || len(tab.Name) > 255 {
+			return nil, errInvalidTabs
+		}
+
+		order[tab.ID] = i
+	}
+
+	return order, nil
 }
 
 func (s IDashboardServiceImpl) UpdateLayout(ctx context.Context, id uint, req *dto.DashboardLayoutRequest) (*dto.DashboardResponse, error) {
@@ -371,8 +412,33 @@ func (s IDashboardServiceImpl) UpdateLayout(ctx context.Context, id uint, req *d
 		return nil, apperror.BadRequest(errCardOrder)
 	}
 
+	tabs := req.Tabs
+	if tabs == nil {
+		tabs = dashboardTabs(dashboard)
+	}
+
+	order, err := tabOrder(tabs)
+	if err != nil {
+		return nil, apperror.BadRequest(err)
+	}
+
+	for i := range req.Cards {
+		item := &req.Cards[i]
+		if item.TabID == "" {
+			item.TabID = remaining[item.ID].TabID
+		}
+
+		if _, ok := order[item.TabID]; !ok {
+			return nil, apperror.BadRequest(errInvalidTabs)
+		}
+	}
+
 	sort.SliceStable(req.Cards, func(i, j int) bool {
 		a, b := req.Cards[i], req.Cards[j]
+		if a.TabID != b.TabID {
+			return order[a.TabID] < order[b.TabID]
+		}
+
 		if a.Y != b.Y {
 			return a.Y < b.Y
 		}
@@ -392,6 +458,7 @@ func (s IDashboardServiceImpl) UpdateLayout(ctx context.Context, id uint, req *d
 			return nil, apperror.BadRequest(errors.New("invalid card bounds"))
 		}
 
+		card.TabID = place.TabID
 		card.X, card.Y, card.W, card.H = place.X, place.Y, place.W, place.H
 		card.Position = i
 
@@ -403,7 +470,7 @@ func (s IDashboardServiceImpl) UpdateLayout(ctx context.Context, id uint, req *d
 		dashboard.Cards[i] = card
 	}
 
-	if err := s.dashboardRepo.SaveLayout(ctx, id, dashboard.Cards); err != nil {
+	if err := s.dashboardRepo.SaveLayout(ctx, id, dashboard.Cards, req.Tabs); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, apperror.BadRequest(errCardOrder)
 		}
@@ -463,6 +530,7 @@ func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 	return dto.DashboardResponse{
 		ID:           dashboard.ID,
 		ConnectionID: dashboard.ConnectionID,
+		Tabs:         dashboardTabs(dashboard),
 		Name:         dashboard.Name,
 		Filters:      currentFilters(dashboard),
 		Cards: lo.Map(dashboard.Cards, func(card model.DashboardCard, _ int) dto.DashboardCardResponse {
@@ -470,7 +538,7 @@ func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 				ID: card.ID,
 				X:  card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position,
 				Width: card.Width,
-				Kind:  card.Kind, Content: card.Content,
+				TabID: card.TabID, Kind: card.Kind, Content: card.Content,
 			}
 			if card.QuestionID != 0 {
 				question := serviceQuestion.ToResponse(&card.Question)

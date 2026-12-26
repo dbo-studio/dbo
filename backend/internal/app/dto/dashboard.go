@@ -12,14 +12,16 @@ type (
 		Filters []model.DashboardFilter `json:"filters"`
 	}
 	DashboardLayoutRequest struct {
+		Tabs  []model.DashboardTab `json:"tabs"`
 		Cards []DashboardPlacement `json:"cards"`
 	}
 	DashboardPlacement struct {
-		ID uint `json:"id"`
-		X  int  `json:"x"`
-		Y  int  `json:"y"`
-		W  int  `json:"w"`
-		H  int  `json:"h"`
+		TabID string `json:"tabId,omitempty"`
+		ID    uint   `json:"id"`
+		X     int    `json:"x"`
+		Y     int    `json:"y"`
+		W     int    `json:"w"`
+		H     int    `json:"h"`
 	}
 
 	DashboardListRequest struct {
@@ -36,6 +38,7 @@ type (
 	}
 
 	DashboardPinRequest struct {
+		TabID         string `json:"tabId,omitempty"`
 		Kind          string `json:"kind,omitempty"`
 		Content       string `json:"content,omitempty"`
 		DuplicateFrom uint   `json:"duplicateFrom,omitempty"`
@@ -53,6 +56,7 @@ type (
 	}
 
 	DashboardCardResponse struct {
+		TabID   string `json:"tabId,omitempty"`
 		Kind    string `json:"kind,omitempty"`
 		Content string `json:"content,omitempty"`
 		X       int    `json:"x"`
@@ -67,6 +71,7 @@ type (
 	}
 
 	DashboardResponse struct {
+		Tabs         []model.DashboardTab    `json:"tabs"`
 		Filters      []model.DashboardFilter `json:"filters"`
 		ID           uint                    `json:"id"`
 		ConnectionID uint                    `json:"connectionId"`

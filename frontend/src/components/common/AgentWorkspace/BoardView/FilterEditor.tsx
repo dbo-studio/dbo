@@ -22,7 +22,8 @@ export default function FilterEditor({ board, onClose, onSave }: Props): JSX.Ele
     mutationFn: () =>
       api.dashboard.updateFilters(
         board.id,
-        filters.map(({ name, type, default: initial, required, targets }) => ({
+        filters.map(({ name, type, default: initial, required, targets, tabId }) => ({
+          tabId,
           name,
           type,
           default: initial,
@@ -104,6 +105,26 @@ export default function FilterEditor({ board, onClose, onSave }: Props): JSX.Ele
                 {locales.delete}
               </Button>
             </Stack>
+            {board.tabs.length > 1 && (
+              <SelectInput
+                testId='filter-scope'
+                value={filter.tabId ?? 'all'}
+                options={[
+                  { label: locales.dashboard_filter_all, value: 'all' },
+                  ...board.tabs.map((tab) => ({ label: tab.name, value: tab.id }))
+                ]}
+                onChange={(picked) => {
+                  const value = String((picked as SelectInputOption).value);
+                  const tabId = value === 'all' ? undefined : value;
+                  change(index, {
+                    tabId,
+                    targets: filter.targets.filter(
+                      (item) => !tabId || board.cards.some((card) => card.id === item.cardId && card.tabId === tabId)
+                    )
+                  });
+                }}
+              />
+            )}
             <Typography variant='caption'>{locales.dashboard_filter_targets}</Typography>
             {targets.map(({ card, param, target }) => {
               const linked = filter.targets.some((item) => sameTarget(item, target));
@@ -116,7 +137,11 @@ export default function FilterEditor({ board, onClose, onSave }: Props): JSX.Ele
                   label={card.question?.name + ' · ' + param.name}
                   control={
                     <Checkbox
-                      disabled={busy || (!!param.type && param.type !== 'text' && param.type !== filter.type)}
+                      disabled={
+                        (!!filter.tabId && filter.tabId !== card.tabId) ||
+                        busy ||
+                        (!!param.type && param.type !== 'text' && param.type !== filter.type)
+                      }
                       checked={linked}
                       onChange={(_, checked) =>
                         change(index, {

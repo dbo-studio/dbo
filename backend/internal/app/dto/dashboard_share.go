@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"github.com/dbo-studio/dbo/internal/model"
 	"time"
 
 	"github.com/invopop/validation"
@@ -67,6 +68,7 @@ type (
 
 	// PublicCardResponse is one report of a shared dashboard: its name, chart and rows, never its SQL.
 	PublicCardResponse struct {
+		TabID   string `json:"tabId,omitempty"`
 		Kind    string `json:"kind,omitempty"`
 		Content string `json:"content,omitempty"`
 		X       int    `json:"x"`
@@ -84,6 +86,7 @@ type (
 
 	// PublicFilter is a filter a viewer may set: its name and type, and the value the page starts from.
 	PublicFilter struct {
+		TabID    string `json:"tabId,omitempty"`
 		Required bool   `json:"required,omitempty"`
 		Name     string `json:"name"`
 		Type     string `json:"type"`
@@ -91,7 +94,8 @@ type (
 	}
 
 	PublicDashboardResponse struct {
-		Name string `json:"name"`
+		Tabs []model.DashboardTab `json:"tabs"`
+		Name string               `json:"name"`
 		// Filters is empty unless the link lets viewers change them.
 		Filters     []PublicFilter       `json:"filters"`
 		GeneratedAt time.Time            `json:"generatedAt"`

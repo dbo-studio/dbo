@@ -1,7 +1,8 @@
 import type { ChartSpec } from '@/core/charts/chartSpec';
 import type { QuestionResultType, QuestionType } from '../question/types';
 
-export type CardLayout = { id: number; x: number; y: number; w: number; h: number };
+export type DashboardTab = { id: string; name: string };
+export type CardLayout = { tabId?: string; id: number; x: number; y: number; w: number; h: number };
 
 export type BoardTextType = { kind: 'heading' | 'markdown'; content: string };
 export type TextCardType = CardLayout & BoardTextType & { width: 1 | 2; position: number; question?: never };
@@ -17,6 +18,7 @@ export type ReportCardType = CardLayout & {
 /** A board of saved reports on one connection. */
 export type FilterTarget = { cardId: number; param: string };
 export type DashboardFilter = {
+  tabId?: string;
   name: string;
   type: Exclude<import('@/core/charts/chartSpec').QuestionParam['type'], ''>;
   default: string;
@@ -25,6 +27,7 @@ export type DashboardFilter = {
 };
 
 export type DashboardType = {
+  tabs: DashboardTab[];
   filters: DashboardFilter[] | null;
   id: number;
   connectionId: number;
@@ -76,9 +79,10 @@ export type PublicCardType = CardLayout &
   };
 
 /** A filter a viewer of a shared page may set. */
-export type PublicFilterType = { required?: boolean; name: string; type: string; value: string };
+export type PublicFilterType = { tabId?: string; required?: boolean; name: string; type: string; value: string };
 
 export type PublicDashboardType = {
+  tabs: DashboardTab[];
   name: string;
   generatedAt: string;
   filters: PublicFilterType[];

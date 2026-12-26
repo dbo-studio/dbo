@@ -11,16 +11,22 @@ import { useSetBoard } from './useSetBoard';
 import { BoardCardHeadStyled, BoardCardRootStyled } from './BoardCard/BoardCard.styled';
 import BoardText from './BoardText';
 
-type Props = { board: DashboardType; kind: BoardTextType['kind']; card?: TextCardType; onClose: () => void };
+type Props = {
+  tabId?: string;
+  board: DashboardType;
+  kind: BoardTextType['kind'];
+  card?: TextCardType;
+  onClose: () => void;
+};
 
-export function TextEditor({ board, card, kind, onClose }: Props): JSX.Element {
+export function TextEditor({ board, card, kind, tabId, onClose }: Props): JSX.Element {
   const setBoard = useSetBoard(board.connectionId);
   const [content, setContent] = useState(card?.content ?? '');
   const { mutate: save, isPending } = useMutation({
     mutationFn: () =>
       card
         ? api.dashboard.editTextCard(board.id, card.id, content)
-        : api.dashboard.addTextCard(board.id, { kind, content }),
+        : api.dashboard.addTextCard(board.id, { kind, content, tabId }),
     onSuccess: (saved) => {
       setBoard(saved);
       onClose();
@@ -80,7 +86,7 @@ export default function TextCard({
     mutationFn: (action: 'duplicate' | 'remove') =>
       action === 'remove'
         ? api.dashboard.unpinCard(board.id, card.id)
-        : api.dashboard.addTextCard(board.id, { kind: card.kind, content: card.content }),
+        : api.dashboard.addTextCard(board.id, { kind: card.kind, content: card.content, tabId: card.tabId }),
     onSuccess: setBoard,
     onError: () => toast.error(locales.action_failed)
   });

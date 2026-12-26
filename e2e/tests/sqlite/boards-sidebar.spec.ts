@@ -348,19 +348,15 @@ test.describe("Boards in the sidebar", () => {
         const pinned = (
           await (await page.request.post(`/api/dashboards/${board}/cards`, { data: { questionId: question } })).json()
         ).data.cards[0].id;
+        const tabs=[{id:"sales",name:"Sales"},{id:"main",name:"Notes"}];
         const fileFilter = {
+          tabId:"sales",
           name: "category", type: "text", default: "a,b", required: true,
           targets: [{ card: 0, param: "title" }],
         };
-        await test.step("Save a filter linked to the report before exporting", async () => {
-          const saved = await page.request.put(`/api/dashboards/${board}/filters`, {
-            data: { filters: [{ ...fileFilter, targets: [{ cardId: pinned, param: "title" }] }] },
-          });
-          expect(saved.ok()).toBeTruthy();
-        });
         await test.step("Persist a bounded grid layout and reject stale or invalid requests", async () => {
           const cell = { id: pinned, x: 2, y: 4, w: 9, h: 6 };
-          const put = (cards: typeof cell[]) => page.request.put(`/api/dashboards/${board}/layout`, { data: { cards } });
+          const put = (cards: typeof cell[]) => page.request.put(`/api/dashboards/${board}/layout`, { data: { cards:cards.map(card=>({...card,tabId:"sales"})),tabs } });
           const saved = await put([cell]);
           expect(saved.ok()).toBeTruthy();
           expect((await saved.json()).data.cards[0]).toMatchObject({ ...cell, position: 0, width: 2 });
@@ -371,6 +367,12 @@ test.describe("Boards in the sidebar", () => {
           expect(boards.find((item: {id:number}) => item.id === board).cards[0]).toMatchObject(cell);
         });
 
+        await test.step("Save a filter linked to the report before exporting", async () => {
+          const saved = await page.request.put(`/api/dashboards/${board}/filters`, {
+            data: { filters: [{ ...fileFilter, targets: [{ cardId: pinned, param: "title" }] }] },
+          });
+          expect(saved.ok()).toBeTruthy();
+        });
         await page.reload();
         await tree.waitForTreeLoad();
         await boards.openItem(boardName);
@@ -391,7 +393,7 @@ test.describe("Boards in the sidebar", () => {
 
         await test.step("Include a note in the exported dashboard", async () => {
           const response = await page.request.post(`/api/dashboards/${board}/cards`, {
-            data: { kind:"markdown", content:"**Source**: daily report" },
+            data: { tabId:"main",kind:"markdown", content:"**Source**: daily report" },
           });
           expect(response.ok()).toBeTruthy();
         });
@@ -434,9 +436,14 @@ test.describe("Boards in the sidebar", () => {
           expect(file.cards[0]).toMatchObject({ x:2, y:4, w:9, h:6 });
           expect(file.cards[0].question.chart).toMatchObject(settings);
           expect(file.filters).toEqual([fileFilter]);
-          expect(file.cards[1]).toMatchObject({kind:"markdown", content:"**Source**: daily report"});
+          expect(file.tabs).toEqual(tabs);
+          expect(file.cards[0].tabId).toBe("sales");
+          expect(file.cards[1]).toMatchObject({tabId:"main",kind:"markdown", content:"**Source**: daily report"});
           expect(file.cards[1]).not.toHaveProperty("question");
+          await page.getByRole("tab",{name:"Notes",exact:true}).click();
           await expect(page.getByTestId("board-text").locator("strong")).toHaveText("Source");
+          await expect(page.getByTestId("param-category")).toHaveCount(0);
+          await page.getByRole("tab",{name:"Sales",exact:true}).click();
           await page.getByTestId("param-category").fill("imported");
           await page.getByTestId("param-category").press("Enter");
           await expect(card.getByTestId("ai-chart")).toContainText("imported");

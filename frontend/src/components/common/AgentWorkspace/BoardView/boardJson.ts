@@ -7,9 +7,22 @@ import * as v from 'valibot';
 /** A board as a file: its name and, per card, the report's query and chart. Ids stay out, so it imports anywhere. */
 const boardFileSchema = v.object({
   version: v.literal(1),
+  tabs: v.optional(
+    v.pipe(
+      v.array(
+        v.object({
+          id: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
+          name: v.pipe(v.string(), v.minLength(1), v.maxLength(255))
+        })
+      ),
+      v.minLength(1),
+      v.maxLength(100)
+    )
+  ),
   filters: v.optional(
     v.array(
       v.object({
+        tabId: v.optional(v.string()),
         name: v.pipe(v.string(), v.regex(/^[a-zA-Z_]\w{0,99}$/)),
         type: v.picklist(['text', 'number', 'boolean', 'date', 'field', 'range']),
         default: v.string(),
@@ -23,6 +36,7 @@ const boardFileSchema = v.object({
     v.array(
       v.union([
         v.object({
+          tabId: v.optional(v.string()),
           width: v.picklist([1, 2]),
           x: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11))),
           y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
@@ -33,6 +47,7 @@ const boardFileSchema = v.object({
           content: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(20000))
         }),
         v.object({
+          tabId: v.optional(v.string()),
           width: v.picklist([1, 2]),
           x: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11))),
           y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
@@ -73,6 +88,7 @@ type BoardFile = v.InferOutput<typeof boardFileSchema>;
 export function exportBoard(board: DashboardType): void {
   const file: BoardFile = {
     version: 1,
+    tabs: board.tabs,
     filters: board.filters?.map((filter) => ({
       ...filter,
       targets: filter.targets.map((target) => ({
@@ -86,18 +102,20 @@ export function exportBoard(board: DashboardType): void {
         return {
           kind: card.kind,
           content: card.content,
+          tabId: card.tabId,
           width: card.width,
           x: card.x,
           y: card.y,
           w: card.w,
           h: card.h
         };
-      const { width, question, x, y, w, h } = card;
+      const { width, question, x, y, w, h, tabId } = card;
       return {
         x,
         y,
         w,
         h,
+        tabId,
         width,
         question: {
           name: question.name,
@@ -122,6 +140,12 @@ export async function importBoard(connectionId: number, text: string): Promise<D
   const file = v.parse(boardFileSchema, JSON.parse(text));
   if (file.filters?.some((filter) => filter.targets.some((target) => target.card >= file.cards.length)))
     throw new Error('Unknown filter target');
+  const tabIds = new Set(file.tabs?.map((tab) => tab.id) ?? ['main']);
+  if (
+    (file.tabs && tabIds.size !== file.tabs.length) ||
+    file.cards.some((card) => card.tabId && !tabIds.has(card.tabId))
+  )
+    throw new Error('Invalid dashboard tab');
   const cells = file.cards.map(({ x, y, w, h }) => {
     if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
     if (x + w > 12) throw new Error('Invalid card layout');
@@ -150,11 +174,11 @@ export async function importBoard(connectionId: number, text: string): Promise<D
       y = bottom;
     }
     const cell = cells[index] ?? { x, y, w, h: 4 };
-    layout.push({ id: pinned.id, ...cell });
+    layout.push({ id: pinned.id, tabId: card.tabId ?? file.tabs?.[0].id ?? 'main', ...cell });
     x = cell.x + cell.w;
     bottom = Math.max(bottom, cell.y + cell.h);
   }
-  if (layout.length) board = await api.dashboard.updateLayout(board.id, layout);
+  if (layout.length || file.tabs) board = await api.dashboard.updateLayout(board.id, layout, file.tabs);
   if (!file.filters) return board;
   const filters = file.filters.map((filter) => ({
     ...filter,

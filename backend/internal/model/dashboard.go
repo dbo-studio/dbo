@@ -4,6 +4,7 @@ import "time"
 
 // Dashboard is a named board of saved reports on one connection.
 type Dashboard struct {
+	Tabs          []DashboardTab          `gorm:"serializer:json;type:text"`
 	Filters       []DashboardFilter       `gorm:"serializer:json;type:text"`
 	ID            uint                    `gorm:"primaryKey,autoIncrement"`
 	OwnerID       string                  `gorm:"index;not null;default:''"`
@@ -18,6 +19,7 @@ type Dashboard struct {
 
 // DashboardCard places a saved report on a board. Width is 1 (half) or 2 (full row).
 type DashboardCard struct {
+	TabID       string `gorm:"column:tab_id;not null;default:main"`
 	X, Y, W, H  int
 	ID          uint     `gorm:"primaryKey,autoIncrement"`
 	DashboardID uint     `gorm:"index;not null"`
@@ -30,7 +32,13 @@ type DashboardCard struct {
 }
 
 // Nil filters preserve automatic name matching on existing dashboards. An empty list disables it.
+type DashboardTab struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type DashboardFilter struct {
+	TabID    string         `json:"tabId,omitempty"`
 	Name     string         `json:"name"`
 	Type     string         `json:"type"`
 	Default  string         `json:"default"`

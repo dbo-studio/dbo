@@ -13,7 +13,7 @@ test("resize, move, reload, share, duplicate and open a report", async ({
   page,
   browser,
 }, testInfo) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const suffix = uniqueTestSuffix(testInfo).replace(/[^a-z0-9_]/gi, "_");
   const connectionName = `board-layout-${suffix}`;
   const dbPath = `/tmp/dbo-e2e-board-layout-${suffix}.db`;
@@ -48,7 +48,8 @@ test("resize, move, reload, share, duplicate and open a report", async ({
             data: {
               connectionId,
               name: reportName,
-              sql: "SELECT 'a,b' AS label, 7 AS v",
+              sql: "SELECT 'a,b' AS label, {{scale:number}} AS v",
+              params:{scale:"7"},
               chart: settings,
             },
           })
@@ -181,9 +182,50 @@ test("resize, move, reload, share, duplicate and open a report", async ({
         await page.getByTestId("dashboard-edit").click();
       });
 
+      await test.step("Create a tab, move a card, reorder, rename and delete while preserving input",async()=>{
+        await page.getByTestId('param-scale').fill('19');
+        await page.getByTestId('param-scale').press('Enter');
+        await page.getByTestId("dashboard-edit").click();
+        const editor=page.getByTestId("dashboard-manage-tabs");
+        await editor.click();
+        await page.getByTestId("add-tab").click();
+        await page.getByTestId("tab-name").last().fill("Details");
+        await page.getByTestId("tab-up").last().click();
+        await page.getByTestId(`move-card-${pinned}`).getByRole("combobox").click();
+        await page.getByRole("option",{name:"Details",exact:true}).click();
+        await page.getByTestId("save-tabs").click();
+        const tabs=page.getByTestId("dashboard-tabs");
+        await expect(tabs.getByRole("tab").first()).toHaveText("Details");
+        await expect(card).toHaveCount(1);
+        await tabs.getByRole("tab",{name:"Main",exact:true}).click();
+        await expect(card).toHaveCount(2);
+        await expect(page.getByTestId("param-scale")).toHaveValue("19");
+        await editor.click();
+        await page.getByTestId("tab-name").first().fill("Metrics");
+        await page.getByTestId("save-tabs").click();
+        await expect(tabs.getByRole("tab").first()).toHaveText("Metrics");
+        await expect(card.getByTestId("ai-chart")).toContainText("19");
+        const share=await page.request.post(`/api/dashboards/${board}/shares`,{data:{}});
+        const token=(await share.json()).data.token;
+        const visitor=await browser.newPage();
+        try{
+          await visitor.goto(new URL(`/share/${token}`,page.url()).href);
+          await expect(visitor.getByTestId("shared-card")).toHaveCount(1);
+          await visitor.getByRole("tab",{name:"Main",exact:true}).click();
+          await expect(visitor.getByTestId("shared-card")).toHaveCount(2);
+          await expect(visitor.getByTestId("board-text").locator("strong")).toHaveText("Completed");
+        }finally{await visitor.close();}
+        await editor.click();
+        await page.getByTestId("delete-tab").first().click();
+        await page.getByTestId("save-tabs").click();
+        await expect(tabs).toHaveCount(0);
+        await expect(card).toHaveCount(3);
+        await page.getByTestId("dashboard-edit").click();
+      });
+
       await test.step("Duplicate the card and open its source report", async () => {
         await page.getByTestId("dashboard-edit").click();
-        await card.first().getByTestId("board-duplicate-card").click();
+        await card.filter({has:page.getByTestId("board-open-report")}).first().getByTestId("board-duplicate-card").click();
         await expect(card).toHaveCount(4);
         await card.last().getByTestId("board-open-report").click();
         await expect(page.getByTestId("ai-report-title")).toHaveValue(

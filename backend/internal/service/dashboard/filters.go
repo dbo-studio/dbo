@@ -57,6 +57,21 @@ func declarations(board *model.Dashboard) map[model.FilterTarget]string {
 	return targets
 }
 
+func targetInScope(board *model.Dashboard, filter model.DashboardFilter, target model.FilterTarget) bool {
+	if filter.TabID == "" {
+		return true
+	}
+
+	for i := range board.Cards {
+		card := &board.Cards[i]
+		if card.ID == target.CardID {
+			return card.TabID == filter.TabID
+		}
+	}
+
+	return false
+}
+
 func validateFilters(board *model.Dashboard, filters []model.DashboardFilter) error {
 	if len(filters) > maxViewerParams {
 		return errors.New("too many dashboard filters")
@@ -86,7 +101,7 @@ func validateFilters(board *model.Dashboard, filters []model.DashboardFilter) er
 
 		for _, target := range filter.Targets {
 			kind, ok := remaining[target]
-			if !ok || (kind != filter.Type && kind != "text") {
+			if !ok || !targetInScope(board, filter, target) || (kind != filter.Type && kind != "text") {
 				return errors.New("unknown, incompatible or repeated filter target")
 			}
 
@@ -109,7 +124,7 @@ func currentFilters(board *model.Dashboard) []model.DashboardFilter {
 	for _, filter := range board.Filters {
 		targets := make([]model.FilterTarget, 0, len(filter.Targets))
 		for _, target := range filter.Targets {
-			if kind, ok := available[target]; ok && (kind == filter.Type || kind == "text") {
+			if kind, ok := available[target]; ok && targetInScope(board, filter, target) && (kind == filter.Type || kind == "text") {
 				targets = append(targets, target)
 			}
 		}

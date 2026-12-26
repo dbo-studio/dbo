@@ -4,6 +4,7 @@ import type {
   DashboardShareListType,
   DashboardShareType,
   DashboardType,
+  DashboardTab,
   BoardTextType,
   DashboardFilter,
   PublicDashboardType,
@@ -33,10 +34,15 @@ export const deleteDashboard = async (id: number): Promise<void> => {
   await api.delete(`/dashboards/${id}`);
 };
 
-export const pinToDashboard = async (id: number, questionId: number, duplicateFrom?: number): Promise<DashboardType> =>
-  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId, duplicateFrom })).data.data;
+export const pinToDashboard = async (
+  id: number,
+  questionId: number,
+  duplicateFrom?: number,
+  tabId?: string
+): Promise<DashboardType> =>
+  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId, duplicateFrom, tabId })).data.data;
 
-export const addTextCard = async (id: number, text: BoardTextType): Promise<DashboardType> =>
+export const addTextCard = async (id: number, text: BoardTextType & { tabId?: string }): Promise<DashboardType> =>
   (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, text)).data.data;
 
 export const editTextCard = async (id: number, cardId: number, content: string): Promise<DashboardType> =>
@@ -52,8 +58,12 @@ export const unpinCard = async (id: number, cardId: number): Promise<DashboardTy
 export const updateFilters = async (id: number, filters: DashboardFilter[]): Promise<DashboardType> =>
   (await api.put<{ data: DashboardType }>(`/dashboards/${id}/filters`, { filters })).data.data;
 
-export const updateLayout = async (id: number, cards: import('./types').CardLayout[]): Promise<DashboardType> =>
-  (await api.put<{ data: DashboardType }>(`/dashboards/${id}/layout`, { cards })).data.data;
+export const updateLayout = async (
+  id: number,
+  cards: import('./types').CardLayout[],
+  tabs?: DashboardTab[]
+): Promise<DashboardType> =>
+  (await api.put<{ data: DashboardType }>(`/dashboards/${id}/layout`, { cards, tabs })).data.data;
 
 export const reorderCards = async (id: number, cardIds: number[]): Promise<DashboardType> =>
   (await api.put<{ data: DashboardType }>(`/dashboards/${id}/cards/order`, { cardIds })).data.data;

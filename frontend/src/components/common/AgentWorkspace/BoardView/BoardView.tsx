@@ -1,3 +1,5 @@
+import { BoardTabs, useBoardTab } from './BoardTabs';
+import TabEditor from './TabEditor';
 import { useDashboardParams } from './useDashboardParams';
 import { useCan } from '@/hooks/useFeaturePermissions';
 import { PERM } from '@/core/auth/permissions';
@@ -46,21 +48,26 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const [refreshMs, setRefreshMs] = useLocalStorage(`dashboard-refresh-${board.id}`, 0);
   // Typed values are applied on Enter or blur, so cards do not rerun on every key.
   const { draft, setDraft, applied, apply } = useDashboardParams(board.id);
+  const [active, activate] = useBoardTab(board.tabs);
+  const [managing, setManaging] = useState(false);
+  const visible = board.cards.filter((card) => card.tabId === active);
   const [configuring, setConfiguring] = useState(false);
   const definitions = boardFilters(board);
   const targets = filterTargets(board);
-  const filterParams = definitions.map((filter) => {
-    const target = filter.targets[0];
-    const source = targets.find((item) => item.target.cardId === target.cardId && item.param.name === target.param);
-    const question = source?.card.question;
-    return {
-      name: filter.name,
-      type: filter.type,
-      field: source?.param.field,
-      scope: { database: question?.database, schema: question?.schema },
-      required: filter.required
-    };
-  });
+  const filterParams = definitions
+    .filter((filter) => !filter.tabId || filter.tabId === active)
+    .map((filter) => {
+      const target = filter.targets[0];
+      const source = targets.find((item) => item.target.cardId === target.cardId && item.param.name === target.param);
+      const question = source?.card.question;
+      return {
+        name: filter.name,
+        type: filter.type,
+        field: source?.param.field,
+        scope: { database: question?.database, schema: question?.schema },
+        required: filter.required
+      };
+    });
   const defaults = Object.fromEntries(definitions.map((filter) => [filter.name, filter.default]));
   const filters = { ...defaults, ...applied };
   const shown = { ...filters, ...draft };
@@ -90,7 +97,11 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
     const current = ++revisionRef.current;
     pendingRef.current = setTimeout(() => {
       pendingRef.current = undefined;
-      saveLayout({ id: board.id, cards: layout, revision: current });
+      saveLayout({
+        id: board.id,
+        cards: cards.map(({ id, x, y, w, h, tabId }) => ({ id, x, y, w, h, tabId })),
+        revision: current
+      });
     }, 250);
   };
 
@@ -103,7 +114,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
           options={REFRESH_OPTIONS}
           onChange={(picked) => setRefreshMs((picked as SelectInputOption).value as number)}
         />
-        {editing && <AddCard board={board} />}
+        {editing && <AddCard board={board} tabId={active} />}
         {editing && (
           <>
             <Button data-testid='add-heading' onClick={() => setTextKind('heading')}>
@@ -114,7 +125,25 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
             </Button>
           </>
         )}
-        {textKind && <TextEditor board={board} kind={textKind} onClose={() => setTextKind(undefined)} />}
+        {textKind && <TextEditor board={board} tabId={active} kind={textKind} onClose={() => setTextKind(undefined)} />}
+        {editing && (
+          <Button data-testid='dashboard-manage-tabs' onClick={() => setManaging(true)}>
+            {locales.dashboard_tabs}
+          </Button>
+        )}
+        {managing && (
+          <TabEditor
+            board={board}
+            onClose={() => setManaging(false)}
+            onSave={(saved, id) => {
+              clearTimeout(pendingRef.current);
+              revisionRef.current++;
+              setBoard(saved);
+              activate(id);
+              setManaging(false);
+            }}
+          />
+        )}
         {editing && targets.length > 0 && (
           <Button data-testid='board-edit-filters' onClick={() => setConfiguring(true)}>
             {locales.dashboard_filters}
@@ -190,6 +219,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
         <ScheduleDialog board={board} open={scheduling} onClose={() => setScheduling(false)} />
       </ToolbarStyled>
       <BoardCanvasStyled>
+        <BoardTabs tabs={board.tabs} active={active} onSelect={activate} />
         {filterParams.length > 0 && (
           <BoardFiltersStyled data-testid='dashboard-filters'>
             {filterParams.map((param) => (
@@ -205,15 +235,15 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
             ))}
           </BoardFiltersStyled>
         )}
-        {board.cards.length === 0 ? (
+        {visible.length === 0 ? (
           <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
             <Typography variant='body2' color='textSubdued'>
               {locales.ai_boards_empty}
             </Typography>
-            <AddCard board={board} />
+            <AddCard board={board} tabId={active} />
           </Stack>
         ) : (
-          <BoardGrid cards={board.cards} onCommit={editing ? commit : undefined}>
+          <BoardGrid key={active} cards={visible} onCommit={editing ? commit : undefined}>
             {(card) =>
               card.kind ? (
                 <TextCard board={board} editing={editing} card={card} />

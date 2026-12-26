@@ -426,6 +426,7 @@ func (s *IShareServiceImpl) build(ctx context.Context, share *model.DashboardSha
 	}
 
 	view := &dto.PublicDashboardResponse{
+		Tabs:        dashboardTabs(dashboard),
 		Name:        dashboard.Name,
 		GeneratedAt: time.Now(),
 		Filters:     []dto.PublicFilter{},
@@ -451,7 +452,7 @@ func sharedFilters(dashboard *model.Dashboard, params map[string]string) []dto.P
 				value = filter.Default
 			}
 
-			filters = append(filters, dto.PublicFilter{Name: filter.Name, Type: filter.Type, Value: value, Required: filter.Required})
+			filters = append(filters, dto.PublicFilter{TabID: filter.TabID, Name: filter.Name, Type: filter.Type, Value: value, Required: filter.Required})
 		}
 
 		return filters
@@ -533,12 +534,12 @@ func runCards(ctx context.Context, questions serviceQuestion.IQuestionService, l
 	for i := range dashboard.Cards {
 		card := &dashboard.Cards[i]
 		if card.Kind != "" {
-			cards = append(cards, dto.PublicCardResponse{ID: card.ID, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Kind: card.Kind, Content: card.Content})
+			cards = append(cards, dto.PublicCardResponse{ID: card.ID, TabID: card.TabID, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Kind: card.Kind, Content: card.Content})
 			continue
 		}
 
 		question := serviceQuestion.ToResponse(&card.Question)
-		out := dto.PublicCardResponse{ID: card.ID, Name: question.Name, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Chart: question.Chart}
+		out := dto.PublicCardResponse{ID: card.ID, TabID: card.TabID, Name: question.Name, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Chart: question.Chart}
 
 		result, err := questions.Run(ctx, card.QuestionID, mergeParams(question.Params, mappedParams(definitions, card.ID, overrides)))
 		if err != nil {

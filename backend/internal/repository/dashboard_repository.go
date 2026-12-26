@@ -92,8 +92,15 @@ func (r DashboardRepoImpl) DeleteCard(ctx context.Context, card *model.Dashboard
 }
 
 // SaveLayout verifies board membership in the same transaction as the writes.
-func (r DashboardRepoImpl) SaveLayout(ctx context.Context, id uint, cards []model.DashboardCard) error {
+func (r DashboardRepoImpl) SaveLayout(ctx context.Context, id uint, cards []model.DashboardCard, tabs []model.DashboardTab) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if tabs != nil {
+			board := model.Dashboard{ID: id, Tabs: tabs}
+			if err := tx.Model(&board).Select("tabs").Updates(&board).Error; err != nil {
+				return err
+			}
+		}
+
 		var count int64
 		if err := tx.Model(&model.DashboardCard{}).Where("dashboard_id = ?", id).Count(&count).Error; err != nil {
 			return err
@@ -104,7 +111,7 @@ func (r DashboardRepoImpl) SaveLayout(ctx context.Context, id uint, cards []mode
 		}
 
 		for i := range cards {
-			result := tx.Model(&cards[i]).Where("dashboard_id = ?", id).Select("width", "position", "x", "y", "w", "h").Updates(&cards[i])
+			result := tx.Model(&cards[i]).Where("dashboard_id = ?", id).Select("tab_id", "width", "position", "x", "y", "w", "h").Updates(&cards[i])
 			if result.Error != nil {
 				return result.Error
 			}

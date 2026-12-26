@@ -1,3 +1,4 @@
+import { BoardTabs, useBoardTab } from '@/components/common/AgentWorkspace/BoardView/BoardTabs';
 import { useDashboardParams } from '@/components/common/AgentWorkspace/BoardView/useDashboardParams';
 import BoardGrid from '@/components/common/AgentWorkspace/BoardView/BoardGrid';
 import api from '@/api';
@@ -26,6 +27,9 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
     // Moving between filter values should not blank the page.
     placeholderData: (previous) => previous
   });
+  const [active, activate] = useBoardTab(data?.tabs ?? []);
+  const visible = data?.cards.filter((card) => card.tabId === active) ?? [];
+  const definitions = data?.filters.filter((item) => !item.tabId || item.tabId === active) ?? [];
   const reason = axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
   const needsPassword = reason === 'share_password_required' || reason === 'share_password_invalid';
 
@@ -90,9 +94,10 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
           {locales.dashboard_card_refresh}
         </Button>
       </Stack>
-      {data.filters.length > 0 && (
+      <BoardTabs tabs={data.tabs} active={active} onSelect={activate} />
+      {definitions.length > 0 && (
         <Stack direction='row' spacing={1} sx={{ flexWrap: 'wrap', gap: 1, mb: 1 }} data-testid='shared-filters'>
-          {data.filters.map((filter) => (
+          {definitions.map((filter) => (
             <ParamInput
               key={filter.name}
               param={{ name: filter.name, type: filter.type === 'text' ? '' : (filter.type as QuestionParam['type']) }}
@@ -105,12 +110,14 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
           ))}
         </Stack>
       )}
-      {data.cards.length === 0 ? (
+      {visible.length === 0 ? (
         <Typography variant='body2' color='textSubdued'>
           {locales.ai_boards_empty}
         </Typography>
       ) : (
-        <BoardGrid cards={data.cards}>{(card) => <SharedCard card={card} />}</BoardGrid>
+        <BoardGrid key={active} cards={visible}>
+          {(card) => <SharedCard card={card} />}
+        </BoardGrid>
       )}
     </Box>
   );

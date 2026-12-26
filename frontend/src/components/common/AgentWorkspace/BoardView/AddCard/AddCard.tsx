@@ -9,14 +9,14 @@ import { useSetBoard } from '../useSetBoard';
 import { AddCardRootStyled } from './AddCard.styled';
 
 /** Picks a saved report that is not on the board yet and adds it as a card. */
-export default function AddCard({ board }: { board: DashboardType }): JSX.Element {
+export default function AddCard({ board, tabId }: { board: DashboardType; tabId: string }): JSX.Element {
   const setBoard = useSetBoard(board.connectionId);
   const { data: questions } = useQuery({
     queryKey: ['questions', board.connectionId],
     queryFn: () => api.question.getQuestions(board.connectionId)
   });
   const { mutate: pin } = useMutation({
-    mutationFn: (questionId: number) => api.dashboard.pinToDashboard(board.id, questionId),
+    mutationFn: (questionId: number) => api.dashboard.pinToDashboard(board.id, questionId, undefined, tabId),
     onSuccess: setBoard
   });
   const onBoard = new Set(board.cards.map((card) => card.question?.id));

@@ -67,7 +67,7 @@ export default function BoardCard({
     onSuccess: setBoard
   });
   const { mutate: duplicate, isPending: copying } = useMutation({
-    mutationFn: () => api.dashboard.pinToDashboard(board.id, card.question.id, card.id),
+    mutationFn: () => api.dashboard.pinToDashboard(board.id, card.question.id, card.id, card.tabId),
     onSuccess: setBoard
   });
   const { mutate: unpin } = useMutation({
