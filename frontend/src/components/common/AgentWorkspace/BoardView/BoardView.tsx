@@ -5,7 +5,7 @@ import type { DashboardType } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
-import { questionParams, type QuestionParam } from '@/core/charts/chartSpec';
+import { questionParams } from '@/core/charts/chartSpec';
 import locales from '@/locales';
 import BoardGrid from './BoardGrid';
 import { useRef } from 'react';
@@ -47,9 +47,14 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const filterParams = [
     ...new Map(
       board.cards
-        .flatMap((card) => questionParams(card.question.sql))
+        .flatMap((card) =>
+          questionParams(card.question.sql).map((param) => ({
+            ...param,
+            scope: { database: card.question.database, schema: card.question.schema }
+          }))
+        )
         .reverse()
-        .map((param): [string, QuestionParam] => [param.name, param])
+        .map((param) => [param.name, param] as const)
     ).values()
   ].reverse();
   const defaults = board.cards.reduce<Record<string, string>>((all, card) => ({ ...all, ...card.question.params }), {});
@@ -163,7 +168,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
                 onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
                 onCommit={(value) => setApplied((current) => ({ ...current, [param.name]: value }))}
                 connectionId={board.connectionId}
-                scope={{ database: board.cards[0]?.question.database, schema: board.cards[0]?.question.schema }}
+                scope={param.scope}
               />
             ))}
           </BoardFiltersStyled>

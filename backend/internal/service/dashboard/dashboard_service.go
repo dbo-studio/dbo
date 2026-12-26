@@ -198,8 +198,8 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 		return nil, apperror.NotFound(errQuestionNotFound)
 	}
 
-	// Pinning the same report twice keeps one card.
-	if lo.ContainsBy(dashboard.Cards, func(card model.DashboardCard) bool { return card.QuestionID == question.ID }) {
+	// Ordinary pins remain idempotent. Explicit copies share the saved report.
+	if req.DuplicateFrom == 0 && lo.ContainsBy(dashboard.Cards, func(card model.DashboardCard) bool { return card.QuestionID == question.ID }) {
 		return s.reload(ctx, dashboard.ID)
 	}
 
@@ -215,6 +215,17 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 	}
 
 	card := &model.DashboardCard{Y: bottom, W: 6, H: 4, DashboardID: dashboard.ID, QuestionID: question.ID, Position: position, Width: 1}
+	if req.DuplicateFrom != 0 {
+		source, found := lo.Find(dashboard.Cards, func(item model.DashboardCard) bool {
+			return item.ID == req.DuplicateFrom && item.QuestionID == question.ID
+		})
+		if !found {
+			return nil, apperror.NotFound(errCardNotFound)
+		}
+
+		card.X, card.W, card.H, card.Width = source.X, source.W, source.H, source.Width
+	}
+
 	if err := s.dashboardRepo.AddCard(ctx, card); err != nil {
 		return nil, apperror.InternalServerError(err)
 	}

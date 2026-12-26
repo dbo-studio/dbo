@@ -1,4 +1,7 @@
 import { plotHeight } from '../BoardGrid';
+import { useTabStore } from '@/store/tabStore/tab.store';
+import { useCanReports } from '@/hooks/useFeaturePermissions';
+import { useSettingStore } from '@/store/settingStore/setting.store';
 import api from '@/api';
 import type { DashboardCardType, DashboardType } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
@@ -31,6 +34,11 @@ export default function BoardCard({
   refreshMs: number;
 }): JSX.Element {
   const theme = useTheme();
+  const canOpen = useCanReports();
+  const openReport = (): void => {
+    useTabStore.getState().addQuestionTab({ id: card.question.id, name: card.question.name });
+    useSettingStore.getState().updateUI({ agentWorkspaceOpen: false });
+  };
   const chartRef = useRef<HTMLDivElement>(null);
   // A filter reaches each card whose SQL has a {{param}} of the same name.
   const declared = questionParams(card.question.sql);
@@ -58,6 +66,10 @@ export default function BoardCard({
     mutationFn: () => api.dashboard.resizeCard(board.id, card.id, card.width === 2 ? 1 : 2),
     onSuccess: setBoard
   });
+  const { mutate: duplicate, isPending: copying } = useMutation({
+    mutationFn: () => api.dashboard.pinToDashboard(board.id, card.question.id, card.id),
+    onSuccess: setBoard
+  });
   const { mutate: unpin } = useMutation({
     mutationFn: () => api.dashboard.unpinCard(board.id, card.id),
     onSuccess: setBoard
@@ -81,7 +93,26 @@ export default function BoardCard({
             <CustomIcon type='grid' size='xs' />
           </IconButton>
         )}
-        <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }}>
+        <Typography
+          component='button'
+          type='button'
+          disabled={!canOpen}
+          onClick={openReport}
+          data-testid='board-open-report'
+          variant='subtitle2'
+          noWrap
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            textAlign: 'left',
+            border: 0,
+            background: 'none',
+            color: 'text.primary',
+            p: 0,
+            cursor: canOpen ? 'pointer' : 'default',
+            '&:hover': { textDecoration: canOpen ? 'underline' : 'none' }
+          }}
+        >
           {card.question.name}
         </Typography>
         {isFetching && <CircularProgress aria-label={locales.loading} size={12} />}
@@ -120,6 +151,16 @@ export default function BoardCard({
             <Tooltip title={card.width === 2 ? locales.ai_board_narrow : locales.ai_board_wide}>
               <IconButton onClick={() => resize()} data-testid='ai-board-card-resize'>
                 <CustomIcon type={card.width === 2 ? 'collapse' : 'expand'} size='xs' />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={locales.duplicate}>
+              <IconButton
+                disabled={copying}
+                aria-label={locales.duplicate}
+                onClick={() => duplicate()}
+                data-testid='board-duplicate-card'
+              >
+                <CustomIcon type='copy' size='xs' />
               </IconButton>
             </Tooltip>
             <Tooltip title={locales.ai_board_unpin}>

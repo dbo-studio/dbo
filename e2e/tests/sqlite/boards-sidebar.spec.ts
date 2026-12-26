@@ -386,6 +386,14 @@ test.describe("Boards in the sidebar", () => {
           expect(file.cards[0]).toMatchObject({ x:2, y:4, w:9, h:6 });
           expect(file.cards[0].question.chart).toMatchObject(settings);
         });
+
+        await test.step("Duplicate the card and open its source report", async () => {
+          await page.getByTestId("dashboard-edit").click();
+          await card.getByTestId("board-duplicate-card").click();
+          await expect(card).toHaveCount(2);
+          await card.last().getByTestId("board-open-report").click();
+          await expect(page.getByTestId("ai-report-title")).toHaveValue(reportName);
+        });
       });
     } finally {
       removeSqliteDbFile(dbPath);

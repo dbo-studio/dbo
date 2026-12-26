@@ -31,8 +31,8 @@ export const deleteDashboard = async (id: number): Promise<void> => {
   await api.delete(`/dashboards/${id}`);
 };
 
-export const pinToDashboard = async (id: number, questionId: number): Promise<DashboardType> =>
-  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId })).data.data;
+export const pinToDashboard = async (id: number, questionId: number, duplicateFrom?: number): Promise<DashboardType> =>
+  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId, duplicateFrom })).data.data;
 
 export const resizeCard = async (id: number, cardId: number, width: 1 | 2): Promise<DashboardType> =>
   (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { width })).data.data;

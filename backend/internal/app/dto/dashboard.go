@@ -28,7 +28,8 @@ type (
 	}
 
 	DashboardPinRequest struct {
-		QuestionID uint `json:"questionId"`
+		DuplicateFrom uint `json:"duplicateFrom,omitempty"`
+		QuestionID    uint `json:"questionId"`
 	}
 
 	// DashboardCardOrderRequest lists every card of the board, in the new order.
