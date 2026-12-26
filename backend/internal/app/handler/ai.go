@@ -8,11 +8,13 @@ import (
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	serviceAI "github.com/dbo-studio/dbo/internal/service/ai"
+	serviceMCP "github.com/dbo-studio/dbo/internal/service/mcp"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/logger"
 	"github.com/dbo-studio/dbo/pkg/response"
 	"github.com/goccy/go-json"
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
 )
 
 type AiHandler struct {
@@ -132,6 +134,31 @@ func (h AiHandler) ChatStream(c fiber.Ctx) error {
 
 const streamPingInterval = time.Second
 
+func (h AiHandler) ReviewAction(c fiber.Ctx) error {
+	req := new(dto.AiActionReviewRequest)
+	if err := c.Bind().Body(req); err != nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	result, err := h.aiService.ReviewAction(c, fiber.Params[uint](c, "id"), c.Params("actionId"), req)
+	if err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().WithData(result).Send(c)
+}
+
+// AgentRun is the MCP endpoint of a local agent's running turn; the bearer token names the turn.
+func (h AiHandler) AgentRun(c fiber.Ctx) error {
+	handler, ok := h.aiService.AgentRun(serviceMCP.ExtractBearer(c.Get("Authorization")))
+	if !ok {
+		return response.ErrorBuilder().FromError(apperror.Unauthorized(0)).Send(c)
+	}
+
+	return adaptor.HTTPHandlerWithContext(handler)(c)
+}
+
 func (h AiHandler) Complete(c fiber.Ctx) error {
 	req := new(dto.AiInlineCompleteRequest)
 	if err := c.Bind().Body(req); err != nil {
@@ -152,4 +179,25 @@ func (h AiHandler) Complete(c fiber.Ctx) error {
 	}
 
 	return response.SuccessBuilder().WithData(result).Send(c)
+}
+
+func (h AiHandler) Usage(c fiber.Ctx) error {
+	days := fiber.Query[int](c, "days", 7)
+
+	result, err := h.aiService.Usage(c, days)
+	if err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().WithData(result).Send(c)
+}
+
+func (h AiHandler) ClearUsage(c fiber.Ctx) error {
+	if err := h.aiService.ClearUsage(c); err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().Send(c)
 }

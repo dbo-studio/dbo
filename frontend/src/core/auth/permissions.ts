@@ -9,6 +9,7 @@ export const PERM = {
   aiUse: 'ai.use',
   aiSettings: 'ai.settings',
   aiMcp: 'ai.mcp',
+  aiAgents: 'ai.agents',
   backupCreate: 'backup.create',
   backupRestore: 'backup.restore',
   backupTools: 'backup.tools',
@@ -40,6 +41,7 @@ export const canCreateConnection = (mode: string, user?: AuthUserIdentity): bool
 export const canManageAiSettings = (mode: string, user?: AuthUserIdentity): boolean =>
   makeCan(mode, user)(PERM.aiSettings);
 export const canManageMcpSettings = (mode: string, user?: AuthUserIdentity): boolean => makeCan(mode, user)(PERM.aiMcp);
+export const canUseLocalAgents = (mode: string, user?: AuthUserIdentity): boolean => makeCan(mode, user)(PERM.aiAgents);
 export const canUseCli = (mode: string, user?: AuthUserIdentity): boolean => makeCan(mode, user)(PERM.dataCli);
 export const canImport = (mode: string, user?: AuthUserIdentity): boolean => makeCan(mode, user)(PERM.dataImport);
 export const canExport = (mode: string, user?: AuthUserIdentity): boolean => makeCan(mode, user)(PERM.dataExport);

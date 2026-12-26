@@ -74,6 +74,28 @@ type (
 		RestoreRequest
 		// SafetyJobID is the backup job that must have completed first.
 		SafetyJobID uint `json:"safetyJobId"`
+		// SourceJobID is the backup job whose artifact is restored, in place of ArtifactID (a copy).
+		SourceJobID uint `json:"sourceJobId"`
+	}
+
+	// BackupCopyRequest backs up a database of one connection and restores it into
+	// a database of another (or the same) connection, as two queued jobs.
+	BackupCopyRequest struct {
+		SourceConnectionID int32  `json:"sourceConnectionId"`
+		SourceDatabase     string `json:"sourceDatabase"`
+		SourceSchema       string `json:"sourceSchema"`
+		// ConnectionID, Database and Schema are the target, as in RestoreRequest.
+		ConnectionID   int32  `json:"connectionId"`
+		Database       string `json:"database"`
+		Schema         string `json:"schema"`
+		ConfirmName    string `json:"confirmName"`
+		SafetyBackup   bool   `json:"safetyBackup"`
+		CreateDatabase bool   `json:"createDatabase"`
+	}
+
+	BackupCopyResponse struct {
+		BackupJobID int32 `json:"backupJobId"`
+		JobID       int32 `json:"jobId"`
 	}
 
 	// BackupDrillRequest asks for a restore test of one backup. The passphrase is only for an
@@ -217,6 +239,18 @@ func (req RestoreRequest) Validate() error {
 		validation.Field(&req.Database, validation.Required, validation.Length(1, 255), validation.Match(objectName)),
 		validation.Field(&req.Schema, validation.Length(0, 255), validation.Match(objectName)),
 		validation.Field(&req.ArtifactID, validation.Required),
+		validation.Field(&req.ConfirmName, validation.Required),
+	)
+}
+
+func (req BackupCopyRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.SourceConnectionID, validation.Required, validation.Min(0)),
+		validation.Field(&req.SourceDatabase, validation.Length(0, 255), validation.Match(objectName)),
+		validation.Field(&req.SourceSchema, validation.Length(0, 255), validation.Match(objectName)),
+		validation.Field(&req.ConnectionID, validation.Required, validation.Min(0)),
+		validation.Field(&req.Database, validation.Required, validation.Length(1, 255), validation.Match(objectName)),
+		validation.Field(&req.Schema, validation.Length(0, 255), validation.Match(objectName)),
 		validation.Field(&req.ConfirmName, validation.Required),
 	)
 }

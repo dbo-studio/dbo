@@ -2,11 +2,12 @@ import api from '@/api';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { isProviderReady } from '@/core/ai/aiStatus';
 import { PROVIDER_NAMES } from '@/core/ai/providerNames';
+import { EFFORT_LEVELS, effortLabel, supportsReasoningEffort } from '@/core/ai/reasoningEffort';
 import { formatContextWindow, getModelCapabilities } from '@/core/ai/modelCapabilities';
 import { openSettings } from '@/core/settings/openSettings';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
-import type { AiProviderType } from '@/types';
+import type { AiProviderType, AiReasoningEffort } from '@/types';
 import { Divider, ListSubheader, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type JSX } from 'react';
@@ -21,14 +22,17 @@ import {
 import { variables } from '@/core/theme/variables';
 import CapabilityBadge from './CapabilityBadge/CapabilityBadge';
 
-/** Composer footer model picker: shows active provider + model and switches both in one step. */
+/** Composer footer model & effort picker: switches active provider, model, and reasoning effort in one step. */
 export default function Providers(): JSX.Element {
   const providers = useAiStore((state) => state.providers);
   const updateProviders = useAiStore((state) => state.updateProviders);
   const [mode] = useAiChatMode();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [effortAnchorEl, setEffortAnchorEl] = useState<HTMLElement | null>(null);
   const active = providers?.find((item) => item.isActive);
   const activeCaps = getModelCapabilities(active?.type, active?.model);
+  const canEffort = supportsReasoningEffort(active?.type);
+  const activeEffort: AiReasoningEffort = active?.reasoningEffort ?? '';
 
   const { mutateAsync: updateProviderMutation, isPending } = useMutation<
     AiProviderType,
@@ -45,6 +49,18 @@ export default function Providers(): JSX.Element {
     try {
       const res = await updateProviderMutation({ providerId: provider.id, data: { isActive: true, model } });
       updateProviders((providers ?? []).map((item) => (item.id === res.id ? res : { ...item, isActive: false })));
+    } catch {
+      /* ignored */
+    }
+  };
+
+  const handleSelectEffort = async (effort: AiReasoningEffort): Promise<void> => {
+    setEffortAnchorEl(null);
+    if (!active || activeEffort === effort) return;
+
+    try {
+      const res = await updateProviderMutation({ providerId: active.id, data: { reasoningEffort: effort } });
+      updateProviders((providers ?? []).map((item) => (item.id === res.id ? res : item)));
     } catch {
       /* ignored */
     }
@@ -74,6 +90,20 @@ export default function Providers(): JSX.Element {
           <CustomIcon type='chevronDown' size='xs' />
         </ModelButtonStyled>
       </Tooltip>
+      {active && canEffort ? (
+        <Tooltip title={`${locales.ai_effort_picker_tooltip}: ${effortLabel(activeEffort)}`} enterDelay={700}>
+          <ModelButtonStyled
+            size='small'
+            disabled={isPending}
+            onClick={(event) => setEffortAnchorEl(event.currentTarget)}
+            data-testid='ai-effort-picker'
+            sx={{ color: activeEffort ? 'primary.main' : 'text.secondary' }}
+          >
+            <span className='model-label'>{effortLabel(activeEffort)}</span>
+            <CustomIcon type='chevronDown' size='xs' />
+          </ModelButtonStyled>
+        </Tooltip>
+      ) : null}
       {active && mode === 'agent' && (
         <Tooltip
           enterDelay={500}
@@ -137,6 +167,29 @@ export default function Providers(): JSX.Element {
             {locales.ai_manage_providers}
           </Typography>
         </MenuItem>
+      </Menu>
+      <Menu
+        open={!!effortAnchorEl}
+        anchorEl={effortAnchorEl}
+        onClose={() => setEffortAnchorEl(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        slotProps={{ paper: { sx: { minWidth: 150 } } }}
+      >
+        <ListSubheader disableSticky sx={{ lineHeight: '28px', fontSize: variables.fontSize.xs }}>
+          {locales.ai_reasoning_effort}
+        </ListSubheader>
+        {EFFORT_LEVELS.map((level) => (
+          <MenuItem
+            key={level || 'default'}
+            dense
+            selected={activeEffort === level}
+            onClick={() => void handleSelectEffort(level)}
+            data-testid={`ai-effort-option-${level || 'default'}`}
+          >
+            <Typography variant='body2'>{effortLabel(level)}</Typography>
+          </MenuItem>
+        ))}
       </Menu>
     </ProvidersStyled>
   );

@@ -56,8 +56,12 @@ export class SettingsPage extends BasePage {
     });
     this.securityMenuItem = page.getByText("Security").first();
     this.aboutMenuItem = page.getByText("About").first();
-    this.notificationsMenuItem = this.panel.getByText("Notifications", { exact: true }).first();
-    this.backupMenuItem = this.panel.getByText("Backup", { exact: true }).first();
+    this.notificationsMenuItem = this.panel
+      .getByText("Notifications", { exact: true })
+      .first();
+    this.backupMenuItem = this.panel
+      .getByText("Backup", { exact: true })
+      .first();
     this.administrationMenuItem = this.panel.getByRole("button", {
       name: "Administration",
     });
@@ -263,9 +267,9 @@ export class SettingsPage extends BasePage {
   }
 
   async expectMcpPanelVisible(): Promise<void> {
-    await expect(
-      this.page.getByText(/Enabling MCP exposes database access/i),
-    ).toBeVisible({ timeout: 10000 });
+    await expect(this.page.getByTestId("mcp-security-info")).toBeVisible({
+      timeout: 10000,
+    });
     await expect(
       this.page.getByRole("switch", { name: /Enable MCP server/i }),
     ).toBeVisible();

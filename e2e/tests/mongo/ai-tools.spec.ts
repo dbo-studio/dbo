@@ -46,7 +46,7 @@ test.describe("MongoDB AI assistant", () => {
     await turn(page, null);
 
     const offered = llm.offeredTools.at(-1) ?? [];
-    expect(offered.sort()).toEqual(["aggregate", "browse_container", "describe_container", "get_item", "list_containers", "list_reports", "pin_report", "review_collection", "run_command", "save_report", "show_chart"]);
+    expect(offered.sort()).toEqual(["aggregate", "browse_container", "describe_container", "download_backup", "get_item", "list_backups", "list_connections", "list_containers", "list_reports", "pin_report", "review_collection", "run_command", "save_report", "show_chart"]);
     const prompt = llm.systemPrompts.at(-1) ?? "";
     expect(prompt).toContain("Containers:");
     expect(prompt).toContain(m.s.container);

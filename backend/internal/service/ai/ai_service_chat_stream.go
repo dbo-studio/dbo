@@ -73,7 +73,11 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 		return err
 	}
 
-	s.refreshSummary(ctx, provider, dbProvider.Model, chat)
+	// A summary would start the local agent once more before the turn; it sees the recent messages instead.
+	local := model.IsLocalAgent(dbProvider.Type)
+	if !local {
+		s.refreshSummary(ctx, provider, dbProvider, chat)
+	}
 
 	chat.Messages = append(chat.Messages, model.AiChatMessage{
 		Role:    model.AiChatMessageRoleUser,
@@ -81,6 +85,7 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 	})
 
 	providerReq := buildProviderChatRequest(chat, dbProvider.Model, contextStr, req, conn.ConnectionType)
+	providerReq.Effort = dbProvider.ReasoningEffort
 
 	providerReq.Tools = serviceDbtools.ChatTools(req.AgentMode(), req.AgentTier)
 	if req.NoSQL {
@@ -96,11 +101,26 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 		return err
 	}
 
-	providerResp, traces, providerErr := s.runAgentLoop(ctx, provider, providerReq, chat.ID, req, emitEvent)
+	run := s.runAgentLoop
+	if local {
+		run = s.runLocalAgent
+	}
+
+	startedAt := time.Now()
+
+	providerResp, traces, providerErr := run(ctx, provider, providerReq, chat.ID, req, emitEvent)
+	if providerResp != nil {
+		s.recordUsage(ctx, dbProvider.Type, dbProvider.Model, dbProvider.ReasoningEffort, model.AiUsageKindChat, providerResp.Usage, time.Since(startedAt))
+	}
 
 	// Persist even when the user stopped the turn so the tool cards and any
 	// pending diagram proposal survive a reload.
-	if saveErr := s.saveChatMessages(context.WithoutCancel(ctx), chat, req.Message, traces, providerResp, dbProvider.Model); saveErr != nil {
+	persistedResp := providerResp
+	if providerErr != nil {
+		persistedResp = nil
+	}
+
+	if saveErr := s.saveChatMessages(context.WithoutCancel(ctx), chat, req.Message, traces, persistedResp, dbProvider.Model); saveErr != nil {
 		s.logger.Error(fmt.Sprintf("Failed to save chat messages: %v", saveErr))
 	}
 

@@ -31,7 +31,7 @@ export type ThemeItemProps = {
   onClick: () => void;
 };
 
-export type AiSettingsTab = 'providers' | 'mcp';
+export type AiSettingsTab = 'providers' | 'usage' | 'mcp';
 
 export type AiPanelProps = {
   initialTab?: AiSettingsTab;

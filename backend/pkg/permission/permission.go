@@ -14,6 +14,7 @@ const (
 	AiUse      = "ai.use"
 	AiSettings = "ai.settings"
 	AiMcp      = "ai.mcp"
+	AiAgents   = "ai.agents"
 
 	BackupCreate  = "backup.create"
 	BackupRestore = "backup.restore"
@@ -43,6 +44,7 @@ var Catalog = []Def{
 	{AiUse, "ai", true},
 	{AiSettings, "ai", true},
 	{AiMcp, "ai", false},
+	{AiAgents, "ai", false},
 
 	{BackupCreate, "backup", false},
 	{BackupRestore, "backup", false},

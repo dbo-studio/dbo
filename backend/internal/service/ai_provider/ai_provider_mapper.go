@@ -5,6 +5,8 @@ import (
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
+	aiLocalAgent "github.com/dbo-studio/dbo/internal/service/ai/local_agent"
+	"github.com/samber/lo"
 )
 
 func aiProviderDetailModelToResponse(aiProvider *model.AiProvider) *dto.AiProviderDetailResponse {
@@ -29,7 +31,7 @@ func aiProviderModelToDto(aiProvider *model.AiProvider) dto.AiProvider {
 		aiProvider.Models = make([]string, 0)
 	}
 
-	return dto.AiProvider{
+	item := dto.AiProvider{
 		ID:              aiProvider.ID,
 		Type:            string(aiProvider.Type),
 		URL:             aiProvider.URL,
@@ -38,9 +40,17 @@ func aiProviderModelToDto(aiProvider *model.AiProvider) dto.AiProvider {
 		Models:          aiProvider.Models,
 		Model:           aiProvider.Model,
 		CompletionModel: aiProvider.CompletionModel,
+		ReasoningEffort: aiProvider.ReasoningEffort,
 		IsActive:        aiProvider.IsActive,
 		LastUsedAt:      aiProvider.LastUsedAt.Format("2006-01-02 15:04:05"),
 	}
+
+	if model.IsLocalAgent(aiProvider.Type) {
+		_, err := aiLocalAgent.Resolve(aiProvider.URL)
+		item.Installed = lo.ToPtr(err == nil)
+	}
+
+	return item
 }
 
 // maskAPIKey hides the stored key: the API never returns provider secrets to

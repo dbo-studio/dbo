@@ -170,6 +170,8 @@ type IAiChatRepo interface {
 	Create(ctx context.Context, dto *dto.AiChatCreateRequest) (*model.AiChat, error)
 	Delete(ctx context.Context, chat *model.AiChat) error
 	AddMessage(ctx context.Context, m *model.AiChatMessage) error
+	MessagesOfType(ctx context.Context, chatID uint, msgType model.AiChatMessageType) ([]model.AiChatMessage, error)
+	SwapMessageContent(ctx context.Context, id uint, from, to string) (bool, error)
 }
 
 type IAiChangesetRepo interface {
@@ -260,6 +262,7 @@ type Repository struct {
 	AiChatRepo                 IAiChatRepo
 	AiChangesetRepo            IAiChangesetRepo
 	AiAuditRepo                IAiAuditRepo
+	AiUsageRepo                IAiUsageRepo
 	QuestionRepo               IQuestionRepo
 	DashboardRepo              IDashboardRepo
 	DashboardShareRepo         IDashboardShareRepo
@@ -290,6 +293,7 @@ func NewRepository(db *gorm.DB, aiCipherKey []byte) *Repository {
 		AiChatRepo:                 NewAiChatRepo(db),
 		AiChangesetRepo:            NewAiChangesetRepo(db),
 		AiAuditRepo:                NewAiAuditRepo(db),
+		AiUsageRepo:                NewAiUsageRepo(db),
 		QuestionRepo:               NewQuestionRepo(db),
 		DashboardRepo:              NewDashboardRepo(db),
 		DashboardShareRepo:         NewDashboardShareRepo(db),

@@ -11,6 +11,7 @@ import (
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/goccy/go-json"
 	"github.com/openai/openai-go/v2"
+	"github.com/openai/openai-go/v2/shared"
 	"github.com/samber/lo"
 )
 
@@ -24,42 +25,89 @@ func NewBaseProvider(_ context.Context, client openai.Client) IAiProvider {
 	}
 }
 
+func applyReasoningEffort(params *openai.ChatCompletionNewParams, effort string) {
+	switch effort {
+	case "low":
+		params.ReasoningEffort = shared.ReasoningEffortLow
+	case "medium":
+		params.ReasoningEffort = shared.ReasoningEffortMedium
+	case "high", "xhigh":
+		params.ReasoningEffort = shared.ReasoningEffortHigh
+	}
+}
+
+func usageFromOpenAI(u openai.CompletionUsage) TokenUsage {
+	total := u.TotalTokens
+	if total == 0 {
+		total = u.PromptTokens + u.CompletionTokens
+	}
+
+	return TokenUsage{
+		InputTokens:     u.PromptTokens,
+		OutputTokens:    u.CompletionTokens,
+		CachedTokens:    u.PromptTokensDetails.CachedTokens,
+		ReasoningTokens: u.CompletionTokensDetails.ReasoningTokens,
+		TotalTokens:     total,
+	}
+}
+
+func estimateUsage(promptChars, outputChars int) TokenUsage {
+	in := int64((promptChars + 3) / 4)
+	out := int64((outputChars + 3) / 4)
+
+	return TokenUsage{
+		InputTokens:  in,
+		OutputTokens: out,
+		TotalTokens:  in + out,
+		Estimated:    true,
+	}
+}
+
 func (p *BaseProvider) Chat(ctx context.Context, req *ChatRequest) (*ChatResponse, error) {
 	messages := p.buildChatCompletionMessages(req)
+	params := openai.ChatCompletionNewParams{
+		Messages: messages,
+		Model:    req.Model,
+	}
+	applyReasoningEffort(&params, req.Effort)
 
-	chatCompletion, err := p.client.Chat.Completions.New(
-		ctx,
-		openai.ChatCompletionNewParams{
-			Messages: messages,
-			Model:    req.Model,
-		},
-	)
+	chatCompletion, err := p.client.Chat.Completions.New(ctx, params)
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
 
-	return p.convertToStructuredResponse(
+	resp, err := p.convertToStructuredResponse(
 		strings.TrimSpace(chatCompletion.Choices[0].Message.Content),
 		model.AiChatMessageRole(chatCompletion.Choices[0].Message.Role),
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	resp.Usage = usageFromOpenAI(chatCompletion.Usage)
+
+	return resp, nil
 }
 
 func (p *BaseProvider) StreamChat(ctx context.Context, req *ChatRequest, cb StreamChatCallback) (*ChatResponse, error) {
 	messages := p.buildChatCompletionMessages(req)
+	params := openai.ChatCompletionNewParams{
+		Messages:      messages,
+		Model:         req.Model,
+		StreamOptions: openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)},
+	}
+	applyReasoningEffort(&params, req.Effort)
 
-	stream := p.client.Chat.Completions.NewStreaming(
-		ctx,
-		openai.ChatCompletionNewParams{
-			Messages: messages,
-			Model:    req.Model,
-		},
-	)
+	stream := p.client.Chat.Completions.NewStreaming(ctx, params)
 
 	if stream.Err() != nil {
 		return nil, apperror.InternalServerError(stream.Err())
 	}
 
-	var contentBuilder strings.Builder
+	var (
+		contentBuilder strings.Builder
+		usage          TokenUsage
+	)
 
 	answeringStarted := false
 	thinkingStart := time.Now()
@@ -86,6 +134,10 @@ func (p *BaseProvider) StreamChat(ctx context.Context, req *ChatRequest, cb Stre
 		}
 
 		chunk := stream.Current()
+		if chunk.Usage.TotalTokens > 0 || chunk.Usage.PromptTokens > 0 || chunk.Usage.CompletionTokens > 0 {
+			usage = usageFromOpenAI(chunk.Usage)
+		}
+
 		if len(chunk.Choices) == 0 {
 			continue
 		}
@@ -148,10 +200,18 @@ func (p *BaseProvider) StreamChat(ctx context.Context, req *ChatRequest, cb Stre
 			Content:  "",
 			Type:     model.AiChatMessageTypeExplanation,
 			Language: model.AiChatMessageLanguageText,
+			Usage:    usage,
 		}, nil
 	}
 
-	return p.convertToStructuredResponse(fullContent, model.AiChatMessageRoleAssistant)
+	resp, err := p.convertToStructuredResponse(fullContent, model.AiChatMessageRoleAssistant)
+	if err != nil {
+		return nil, err
+	}
+
+	resp.Usage = usage
+
+	return resp, nil
 }
 
 func (p *BaseProvider) buildChatCompletionMessages(req *ChatRequest) []openai.ChatCompletionMessageParamUnion {
@@ -227,8 +287,14 @@ func (p *BaseProvider) Complete(ctx context.Context, req *CompletionRequest) (*C
 
 	raw := strings.TrimSpace(chatCompletion.Choices[0].Message.Content)
 
+	usage := usageFromOpenAI(chatCompletion.Usage)
+	if usage.TotalTokens == 0 && (len(req.Prompt) > 0 || len(raw) > 0) {
+		usage = estimateUsage(len(req.Prompt)+len(req.Context), len(raw))
+	}
+
 	return &CompletionResponse{
 		Completion: sanitizeCompletion(req.Prompt, suffix, raw),
+		Usage:      usage,
 	}, nil
 }
 

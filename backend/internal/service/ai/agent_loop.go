@@ -58,25 +58,19 @@ const agentModeInstructions = `Mode: AGENT. Work step by step with tools. ` +
 // Agent mode, so the model does not repeat rejected changes or assume pending
 // ones exist.
 func (s *AiServiceImpl) modeInstructions(ctx context.Context, chatID uint, req *dto.AiChatRequest) string {
-	if req.NoSQL {
-		if !req.AgentMode() {
-			return noSQLModeInstructions
-		}
-
-		state, _ := s.changesetService.Describe(ctx, chatID)
-
-		return strings.TrimSpace(noSQLAgentInstructions + "\n\n" + state)
-	}
-
 	if !req.AgentMode() {
-		return askModeInstructions
+		ask := lo.Ternary(req.NoSQL, noSQLModeInstructions, askModeInstructions)
+
+		return ask + " You can list connections and backups and offer a backup for download; Agent mode can also back up, restore and copy databases."
 	}
 
-	if req.AgentTier == serviceDbtools.TierDataWrite {
-		instructions := agentModeInstructions + " On this connection you may only propose data changes with preview_write; schema changes are not allowed, so give their SQL for the user to run instead."
-		state, _ := s.changesetService.Describe(ctx, chatID)
+	instructions := agentModeInstructions
 
-		return strings.TrimSpace(instructions + "\n\n" + state)
+	switch {
+	case req.NoSQL:
+		instructions = noSQLAgentInstructions
+	case req.AgentTier == serviceDbtools.TierDataWrite:
+		instructions += " On this connection you may only propose data changes with preview_write; schema changes are not allowed, so give their SQL for the user to run instead."
 	}
 
 	state, err := s.changesetService.Describe(ctx, chatID)
@@ -84,7 +78,7 @@ func (s *AiServiceImpl) modeInstructions(ctx context.Context, chatID uint, req *
 		s.logger.Error(fmt.Sprintf("Failed to describe changesets: %v", err))
 	}
 
-	return strings.TrimSpace(agentModeInstructions + "\n\n" + state)
+	return strings.TrimSpace(strings.Join([]string{instructions + " " + actionInstructions, state, s.describeActions(ctx, chatID)}, "\n\n"))
 }
 
 // runAgentLoop streams the model response, executing tool calls between
@@ -116,15 +110,20 @@ func (s *AiServiceImpl) runAgentLoop(
 	}
 
 	var (
-		finalResp *aiProvider.ChatResponse
-		traces    []model.AiChatMessage
-		nudged    bool
+		finalResp  *aiProvider.ChatResponse
+		traces     []model.AiChatMessage
+		totalUsage aiProvider.TokenUsage
+		nudged     bool
 	)
 
 	for round := 0; round < maxRounds; round++ {
 		resp, toolCalls, err := provider.StreamChatWithTools(ctx, providerReq, emitEvent)
+		if resp != nil {
+			totalUsage.Add(resp.Usage)
+		}
+
 		if err != nil {
-			return nil, traces, err
+			return &aiProvider.ChatResponse{Usage: totalUsage}, traces, err
 		}
 
 		if len(toolCalls) == 0 {
@@ -204,8 +203,11 @@ func (s *AiServiceImpl) runAgentLoop(
 			Content:  "",
 			Type:     model.AiChatMessageTypeExplanation,
 			Language: model.AiChatMessageLanguageText,
+			Usage:    totalUsage,
 		}, traces, nil
 	}
+
+	finalResp.Usage = totalUsage
 
 	return finalResp, traces, nil
 }
@@ -240,6 +242,13 @@ func (s *AiServiceImpl) runToolCall(
 		err = blockedError{fmt.Sprintf("tool %q is not available on this connection", call.Name)}
 	case !toolCtx.NoSQL && !serviceDbtools.AllowedTool(req.AgentMode(), req.AgentTier, call.Name):
 		err = blockedError{fmt.Sprintf("tool %q is not available in %s mode", call.Name, modeName(req.Mode))}
+	case serviceDbtools.IsActionTool(call.Name):
+		var action *dto.AiAction
+		if result, action, err = s.runAction(ctx, call, toolCtx); err == nil && action != nil {
+			msg := traceMessage(model.AiChatMessageTypeAction, action)
+			ev := streamEvent("action", action.ID, action)
+			extra, event = &msg, &ev
+		}
 	case call.Name == serviceDbtools.ToolProposeSchemaChange:
 		var changeset *dto.AiChangesetResponse
 		if changeset, err = s.proposeSchemaChange(ctx, chatID, call.Arguments, toolCtx); err == nil {

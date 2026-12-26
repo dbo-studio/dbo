@@ -67,9 +67,9 @@ func (p *RestoreProcessor) Process(ctx context.Context, job *model.Job) error {
 		return err
 	}
 
-	artifact, err := p.artifactRepo.FindByOwner(ctx, jobData.ArtifactID, jobData.OwnerID)
+	artifact, err := p.artifact(ctx, &jobData)
 	if err != nil {
-		return apperror.ErrBackupNotFound
+		return err
 	}
 
 	if jobData.SafetyJobID > 0 {
@@ -120,6 +120,25 @@ func (p *RestoreProcessor) Process(ctx context.Context, job *model.Job) error {
 	}
 
 	return p.restoreSQL(ctx, job, connection, &jobData, artifact)
+}
+
+// artifact is the backup to restore: the one asked for, or the one the copy's backup job made.
+func (p *RestoreProcessor) artifact(ctx context.Context, jobData *dto.RestoreJob) (*model.BackupArtifact, error) {
+	if jobData.SourceJobID == 0 {
+		artifact, err := p.artifactRepo.FindByOwner(ctx, jobData.ArtifactID, jobData.OwnerID)
+		if err != nil {
+			return nil, apperror.ErrBackupNotFound
+		}
+
+		return artifact, nil
+	}
+
+	artifact, err := p.artifactRepo.FindByJob(ctx, jobData.SourceJobID, jobData.OwnerID)
+	if err != nil || artifact.Status != model.BackupStatusCompleted {
+		return nil, apperror.ErrCopyBackupFailed
+	}
+
+	return artifact, nil
 }
 
 // restoreMongo loads a mongodump archive with mongorestore. Existing documents with the same _id are

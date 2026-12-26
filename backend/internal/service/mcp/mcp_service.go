@@ -17,7 +17,9 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/internal/repository"
+	serviceBackup "github.com/dbo-studio/dbo/internal/service/backup"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
+	serviceJob "github.com/dbo-studio/dbo/internal/service/job"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/logger"
 )
@@ -49,14 +51,16 @@ type McpServiceImpl struct {
 
 func NewMcpService(
 	settingsRepo repository.IMcpSettingsRepo,
-	_ repository.IConnectionRepo,
+	connectionRepo repository.IConnectionRepo,
 	toolRegistry *serviceDbtools.Registry,
+	backupService serviceBackup.IBackupService,
+	jobService serviceJob.IJobService,
 	appLogger logger.Logger,
 	cfg *config.Config,
 ) IMcpService {
 	return &McpServiceImpl{
 		settingsRepo: settingsRepo,
-		nativeServer: NewNativeServer(toolRegistry, settingsRepo),
+		nativeServer: NewNativeServer(toolRegistry, settingsRepo, connectionRepo, backupService, jobService),
 		logger:       appLogger,
 		cfg:          cfg,
 	}

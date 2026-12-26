@@ -39,3 +39,78 @@ export type AiCompleteContextOptsType = {
 };
 
 export type AICompleteResponse = { completion: string };
+
+export type AiUsageSummary = {
+  totalTokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  reasoningTokens: number;
+  requests: number;
+  avgTokensPerRequest: number;
+  cacheHitRate: number;
+  estimatedCostUsd: number;
+  peakDay: string;
+  peakDayTokens: number;
+  deltaPercent?: number;
+  hasEstimated: boolean;
+};
+
+export type AiUsageDailyPoint = {
+  date: string;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  requests: number;
+  costUsd: number;
+};
+
+export type AiUsageBreakdownItem = {
+  key: string;
+  providerType?: string;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  requests: number;
+  costUsd: number;
+  sharePercent: number;
+};
+
+export type AiUsageEffortItem = {
+  effort: string;
+  totalTokens: number;
+  reasoningTokens: number;
+  requests: number;
+  avgTokensPerRequest: number;
+};
+
+export type AiUsageRecentItem = {
+  id: number;
+  providerType: string;
+  model: string;
+  effort: string;
+  kind: string;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  reasoningTokens: number;
+  totalTokens: number;
+  costUsd: number;
+  durationMs: number;
+  estimated: boolean;
+  createdAt: string;
+};
+
+export type AiUsageResponse = {
+  days: number;
+  summary: AiUsageSummary;
+  daily: AiUsageDailyPoint[];
+  byProvider: AiUsageBreakdownItem[];
+  byModel: AiUsageBreakdownItem[];
+  byEffort: AiUsageEffortItem[];
+  recent: AiUsageRecentItem[];
+};

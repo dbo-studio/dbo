@@ -10,7 +10,7 @@ export type SelectInputOption = {
 
 export type SelectInputProps = {
   disabled?: boolean;
-  label?: string;
+  label?: ReactNode;
   helpertext?: string | undefined;
   value?: string;
   emptylabel?: string;

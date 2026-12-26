@@ -1,5 +1,6 @@
 import { api } from '@/core/api';
 import type {
+  AiAction,
   AiChangeset,
   AiChangesetOpStatus,
   AiChatType,
@@ -113,6 +114,16 @@ export const applyChangeset = async (changeset: AiChangeset, confirmed: boolean)
 /** Turns the applied ops of a changeset into a new changeset of undo SQL, to review and apply like any other. */
 export const undoChangeset = async (changeset: AiChangeset): Promise<AiChangeset> => {
   return (await api.post<{ data: AiChangeset }>(`${endpoint.changeset(changeset.chatId, changeset.id)}/undo`)).data
+    .data;
+};
+
+/** Approves (running it as jobs) or rejects a restore or copy the agent proposed; confirmName repeats the target database. */
+export const reviewAction = async (
+  chatId: number,
+  actionId: string,
+  data: { approve: boolean; confirmName?: string; passphrase?: string }
+): Promise<AiAction> => {
+  return (await api.post<{ data: AiAction }>(`/ai/chats/${chatId}/actions/${encodeURIComponent(actionId)}`, data)).data
     .data;
 };
 
