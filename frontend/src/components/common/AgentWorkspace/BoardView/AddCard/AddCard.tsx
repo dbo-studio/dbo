@@ -19,7 +19,7 @@ export default function AddCard({ board }: { board: DashboardType }): JSX.Elemen
     mutationFn: (questionId: number) => api.dashboard.pinToDashboard(board.id, questionId),
     onSuccess: setBoard
   });
-  const onBoard = new Set(board.cards.map((card) => card.question.id));
+  const onBoard = new Set(board.cards.map((card) => card.question?.id));
   const options = (questions ?? [])
     .filter((question) => !onBoard.has(question.id))
     .map((question): SelectInputOption => ({ value: question.id, label: question.name }));

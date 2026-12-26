@@ -1,8 +1,10 @@
 package dto
 
 import (
+	"errors"
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/invopop/validation"
+	"strings"
 )
 
 type (
@@ -34,8 +36,10 @@ type (
 	}
 
 	DashboardPinRequest struct {
-		DuplicateFrom uint `json:"duplicateFrom,omitempty"`
-		QuestionID    uint `json:"questionId"`
+		Kind          string `json:"kind,omitempty"`
+		Content       string `json:"content,omitempty"`
+		DuplicateFrom uint   `json:"duplicateFrom,omitempty"`
+		QuestionID    uint   `json:"questionId"`
 	}
 
 	// DashboardCardOrderRequest lists every card of the board, in the new order.
@@ -44,19 +48,22 @@ type (
 	}
 
 	DashboardCardUpdateRequest struct {
-		Width int `json:"width"`
+		Content *string `json:"content,omitempty"`
+		Width   int     `json:"width"`
 	}
 
 	DashboardCardResponse struct {
-		X int `json:"x"`
-		Y int `json:"y"`
-		W int `json:"w"`
-		H int `json:"h"`
+		Kind    string `json:"kind,omitempty"`
+		Content string `json:"content,omitempty"`
+		X       int    `json:"x"`
+		Y       int    `json:"y"`
+		W       int    `json:"w"`
+		H       int    `json:"h"`
 
-		ID       uint             `json:"id"`
-		Position int              `json:"position"`
-		Width    int              `json:"width"`
-		Question QuestionResponse `json:"question"`
+		ID       uint              `json:"id"`
+		Position int               `json:"position"`
+		Width    int               `json:"width"`
+		Question *QuestionResponse `json:"question,omitempty"`
 	}
 
 	DashboardResponse struct {
@@ -80,10 +87,30 @@ func (req DashboardCreateRequest) Validate() error {
 }
 
 func (req DashboardPinRequest) Validate() error {
+	if req.Kind != "" || req.Content != "" {
+		if (req.Kind != "heading" && req.Kind != "markdown") || req.QuestionID != 0 || req.DuplicateFrom != 0 {
+			return errors.New("invalid text card")
+		}
+
+		return validateContent(req.Content)
+	}
+
 	return validation.ValidateStruct(&req, validation.Field(&req.QuestionID, validation.Required))
 }
 
+func validateContent(content string) error {
+	if strings.TrimSpace(content) == "" || len(content) > 20000 || strings.ContainsRune(content, 0) {
+		return errors.New("empty or invalid card content")
+	}
+
+	return nil
+}
+
 func (req DashboardCardUpdateRequest) Validate() error {
+	if req.Content != nil {
+		return validateContent(*req.Content)
+	}
+
 	return validation.ValidateStruct(&req, validation.Field(&req.Width, validation.Required, validation.In(1, 2)))
 }
 

@@ -160,7 +160,7 @@ func (s IDashboardServiceImpl) Duplicate(ctx context.Context, id uint) (*dto.Das
 	ids := map[uint]uint{}
 
 	for _, card := range source.Cards {
-		next := &model.DashboardCard{DashboardID: copied.ID, QuestionID: card.QuestionID, X: card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position, Width: card.Width}
+		next := &model.DashboardCard{DashboardID: copied.ID, QuestionID: card.QuestionID, Kind: card.Kind, Content: card.Content, X: card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position, Width: card.Width}
 		if err := s.dashboardRepo.AddCard(ctx, next); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}
@@ -212,16 +212,6 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 		return nil, err
 	}
 
-	question, err := s.questionRepo.Find(ctx, req.QuestionID)
-	if err != nil || question.ConnectionID != dashboard.ConnectionID {
-		return nil, apperror.NotFound(errQuestionNotFound)
-	}
-
-	// Ordinary pins remain idempotent. Explicit copies share the saved report.
-	if req.DuplicateFrom == 0 && lo.ContainsBy(dashboard.Cards, func(card model.DashboardCard) bool { return card.QuestionID == question.ID }) {
-		return s.reload(ctx, dashboard.ID)
-	}
-
 	// Cards come ordered by position; after a removal positions have gaps, so append after the last one.
 	position := 0
 	if len(dashboard.Cards) > 0 {
@@ -233,16 +223,33 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 		bottom = max(bottom, existing.Y+existing.H)
 	}
 
-	card := &model.DashboardCard{Y: bottom, W: 6, H: 4, DashboardID: dashboard.ID, QuestionID: question.ID, Position: position, Width: 1}
-	if req.DuplicateFrom != 0 {
-		source, found := lo.Find(dashboard.Cards, func(item model.DashboardCard) bool {
-			return item.ID == req.DuplicateFrom && item.QuestionID == question.ID
-		})
-		if !found {
-			return nil, apperror.NotFound(errCardNotFound)
+	card := &model.DashboardCard{Y: bottom, W: 6, H: 4, DashboardID: dashboard.ID, QuestionID: req.QuestionID, Kind: req.Kind, Content: req.Content, Position: position, Width: 1}
+	if req.Kind != "" {
+		card.W, card.Width, card.H = 12, 2, 3
+		if req.Kind == "heading" {
+			card.H = 2
+		}
+	} else {
+		question, err := s.questionRepo.Find(ctx, req.QuestionID)
+		if err != nil || question.ConnectionID != dashboard.ConnectionID {
+			return nil, apperror.NotFound(errQuestionNotFound)
 		}
 
-		card.X, card.W, card.H, card.Width = source.X, source.W, source.H, source.Width
+		// Ordinary pins remain idempotent. Explicit copies share the saved report.
+		if req.DuplicateFrom == 0 && lo.ContainsBy(dashboard.Cards, func(card model.DashboardCard) bool { return card.QuestionID == question.ID }) {
+			return s.reload(ctx, dashboard.ID)
+		}
+
+		if req.DuplicateFrom != 0 {
+			source, found := lo.Find(dashboard.Cards, func(item model.DashboardCard) bool {
+				return item.ID == req.DuplicateFrom && item.QuestionID == question.ID
+			})
+			if !found {
+				return nil, apperror.NotFound(errCardNotFound)
+			}
+
+			card.X, card.W, card.H, card.Width = source.X, source.W, source.H, source.Width
+		}
 	}
 
 	if err := s.dashboardRepo.AddCard(ctx, card); err != nil {
@@ -301,7 +308,22 @@ func (s IDashboardServiceImpl) UpdateCard(ctx context.Context, id, cardID uint, 
 
 	for i := range dashboard.Cards {
 		if dashboard.Cards[i].ID == cardID {
+			if req.Content != nil {
+				card := &dashboard.Cards[i]
+				if card.Kind == "" {
+					return nil, apperror.BadRequest(errors.New("report cards have no text"))
+				}
+
+				card.Content = *req.Content
+				if err := s.dashboardRepo.UpdateCardContent(ctx, card); err != nil {
+					return nil, apperror.InternalServerError(err)
+				}
+
+				return s.reload(ctx, id)
+			}
+
 			dashboard.Cards[i].Width = req.Width
+
 			return s.saveLegacyOrder(ctx, dashboard)
 		}
 	}
@@ -444,12 +466,18 @@ func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 		Name:         dashboard.Name,
 		Filters:      currentFilters(dashboard),
 		Cards: lo.Map(dashboard.Cards, func(card model.DashboardCard, _ int) dto.DashboardCardResponse {
-			return dto.DashboardCardResponse{
+			item := dto.DashboardCardResponse{
 				ID: card.ID,
 				X:  card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position,
-				Width:    card.Width,
-				Question: serviceQuestion.ToResponse(&card.Question),
+				Width: card.Width,
+				Kind:  card.Kind, Content: card.Content,
 			}
+			if card.QuestionID != 0 {
+				question := serviceQuestion.ToResponse(&card.Question)
+				item.Question = &question
+			}
+
+			return item
 		}),
 	}
 }

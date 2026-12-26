@@ -4,7 +4,7 @@ import { useCanReports } from '@/hooks/useFeaturePermissions';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import api from '@/api';
 import { cardFilters } from '../boardFilters';
-import type { DashboardCardType, DashboardType, DashboardFilter } from '@/api/dashboard/types';
+import type { ReportCardType, DashboardType, DashboardFilter } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import ChartView from '@/components/common/ChartView/ChartView';
 import { missingParams, questionParams } from '@/core/charts/chartSpec';
@@ -30,7 +30,7 @@ export default function BoardCard({
   refreshMs
 }: {
   board: DashboardType;
-  card: DashboardCardType;
+  card: ReportCardType;
   editing: boolean;
   definitions: DashboardFilter[];
   filters: Record<string, string>;

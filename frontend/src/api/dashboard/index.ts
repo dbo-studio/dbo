@@ -4,6 +4,7 @@ import type {
   DashboardShareListType,
   DashboardShareType,
   DashboardType,
+  BoardTextType,
   DashboardFilter,
   PublicDashboardType,
   ShareVisitType,
@@ -34,6 +35,12 @@ export const deleteDashboard = async (id: number): Promise<void> => {
 
 export const pinToDashboard = async (id: number, questionId: number, duplicateFrom?: number): Promise<DashboardType> =>
   (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId, duplicateFrom })).data.data;
+
+export const addTextCard = async (id: number, text: BoardTextType): Promise<DashboardType> =>
+  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, text)).data.data;
+
+export const editTextCard = async (id: number, cardId: number, content: string): Promise<DashboardType> =>
+  (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { content })).data.data;
 
 export const resizeCard = async (id: number, cardId: number, width: 1 | 2): Promise<DashboardType> =>
   (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { width })).data.data;

@@ -3,7 +3,11 @@ import type { QuestionResultType, QuestionType } from '../question/types';
 
 export type CardLayout = { id: number; x: number; y: number; w: number; h: number };
 
-export type DashboardCardType = CardLayout & {
+export type BoardTextType = { kind: 'heading' | 'markdown'; content: string };
+export type TextCardType = CardLayout & BoardTextType & { width: 1 | 2; position: number; question?: never };
+export type DashboardCardType = TextCardType | ReportCardType;
+export type ReportCardType = CardLayout & {
+  kind?: never;
   position: number;
   /** 1 is half the board, 2 the full row. */
   width: 1 | 2;
@@ -62,13 +66,14 @@ export type UpdateShareRequestType = {
 };
 
 /** One report of a shared board: what to draw and its rows, never its SQL. */
-export type PublicCardType = CardLayout & {
-  name: string;
-  width: 1 | 2;
-  chart: ChartSpec;
-  result?: QuestionResultType;
-  error?: string;
-};
+export type PublicCardType = CardLayout &
+  Partial<BoardTextType> & {
+    name: string;
+    width: 1 | 2;
+    chart: ChartSpec;
+    result?: QuestionResultType;
+    error?: string;
+  };
 
 /** A filter a viewer of a shared page may set. */
 export type PublicFilterType = { required?: boolean; name: string; type: string; value: string };

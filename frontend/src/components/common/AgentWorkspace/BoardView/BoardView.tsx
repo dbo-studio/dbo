@@ -10,6 +10,7 @@ import FilterEditor from './FilterEditor';
 import { boardFilters, filterTargets } from './boardFilters';
 import locales from '@/locales';
 import BoardGrid from './BoardGrid';
+import TextCard, { TextEditor } from './TextCard';
 import { useRef } from 'react';
 import type { CardLayout } from '@/api/dashboard/types';
 import { ToolbarSpacerStyled, ToolbarStyled } from '@/components/base/Toolbar/Toolbar.styled';
@@ -37,6 +38,7 @@ const REFRESH_OPTIONS: SelectInputOption[] = [
 export default function BoardView({ board }: { board: DashboardType }): JSX.Element {
   const queryClient = useQueryClient();
   const setBoard = useSetBoard(board.connectionId);
+  const [textKind, setTextKind] = useState<'heading' | 'markdown'>();
   const [editing, setEditing] = useState(false);
   const can = useCan();
   const [sharing, setSharing] = useState(false);
@@ -102,6 +104,17 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
           onChange={(picked) => setRefreshMs((picked as SelectInputOption).value as number)}
         />
         {editing && <AddCard board={board} />}
+        {editing && (
+          <>
+            <Button data-testid='add-heading' onClick={() => setTextKind('heading')}>
+              {locales.dashboard_heading}
+            </Button>
+            <Button data-testid='add-markdown' onClick={() => setTextKind('markdown')}>
+              {locales.dashboard_note}
+            </Button>
+          </>
+        )}
+        {textKind && <TextEditor board={board} kind={textKind} onClose={() => setTextKind(undefined)} />}
         {editing && targets.length > 0 && (
           <Button data-testid='board-edit-filters' onClick={() => setConfiguring(true)}>
             {locales.dashboard_filters}
@@ -201,16 +214,20 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
           </Stack>
         ) : (
           <BoardGrid cards={board.cards} onCommit={editing ? commit : undefined}>
-            {(card) => (
-              <BoardCard
-                board={board}
-                card={card}
-                editing={editing}
-                definitions={definitions}
-                filters={filters}
-                refreshMs={refreshMs}
-              />
-            )}
+            {(card) =>
+              card.kind ? (
+                <TextCard board={board} editing={editing} card={card} />
+              ) : (
+                <BoardCard
+                  board={board}
+                  card={card}
+                  editing={editing}
+                  definitions={definitions}
+                  filters={filters}
+                  refreshMs={refreshMs}
+                />
+              )
+            }
           </BoardGrid>
         )}
       </BoardCanvasStyled>

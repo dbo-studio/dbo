@@ -532,6 +532,11 @@ func runCards(ctx context.Context, questions serviceQuestion.IQuestionService, l
 
 	for i := range dashboard.Cards {
 		card := &dashboard.Cards[i]
+		if card.Kind != "" {
+			cards = append(cards, dto.PublicCardResponse{ID: card.ID, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Kind: card.Kind, Content: card.Content})
+			continue
+		}
+
 		question := serviceQuestion.ToResponse(&card.Question)
 		out := dto.PublicCardResponse{ID: card.ID, Name: question.Name, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Chart: question.Chart}
 

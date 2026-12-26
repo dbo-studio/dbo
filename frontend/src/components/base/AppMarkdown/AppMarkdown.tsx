@@ -43,11 +43,12 @@ const baseComponents: Components = {
 
 type AppMarkdownProps = {
   children: string;
+  hideImages?: boolean;
   /** Replaces fenced code blocks (``` ... ```); inline code is untouched. */
   renderCodeBlock?: (code: string, language: string) => ReactNode;
 };
 
-export default function AppMarkdown({ children, renderCodeBlock }: AppMarkdownProps): JSX.Element {
+export default function AppMarkdown({ children, renderCodeBlock, hideImages = false }: AppMarkdownProps): JSX.Element {
   const components: Components = renderCodeBlock
     ? {
         ...baseComponents,
@@ -68,5 +69,9 @@ export default function AppMarkdown({ children, renderCodeBlock }: AppMarkdownPr
       }
     : baseComponents;
 
-  return <Markdown components={components}>{children}</Markdown>;
+  return (
+    <Markdown skipHtml disallowedElements={hideImages ? ['img'] : undefined} components={components}>
+      {children}
+    </Markdown>
+  );
 }

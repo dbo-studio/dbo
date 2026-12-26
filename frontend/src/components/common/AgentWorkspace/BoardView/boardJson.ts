@@ -21,36 +21,48 @@ const boardFileSchema = v.object({
   name: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
   cards: v.pipe(
     v.array(
-      v.object({
-        width: v.picklist([1, 2]),
-        x: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11))),
-        y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
-        w: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(12))),
-        h: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(24))),
-        question: v.object({
-          name: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
-          sql: v.pipe(v.string(), v.minLength(1), v.maxLength(20000)),
-          database: v.optional(v.string()),
-          schema: v.optional(v.string()),
-          chart: v.object({
-            type: v.picklist(CHART_TYPES),
-            x: v.optional(v.string()),
-            y: v.array(v.string()),
-            stacked: v.optional(v.boolean()),
-            group: v.optional(v.string()),
-            size: v.optional(v.string()),
-            goal: v.optional(v.number()),
-            format: v.optional(v.picklist(['number', 'percent', 'currency'])),
-            decimals: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(12))),
-            currency: v.optional(v.string()),
-            xLabel: v.optional(v.string()),
-            yLabel: v.optional(v.string()),
-            sort: v.optional(v.picklist(['none', 'x', 'y-asc', 'y-desc'])),
-            limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1)))
-          }),
-          params: v.optional(v.record(v.string(), v.string()))
+      v.union([
+        v.object({
+          width: v.picklist([1, 2]),
+          x: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11))),
+          y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+          w: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(12))),
+          h: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(24))),
+
+          kind: v.picklist(['heading', 'markdown']),
+          content: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(20000))
+        }),
+        v.object({
+          width: v.picklist([1, 2]),
+          x: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11))),
+          y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+          w: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(12))),
+          h: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(24))),
+          question: v.object({
+            name: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
+            sql: v.pipe(v.string(), v.minLength(1), v.maxLength(20000)),
+            database: v.optional(v.string()),
+            schema: v.optional(v.string()),
+            chart: v.object({
+              type: v.picklist(CHART_TYPES),
+              x: v.optional(v.string()),
+              y: v.array(v.string()),
+              stacked: v.optional(v.boolean()),
+              group: v.optional(v.string()),
+              size: v.optional(v.string()),
+              goal: v.optional(v.number()),
+              format: v.optional(v.picklist(['number', 'percent', 'currency'])),
+              decimals: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(12))),
+              currency: v.optional(v.string()),
+              xLabel: v.optional(v.string()),
+              yLabel: v.optional(v.string()),
+              sort: v.optional(v.picklist(['none', 'x', 'y-asc', 'y-desc'])),
+              limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1)))
+            }),
+            params: v.optional(v.record(v.string(), v.string()))
+          })
         })
-      })
+      ])
     ),
     v.maxLength(100)
   )
@@ -69,21 +81,34 @@ export function exportBoard(board: DashboardType): void {
       }))
     })),
     name: board.name,
-    cards: board.cards.map(({ width, question, x, y, w, h }) => ({
-      x,
-      y,
-      w,
-      h,
-      width,
-      question: {
-        name: question.name,
-        sql: question.sql,
-        database: question.database,
-        schema: question.schema,
-        chart: question.chart,
-        params: question.params
-      }
-    }))
+    cards: board.cards.map((card) => {
+      if (card.kind)
+        return {
+          kind: card.kind,
+          content: card.content,
+          width: card.width,
+          x: card.x,
+          y: card.y,
+          w: card.w,
+          h: card.h
+        };
+      const { width, question, x, y, w, h } = card;
+      return {
+        x,
+        y,
+        w,
+        h,
+        width,
+        question: {
+          name: question.name,
+          sql: question.sql,
+          database: question.database,
+          schema: question.schema,
+          chart: question.chart,
+          params: question.params
+        }
+      };
+    })
   };
 
   tools.fileDownload(
@@ -108,9 +133,16 @@ export async function importBoard(connectionId: number, text: string): Promise<D
     y = 0,
     bottom = 0;
   for (const [index, card] of file.cards.entries()) {
-    const question = await api.question.createQuestion({ connectionId, ...card.question });
-    board = await api.dashboard.pinToDashboard(board.id, question.id);
-    const pinned = board.cards.find((item) => item.question.id === question.id);
+    let pinned;
+    if ('kind' in card) {
+      const before = new Set(board.cards.map((item) => item.id));
+      board = await api.dashboard.addTextCard(board.id, { kind: card.kind, content: card.content });
+      pinned = board.cards.find((item) => !before.has(item.id));
+    } else {
+      const question = await api.question.createQuestion({ connectionId, ...card.question });
+      board = await api.dashboard.pinToDashboard(board.id, question.id);
+      pinned = board.cards.find((item) => item.question?.id === question.id);
+    }
     if (!pinned) throw new Error('Missing pinned report');
     const w = card.width * 6;
     if (x + w > 12) {

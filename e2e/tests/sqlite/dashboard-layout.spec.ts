@@ -133,10 +133,58 @@ test("resize, move, reload, share, duplicate and open a report", async ({
         await expect(shared.getByTestId("shared-card")).toContainText("7");
         await visitor.close();
       });
+      await test.step("Add a heading, edit a Markdown note and check the public output", async () => {
+        await page.getByTestId("dashboard-edit").click();
+        const add = async (kind: string, content: string) => {
+          await page.getByTestId("add-" + kind).click();
+          await page.getByTestId("board-text-input").fill(content);
+          await page.getByTestId("save-board-text").click();
+          await expect(page.getByTestId("board-text-input")).toHaveCount(0);
+        };
+        await add("heading", "Planning");
+        await add("markdown", "Initial note");
+        const note = card.filter({ hasText: "Initial note" });
+        await note.getByTestId("board-edit-text").click();
+        await page
+          .getByTestId("board-text-input")
+          .fill(
+            "**Completed** [docs](https://example.org/docs) [unsafe](javascript:alert(1)) <script>alert(1)</script> ![tracking](https://example.org/pixel.png)",
+          );
+        await page.getByTestId("save-board-text").click();
+        await expect(page.getByTestId("board-text-input")).toHaveCount(0);
+        await expect(
+          grid.getByRole("heading", { name: "Planning" }),
+        ).toBeVisible();
+        await expect(grid.locator("strong")).toHaveText("Completed");
+        const share = await page.request.post(
+          `/api/dashboards/${board}/shares`,
+          { data: {} },
+        );
+        const token = (await share.json()).data.token;
+        const visitor = await browser.newPage();
+        try {
+          await visitor.goto(new URL(`/share/${token}`, page.url()).href);
+          const publicBoard = visitor.getByTestId("dashboard-grid");
+          await expect(
+            publicBoard.getByRole("heading", { name: "Planning" }),
+          ).toBeVisible();
+          await expect(publicBoard.locator("strong")).toHaveText("Completed");
+          await expect(
+            publicBoard.getByRole("link", { name: "docs" }),
+          ).toHaveAttribute("href", "https://example.org/docs");
+          await expect(
+            publicBoard.locator("script, img, a[href^='javascript:']"),
+          ).toHaveCount(0);
+        } finally {
+          await visitor.close();
+        }
+        await page.getByTestId("dashboard-edit").click();
+      });
+
       await test.step("Duplicate the card and open its source report", async () => {
         await page.getByTestId("dashboard-edit").click();
-        await card.getByTestId("board-duplicate-card").click();
-        await expect(card).toHaveCount(2);
+        await card.first().getByTestId("board-duplicate-card").click();
+        await expect(card).toHaveCount(4);
         await card.last().getByTestId("board-open-report").click();
         await expect(page.getByTestId("ai-report-title")).toHaveValue(
           reportName,

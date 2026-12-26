@@ -500,8 +500,11 @@ func (s *AiServiceImpl) listReports(ctx context.Context, toolCtx serviceDbtools.
 
 	for _, item := range boards {
 		names := []string{}
+
 		for _, card := range item.Cards {
-			names = append(names, card.Question.Name)
+			if card.Question != nil {
+				names = append(names, card.Question.Name)
+			}
 		}
 
 		out.Boards = append(out.Boards, board{Name: item.Name, Reports: names})
@@ -685,7 +688,9 @@ func (s *AiServiceImpl) unpinReport(ctx context.Context, rawArgs string, toolCtx
 		return "", err
 	}
 
-	card, found := lo.Find(board.Cards, func(item dto.DashboardCardResponse) bool { return item.Question.ID == args.ReportID })
+	card, found := lo.Find(board.Cards, func(item dto.DashboardCardResponse) bool {
+		return item.Question != nil && item.Question.ID == args.ReportID
+	})
 	if !found {
 		return "", fmt.Errorf("report %d is not on the board %q", args.ReportID, board.Name)
 	}

@@ -113,7 +113,7 @@ export default function FilterEditor({ board, onClose, onSave }: Props): JSX.Ele
               return (
                 <FormControlLabel
                   key={card.id + ':' + param.name}
-                  label={card.question.name + ' · ' + param.name}
+                  label={card.question?.name + ' · ' + param.name}
                   control={
                     <Checkbox
                       disabled={busy || (!!param.type && param.type !== 'text' && param.type !== filter.type)}

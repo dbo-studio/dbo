@@ -374,7 +374,7 @@ test.describe("Boards in the sidebar", () => {
         await page.reload();
         await tree.waitForTreeLoad();
         await boards.openItem(boardName);
-        const card = page.getByTestId("ai-board-card");
+        const card = page.getByTestId("ai-board-card").filter({has:page.getByTestId("board-open-report")});
         await expect(card.getByTestId("ai-board-card-updated")).toBeVisible();
 
         await test.step("A card downloads as CSV and PNG", async () => {
@@ -387,6 +387,13 @@ test.describe("Boards in the sidebar", () => {
           const png = page.waitForEvent("download");
           await card.getByTestId("ai-board-card-png").click();
           expect((await png).suggestedFilename()).toBe(`${reportName}.png`);
+        });
+
+        await test.step("Include a note in the exported dashboard", async () => {
+          const response = await page.request.post(`/api/dashboards/${board}/cards`, {
+            data: { kind:"markdown", content:"**Source**: daily report" },
+          });
+          expect(response.ok()).toBeTruthy();
         });
 
         await test.step("The auto-refresh choice is kept per board", async () => {
@@ -407,7 +414,7 @@ test.describe("Boards in the sidebar", () => {
           expect(JSON.parse(text)).toMatchObject({
             version: 1,
             name: boardName,
-            cards: [{ x:2, y:4, w:9, h:6, width: 2, question: { name: reportName, sql: "SELECT {{title}} AS label, 7 AS v" } }],
+            cards: [{ x:2, y:4, w:9, h:6, width: 2, question: { name: reportName, sql: "SELECT {{title}} AS label, 7 AS v" } }, {kind:"markdown",content:"**Source**: daily report"}],
           });
           return text;
         });
@@ -427,6 +434,9 @@ test.describe("Boards in the sidebar", () => {
           expect(file.cards[0]).toMatchObject({ x:2, y:4, w:9, h:6 });
           expect(file.cards[0].question.chart).toMatchObject(settings);
           expect(file.filters).toEqual([fileFilter]);
+          expect(file.cards[1]).toMatchObject({kind:"markdown", content:"**Source**: daily report"});
+          expect(file.cards[1]).not.toHaveProperty("question");
+          await expect(page.getByTestId("board-text").locator("strong")).toHaveText("Source");
           await page.getByTestId("param-category").fill("imported");
           await page.getByTestId("param-category").press("Enter");
           await expect(card.getByTestId("ai-chart")).toContainText("imported");

@@ -21,7 +21,9 @@ type DashboardCard struct {
 	X, Y, W, H  int
 	ID          uint     `gorm:"primaryKey,autoIncrement"`
 	DashboardID uint     `gorm:"index;not null"`
-	QuestionID  uint     `gorm:"index;not null"`
+	QuestionID  uint     `gorm:"index;default:null"`
+	Kind        string   `gorm:"not null;default:''"`
+	Content     string   `gorm:"not null;default:''"`
 	Position    int      `gorm:"not null"`
 	Width       int      `gorm:"not null;default:1"`
 	Question    Question `gorm:"foreignKey:QuestionID"`

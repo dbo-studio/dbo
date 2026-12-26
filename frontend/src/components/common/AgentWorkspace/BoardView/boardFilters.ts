@@ -1,13 +1,15 @@
-import type { DashboardType, DashboardCardType, DashboardFilter, FilterTarget } from '@/api/dashboard/types';
+import type { DashboardType, ReportCardType, DashboardFilter, FilterTarget } from '@/api/dashboard/types';
 import { questionParams } from '@/core/charts/chartSpec';
 
 export const filterTargets = (board: DashboardType) =>
   board.cards.flatMap((card) =>
-    questionParams(card.question.sql).map((param) => ({
-      card,
-      param,
-      target: { cardId: card.id, param: param.name }
-    }))
+    !card.question
+      ? []
+      : questionParams(card.question.sql).map((param) => ({
+          card,
+          param,
+          target: { cardId: card.id, param: param.name }
+        }))
   );
 
 export const sameTarget = (a: FilterTarget, b: FilterTarget): boolean => a.cardId === b.cardId && a.param === b.param;
@@ -31,7 +33,7 @@ export function boardFilters(board: DashboardType): DashboardFilter[] {
   return [...inferred.values()];
 }
 
-export function cardFilters(card: DashboardCardType, definitions: DashboardFilter[], values: Record<string, string>) {
+export function cardFilters(card: ReportCardType, definitions: DashboardFilter[], values: Record<string, string>) {
   const params = { ...card.question.params };
   const required: string[] = [];
   for (const filter of definitions) {
