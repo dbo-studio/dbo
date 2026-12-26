@@ -32,9 +32,11 @@ const EMPTY_AUTOCOMPLETE = { databases: [], views: [], schemas: [], tables: [], 
 /** The canvas's Report tab: the agent's chart large, with its SQL, type and axes editable, like a Metabase question. */
 export default function ReportEditor({
   report,
+  onCreated,
   scope
 }: {
   report: ChartReport;
+  onCreated?: (saved: ChartReport) => void;
   /** Database and schema to run in. The workstation omits it and follows the chat's context. */
   scope?: { database?: string; schema?: string };
 }): JSX.Element {
@@ -70,7 +72,11 @@ export default function ReportEditor({
     enabled: !!connectionId
   });
 
-  const { mutate: save, isPending: saving } = useSaveReport();
+  const { mutate: save, isPending: saving } = useSaveReport(scope);
+  const handleSaved = (saved: ChartReport): void => {
+    setEdited(saved);
+    if (!report.questionId) onCreated?.(saved);
+  };
   const runControllerRef = useRef<AbortController | null>(null);
   const {
     mutate: run,
@@ -183,15 +189,15 @@ export default function ReportEditor({
           {can(PERM.boardsReports) && (
             <Button
               variant='outlined'
-              disabled={saving || !edited.title.trim()}
-              onClick={() => save({ ...edited, sql, params }, { onSuccess: (saved) => setEdited(saved) })}
+              disabled={saving || !edited.title.trim() || !sql.trim()}
+              onClick={() => save({ ...edited, sql, params }, { onSuccess: handleSaved })}
               data-testid='ai-report-save-canvas'
             >
               {locales.ai_report_save}
             </Button>
           )}
           {can(PERM.boardsReports) && can(PERM.boardsDashboards) && (
-            <PinReportButton report={{ ...edited, sql, params }} onSaved={setEdited} />
+            <PinReportButton scope={scope} report={{ ...edited, sql, params }} onSaved={handleSaved} />
           )}
         </Stack>
       </ToolbarStyled>

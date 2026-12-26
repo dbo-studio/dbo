@@ -1,3 +1,4 @@
+import { SqlEditorPage } from "../../pages/SqlEditorPage";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { getDbConfig } from "../../fixtures/dbConfigs";
@@ -105,8 +106,14 @@ test.describe("Boards in the sidebar", () => {
 
         const name = `Signups ${suffix}`;
 
+        const creates: string[] = [];
+        page.on("request", request => {
+          if (request.method() === "POST" && new URL(request.url()).pathname === "/api/questions") creates.push(request.url());
+        });
         await test.step("New report from the Boards view opens its editor", async () => {
           await boards.newReport();
+          await expect(page.getByTestId("ai-report-title")).toBeVisible();
+          expect(creates).toHaveLength(0);
           await expect(page.getByTestId("question-tab")).toBeVisible();
           await expect(page.getByTestId("ai-report-editor")).toBeVisible();
         });
@@ -119,6 +126,7 @@ test.describe("Boards in the sidebar", () => {
           await page.getByTestId("ai-report-save-canvas").click();
           await boards.open();
           await expect(boards.item(name)).toBeVisible();
+          expect(creates).toHaveLength(1);
         });
 
         await test.step("Saved changes survive a reload", async () => {
@@ -135,6 +143,17 @@ test.describe("Boards in the sidebar", () => {
           await expect(boards.item(name)).toHaveCount(0);
           await expect(page.getByTestId("question-tab")).toHaveCount(0);
         });
+        await test.step("Save as report previews the editor SQL without creating a record", async () => {
+          const editor = new SqlEditorPage(page);
+          await editor.open();
+          await editor.typeQuery("SELECT 321 AS total");
+          const action = page.getByTestId("save-as-report");
+          if (!(await action.isVisible())) await page.getByTestId("editor-more-actions").click();
+          await action.click();
+          await expect(page.getByTestId("question-tab").getByTestId("ai-chart")).toContainText("321");
+          expect(creates).toHaveLength(1);
+        });
+
       });
     } finally {
       removeSqliteDbFile(dbPath);

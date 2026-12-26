@@ -225,7 +225,11 @@ export const createTabSettingSlice: StateCreator<
 
     return get().handleAddNewTab(tabs, newTab) as DashboardTabType;
   },
-  addQuestionTab: (question: { id: number; name: string }): QuestionTabType => {
+  addQuestionTab: (
+    question: { name: string } & (
+      { id: number; draft?: never } | { id?: never; draft: NonNullable<QuestionTabType['draft']> }
+    )
+  ): QuestionTabType => {
     const currentConnectionId = useConnectionStore.getState().currentConnectionId;
     if (!currentConnectionId) {
       throw new Error('No current connection id');
@@ -235,6 +239,7 @@ export const createTabSettingSlice: StateCreator<
     const findTab = tabs.find(
       (tab) =>
         tab.mode === TabMode.Question &&
+        question.id !== undefined &&
         tab.questionId === question.id &&
         matchConnectionId(tab.connectionId, currentConnectionId)
     );
@@ -247,7 +252,8 @@ export const createTabSettingSlice: StateCreator<
     const newTab: QuestionTabType = {
       id: tools.uuid(),
       connectionId: currentConnectionId,
-      nodeId: `question:${question.id}`,
+      nodeId: `question:${question.id ?? tools.uuid()}`,
+      draft: question.draft,
       name: question.name,
       mode: TabMode.Question,
       questionId: question.id
