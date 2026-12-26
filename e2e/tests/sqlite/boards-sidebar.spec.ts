@@ -317,7 +317,18 @@ test.describe("Boards in the sidebar", () => {
         const pinned = (
           await (await page.request.post(`/api/dashboards/${board}/cards`, { data: { questionId: question } })).json()
         ).data.cards[0].id;
-        await page.request.patch(`/api/dashboards/${board}/cards/${pinned}`, { data: { width: 2 } });
+        await test.step("Persist a bounded grid layout and reject stale or invalid requests", async () => {
+          const cell = { id: pinned, x: 2, y: 4, w: 9, h: 6 };
+          const put = (cards: typeof cell[]) => page.request.put(`/api/dashboards/${board}/layout`, { data: { cards } });
+          const saved = await put([cell]);
+          expect(saved.ok()).toBeTruthy();
+          expect((await saved.json()).data.cards[0]).toMatchObject({ ...cell, position: 0, width: 2 });
+          for (const cards of [[], [cell, cell], [{ ...cell, id: pinned + 1 }], [{ ...cell, x: 4 }], [{ ...cell, h: 1 }]]) {
+            expect((await put(cards)).status()).toBe(400);
+          }
+          const boards = (await (await page.request.get(`/api/dashboards?connectionId=${connectionId}`)).json()).data;
+          expect(boards.find((item: {id:number}) => item.id === board).cards[0]).toMatchObject(cell);
+        });
 
         await page.reload();
         await tree.waitForTreeLoad();

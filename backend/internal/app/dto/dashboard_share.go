@@ -67,6 +67,11 @@ type (
 
 	// PublicCardResponse is one report of a shared dashboard: its name, chart and rows, never its SQL.
 	PublicCardResponse struct {
+		X int `json:"x"`
+		Y int `json:"y"`
+		W int `json:"w"`
+		H int `json:"h"`
+
 		ID     uint          `json:"id"`
 		Name   string        `json:"name"`
 		Width  int           `json:"width"`

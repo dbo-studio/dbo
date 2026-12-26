@@ -87,10 +87,33 @@ func (r DashboardRepoImpl) AddCard(ctx context.Context, card *model.DashboardCar
 	return r.db.WithContext(ctx).Create(card).Error
 }
 
-func (r DashboardRepoImpl) SaveCard(ctx context.Context, card *model.DashboardCard) error {
-	return r.db.WithContext(ctx).Model(card).Select("width", "position").Updates(card).Error
-}
-
 func (r DashboardRepoImpl) DeleteCard(ctx context.Context, card *model.DashboardCard) error {
 	return r.db.WithContext(ctx).Delete(card).Error
+}
+
+// SaveLayout verifies board membership in the same transaction as the writes.
+func (r DashboardRepoImpl) SaveLayout(ctx context.Context, id uint, cards []model.DashboardCard) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&model.DashboardCard{}).Where("dashboard_id = ?", id).Count(&count).Error; err != nil {
+			return err
+		}
+
+		if count != int64(len(cards)) {
+			return gorm.ErrRecordNotFound
+		}
+
+		for i := range cards {
+			result := tx.Model(&cards[i]).Where("dashboard_id = ?", id).Select("width", "position", "x", "y", "w", "h").Updates(&cards[i])
+			if result.Error != nil {
+				return result.Error
+			}
+
+			if result.RowsAffected != 1 {
+				return gorm.ErrRecordNotFound
+			}
+		}
+
+		return nil
+	})
 }

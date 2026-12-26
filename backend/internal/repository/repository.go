@@ -196,7 +196,7 @@ type IDashboardRepo interface {
 	Rename(ctx context.Context, dashboard *model.Dashboard) error
 	Delete(ctx context.Context, dashboard *model.Dashboard) error
 	AddCard(ctx context.Context, card *model.DashboardCard) error
-	SaveCard(ctx context.Context, card *model.DashboardCard) error
+	SaveLayout(ctx context.Context, id uint, cards []model.DashboardCard) error
 	DeleteCard(ctx context.Context, card *model.DashboardCard) error
 }
 

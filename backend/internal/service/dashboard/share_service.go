@@ -517,7 +517,7 @@ func runCards(ctx context.Context, questions serviceQuestion.IQuestionService, l
 	for i := range dashboard.Cards {
 		card := &dashboard.Cards[i]
 		question := serviceQuestion.ToResponse(&card.Question)
-		out := dto.PublicCardResponse{ID: card.ID, Name: question.Name, Width: card.Width, Chart: question.Chart}
+		out := dto.PublicCardResponse{ID: card.ID, Name: question.Name, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Chart: question.Chart}
 
 		result, err := questions.Run(ctx, card.QuestionID, mergeParams(question.Params, overrides))
 		if err != nil {

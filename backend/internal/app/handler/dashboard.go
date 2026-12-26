@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	serviceDashboard "github.com/dbo-studio/dbo/internal/service/dashboard"
 	"github.com/dbo-studio/dbo/pkg/apperror"
@@ -108,6 +109,21 @@ func (h DashboardHandler) UpdateCard(c fiber.Ctx) error {
 	}
 
 	item, err := h.dashboardService.UpdateCard(c, fiber.Params[uint](c, "id"), fiber.Params[uint](c, "cardId"), req)
+
+	return h.send(c, item, err)
+}
+
+func (h DashboardHandler) UpdateLayout(c fiber.Ctx) error {
+	req := new(dto.DashboardLayoutRequest)
+	if err := c.Bind().Body(req); err != nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	if req.Cards == nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(errors.New("cards required"))).Send(c)
+	}
+
+	item, err := h.dashboardService.UpdateLayout(c, fiber.Params[uint](c, "id"), req)
 
 	return h.send(c, item, err)
 }

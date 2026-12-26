@@ -3,6 +3,17 @@ package dto
 import "github.com/invopop/validation"
 
 type (
+	DashboardLayoutRequest struct {
+		Cards []DashboardPlacement `json:"cards"`
+	}
+	DashboardPlacement struct {
+		ID uint `json:"id"`
+		X  int  `json:"x"`
+		Y  int  `json:"y"`
+		W  int  `json:"w"`
+		H  int  `json:"h"`
+	}
+
 	DashboardListRequest struct {
 		ConnectionID int32 `query:"connectionId"`
 	}
@@ -30,6 +41,11 @@ type (
 	}
 
 	DashboardCardResponse struct {
+		X int `json:"x"`
+		Y int `json:"y"`
+		W int `json:"w"`
+		H int `json:"h"`
+
 		ID       uint             `json:"id"`
 		Position int              `json:"position"`
 		Width    int              `json:"width"`

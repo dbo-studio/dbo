@@ -5,6 +5,8 @@ import (
 	"errors"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/permission"
+	"gorm.io/gorm"
+	"sort"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
@@ -29,6 +31,7 @@ type IDashboardService interface {
 	Duplicate(ctx context.Context, id uint) (*dto.DashboardResponse, error)
 	Delete(ctx context.Context, id uint) error
 	ReorderCards(ctx context.Context, id uint, req *dto.DashboardCardOrderRequest) (*dto.DashboardResponse, error)
+	UpdateLayout(ctx context.Context, id uint, req *dto.DashboardLayoutRequest) (*dto.DashboardResponse, error)
 	Pin(ctx context.Context, id uint, req *dto.DashboardPinRequest) (*dto.DashboardResponse, error)
 	// PinByName pins a report to the board of that name on the report's connection, creating the board when needed.
 	PinByName(ctx context.Context, name string, questionID uint) (*dto.DashboardResponse, error)
@@ -154,7 +157,7 @@ func (s IDashboardServiceImpl) Duplicate(ctx context.Context, id uint) (*dto.Das
 	}
 
 	for _, card := range source.Cards {
-		next := &model.DashboardCard{DashboardID: copied.ID, QuestionID: card.QuestionID, Position: card.Position, Width: card.Width}
+		next := &model.DashboardCard{DashboardID: copied.ID, QuestionID: card.QuestionID, X: card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position, Width: card.Width}
 		if err := s.dashboardRepo.AddCard(ctx, next); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}
@@ -206,7 +209,12 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 		position = dashboard.Cards[len(dashboard.Cards)-1].Position + 1
 	}
 
-	card := &model.DashboardCard{DashboardID: dashboard.ID, QuestionID: question.ID, Position: position, Width: 1}
+	bottom := 0
+	for _, existing := range dashboard.Cards {
+		bottom = max(bottom, existing.Y+existing.H)
+	}
+
+	card := &model.DashboardCard{Y: bottom, W: 6, H: 4, DashboardID: dashboard.ID, QuestionID: question.ID, Position: position, Width: 1}
 	if err := s.dashboardRepo.AddCard(ctx, card); err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
@@ -256,13 +264,98 @@ func (s IDashboardServiceImpl) UpdateCard(ctx context.Context, id, cardID uint, 
 		return nil, err
 	}
 
-	card, err := s.card(ctx, id, cardID)
+	dashboard, err := s.find(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	card.Width = req.Width
-	if err := s.dashboardRepo.SaveCard(ctx, card); err != nil {
+	for i := range dashboard.Cards {
+		if dashboard.Cards[i].ID == cardID {
+			dashboard.Cards[i].Width = req.Width
+			return s.saveLegacyOrder(ctx, dashboard)
+		}
+	}
+
+	return nil, apperror.NotFound(errCardNotFound)
+}
+
+// Older clients describe rows by order and half/full width. Repack on legacy edits only.
+func (s IDashboardServiceImpl) saveLegacyOrder(ctx context.Context, dashboard *model.Dashboard) (*dto.DashboardResponse, error) {
+	x, y, bottom := 0, 0, 0
+
+	for i := range dashboard.Cards {
+		card := &dashboard.Cards[i]
+		card.Position = i
+		card.W = card.Width * 6
+
+		if x+card.W > 12 {
+			x, y = 0, bottom
+		}
+
+		card.X, card.Y = x, y
+		x += card.W
+		bottom = max(bottom, y+card.H)
+	}
+
+	if err := s.dashboardRepo.SaveLayout(ctx, dashboard.ID, dashboard.Cards); err != nil {
+		return nil, apperror.InternalServerError(err)
+	}
+
+	return s.reload(ctx, dashboard.ID)
+}
+
+func (s IDashboardServiceImpl) UpdateLayout(ctx context.Context, id uint, req *dto.DashboardLayoutRequest) (*dto.DashboardResponse, error) {
+	if err := helper.RequirePermission(ctx, permission.BoardsDashboards); err != nil {
+		return nil, err
+	}
+
+	dashboard, err := s.find(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	remaining := lo.KeyBy(dashboard.Cards, func(card model.DashboardCard) uint { return card.ID })
+	if len(remaining) != len(req.Cards) {
+		return nil, apperror.BadRequest(errCardOrder)
+	}
+
+	sort.SliceStable(req.Cards, func(i, j int) bool {
+		a, b := req.Cards[i], req.Cards[j]
+		if a.Y != b.Y {
+			return a.Y < b.Y
+		}
+
+		return a.X < b.X
+	})
+
+	for i, place := range req.Cards {
+		card, ok := remaining[place.ID]
+		if !ok {
+			return nil, apperror.BadRequest(errCardOrder)
+		}
+
+		delete(remaining, place.ID)
+
+		if place.W < 1 || place.W > 12 || place.H < 2 || place.H > 24 || place.X < 0 || place.X > 12-place.W || place.Y < 0 || place.Y > int(^uint(0)>>1)-place.H {
+			return nil, apperror.BadRequest(errors.New("invalid card bounds"))
+		}
+
+		card.X, card.Y, card.W, card.H = place.X, place.Y, place.W, place.H
+		card.Position = i
+
+		card.Width = 1
+		if card.W > 6 {
+			card.Width = 2
+		}
+
+		dashboard.Cards[i] = card
+	}
+
+	if err := s.dashboardRepo.SaveLayout(ctx, id, dashboard.Cards); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperror.BadRequest(errCardOrder)
+		}
+
 		return nil, apperror.InternalServerError(err)
 	}
 
@@ -291,13 +384,10 @@ func (s IDashboardServiceImpl) ReorderCards(ctx context.Context, id uint, req *d
 			return nil, apperror.BadRequest(errCardOrder)
 		}
 
-		card.Position = position
-		if err := s.dashboardRepo.SaveCard(ctx, &card); err != nil {
-			return nil, apperror.InternalServerError(err)
-		}
+		dashboard.Cards[position] = card
 	}
 
-	return s.reload(ctx, id)
+	return s.saveLegacyOrder(ctx, dashboard)
 }
 
 func (s IDashboardServiceImpl) Unpin(ctx context.Context, id, cardID uint) (*dto.DashboardResponse, error) {
@@ -324,8 +414,8 @@ func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 		Name:         dashboard.Name,
 		Cards: lo.Map(dashboard.Cards, func(card model.DashboardCard, _ int) dto.DashboardCardResponse {
 			return dto.DashboardCardResponse{
-				ID:       card.ID,
-				Position: card.Position,
+				ID: card.ID,
+				X:  card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position,
 				Width:    card.Width,
 				Question: serviceQuestion.ToResponse(&card.Question),
 			}
