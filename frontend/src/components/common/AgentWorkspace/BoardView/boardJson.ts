@@ -12,6 +12,10 @@ const boardFileSchema = v.object({
     v.array(
       v.object({
         width: v.picklist([1, 2]),
+        x: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11))),
+        y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+        w: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(12))),
+        h: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(24))),
         question: v.object({
           name: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
           sql: v.pipe(v.string(), v.minLength(1), v.maxLength(20000)),
@@ -47,7 +51,11 @@ export function exportBoard(board: DashboardType): void {
   const file: BoardFile = {
     version: 1,
     name: board.name,
-    cards: board.cards.map(({ width, question }) => ({
+    cards: board.cards.map(({ width, question, x, y, w, h }) => ({
+      x,
+      y,
+      w,
+      h,
       width,
       question: {
         name: question.name,
@@ -69,16 +77,30 @@ export function exportBoard(board: DashboardType): void {
 /** Recreates a board file on a connection: each card's report is saved anew, then pinned in order. */
 export async function importBoard(connectionId: number, text: string): Promise<DashboardType> {
   const file = v.parse(boardFileSchema, JSON.parse(text));
+  const cells = file.cards.map(({ x, y, w, h }) => {
+    if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
+    if (x + w > 12) throw new Error('Invalid card layout');
+    return { x, y, w, h };
+  });
   let board = await api.dashboard.createDashboard(connectionId, file.name);
-
-  for (const card of file.cards) {
+  const layout = [];
+  let x = 0,
+    y = 0,
+    bottom = 0;
+  for (const [index, card] of file.cards.entries()) {
     const question = await api.question.createQuestion({ connectionId, ...card.question });
     board = await api.dashboard.pinToDashboard(board.id, question.id);
-    if (card.width === 2) {
-      const pinned = board.cards.find((item) => item.question.id === question.id);
-      if (pinned) board = await api.dashboard.resizeCard(board.id, pinned.id, 2);
+    const pinned = board.cards.find((item) => item.question.id === question.id);
+    if (!pinned) throw new Error('Missing pinned report');
+    const w = card.width * 6;
+    if (x + w > 12) {
+      x = 0;
+      y = bottom;
     }
+    const cell = cells[index] ?? { x, y, w, h: 4 };
+    layout.push({ id: pinned.id, ...cell });
+    x = cell.x + cell.w;
+    bottom = Math.max(bottom, cell.y + cell.h);
   }
-
-  return board;
+  return layout.length ? api.dashboard.updateLayout(board.id, layout) : board;
 }

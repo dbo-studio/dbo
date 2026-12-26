@@ -1,3 +1,4 @@
+import { plotHeight } from '@/components/common/AgentWorkspace/BoardView/BoardGrid';
 import type { PublicCardType } from '@/api/dashboard/types';
 import ChartView from '@/components/common/ChartView/ChartView';
 import { variables } from '@/core/theme/variables';
@@ -13,7 +14,8 @@ export default function SharedCard({ card }: { card: PublicCardType }): JSX.Elem
       data-testid='shared-card'
       data-width={card.width}
       sx={{
-        gridColumn: card.width === 2 ? 'span 2' : 'span 1',
+        height: '100%',
+        overflow: 'auto',
         border: 1,
         borderColor: 'divider',
         borderRadius: variables.radius.small,
@@ -30,7 +32,7 @@ export default function SharedCard({ card }: { card: PublicCardType }): JSX.Elem
           {card.error}
         </Typography>
       ) : (
-        <ChartView rows={rows} columns={columns} spec={card.chart} height={220} />
+        <ChartView rows={rows} columns={columns} spec={card.chart} height={plotHeight(card.h)} />
       )}
     </Box>
   );

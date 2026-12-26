@@ -366,7 +366,7 @@ test.describe("Boards in the sidebar", () => {
           expect(JSON.parse(text)).toMatchObject({
             version: 1,
             name: boardName,
-            cards: [{ width: 2, question: { name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v" } }],
+            cards: [{ x:2, y:4, w:9, h:6, width: 2, question: { name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v" } }],
           });
           return text;
         });
@@ -383,6 +383,7 @@ test.describe("Boards in the sidebar", () => {
           const again = page.waitForEvent("download");
           await page.getByTestId("dashboard-export").click();
           const file = JSON.parse(readFileSync(await (await again).path(), "utf8"));
+          expect(file.cards[0]).toMatchObject({ x:2, y:4, w:9, h:6 });
           expect(file.cards[0].question.chart).toMatchObject(settings);
         });
       });

@@ -1,3 +1,4 @@
+import BoardGrid from '@/components/common/AgentWorkspace/BoardView/BoardGrid';
 import api from '@/api';
 import EmptyState from '@/components/base/EmptyState/EmptyState';
 import FieldInput from '@/components/base/FieldInput/FieldInput';
@@ -115,11 +116,7 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
           {locales.ai_boards_empty}
         </Typography>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-          {data.cards.map((card) => (
-            <SharedCard key={card.id} card={card} />
-          ))}
-        </Box>
+        <BoardGrid cards={data.cards}>{(card) => <SharedCard card={card} />}</BoardGrid>
       )}
     </Box>
   );

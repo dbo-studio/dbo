@@ -41,6 +41,9 @@ export const unpinCard = async (id: number, cardId: number): Promise<DashboardTy
   (await api.delete<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`)).data.data;
 
 /** Saves the card order; `cardIds` must list every card of the board. */
+export const updateLayout = async (id: number, cards: import('./types').CardLayout[]): Promise<DashboardType> =>
+  (await api.put<{ data: DashboardType }>(`/dashboards/${id}/layout`, { cards })).data.data;
+
 export const reorderCards = async (id: number, cardIds: number[]): Promise<DashboardType> =>
   (await api.put<{ data: DashboardType }>(`/dashboards/${id}/cards/order`, { cardIds })).data.data;
 

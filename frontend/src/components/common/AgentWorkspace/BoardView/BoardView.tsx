@@ -1,22 +1,15 @@
 import { useCan } from '@/hooks/useFeaturePermissions';
 import { PERM } from '@/core/auth/permissions';
 import api from '@/api';
-import type { DashboardCardType, DashboardType } from '@/api/dashboard/types';
+import type { DashboardType } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import { questionParams, type QuestionParam } from '@/core/charts/chartSpec';
 import locales from '@/locales';
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent
-} from '@dnd-kit/core';
-import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import BoardGrid from './BoardGrid';
+import { useRef } from 'react';
+import type { CardLayout } from '@/api/dashboard/types';
 import { ToolbarSpacerStyled, ToolbarStyled } from '@/components/base/Toolbar/Toolbar.styled';
 import { IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,7 +21,7 @@ import ParamInput from '../ParamInput/ParamInput';
 import { exportBoard } from './boardJson';
 import AddCard from './AddCard/AddCard';
 import BoardCard from './BoardCard/BoardCard';
-import { BoardCanvasStyled, BoardFiltersStyled, BoardGridStyled, BoardRootStyled } from './BoardView.styled';
+import { BoardCanvasStyled, BoardFiltersStyled, BoardRootStyled } from './BoardView.styled';
 import { useSetBoard } from './useSetBoard';
 
 const REFRESH_OPTIONS: SelectInputOption[] = [
@@ -62,26 +55,34 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const defaults = board.cards.reduce<Record<string, string>>((all, card) => ({ ...all, ...card.question.params }), {});
   const filters = { ...defaults, ...applied };
   const shown = { ...filters, ...draft };
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-  const { mutate: reorder } = useMutation({
-    mutationFn: (cards: DashboardCardType[]) =>
-      api.dashboard.reorderCards(
-        board.id,
-        cards.map((card) => card.id)
-      ),
-    // Show the new order at once; the server's answer replaces it, a failure puts the old one back.
-    onMutate: (cards) => setBoard({ ...board, cards }),
-    onSuccess: setBoard,
-    onError: () => setBoard(board)
-  });
+  const pendingRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const revisionRef = useRef(0);
+  const { mutate: saveLayout } = useMutation({
+    scope: { id: `board-layout-${board.id}` },
+    mutationFn: ({ id, cards }: { id: number; cards: CardLayout[]; revision: number }) =>
+      api.dashboard.updateLayout(id, cards),
+    onSuccess: (saved, request) => {
+      if (request.revision === revisionRef.current) setBoard(saved);
+    },
 
-  const onDragEnd = ({ active, over }: DragEndEvent): void => {
-    if (!over || active.id === over.id) return;
-    const ids = board.cards.map((card) => card.id);
-    reorder(arrayMove(board.cards, ids.indexOf(Number(active.id)), ids.indexOf(Number(over.id))));
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['dashboards', board.connectionId] })
+  });
+  const commit = (layout: CardLayout[]): void => {
+    const byId = new Map(layout.map((item) => [item.id, item]));
+    const cards = board.cards
+      .map((card) => {
+        const cell = byId.get(card.id);
+        if (!cell) return card;
+        return { ...card, ...cell, width: cell.w > 6 ? (2 as const) : (1 as const) };
+      })
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    setBoard({ ...board, cards });
+    clearTimeout(pendingRef.current);
+    const current = ++revisionRef.current;
+    pendingRef.current = setTimeout(() => {
+      pendingRef.current = undefined;
+      saveLayout({ id: board.id, cards: layout, revision: current });
+    }, 250);
   };
 
   return (
@@ -175,22 +176,11 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
             <AddCard board={board} />
           </Stack>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={board.cards.map((card) => card.id)} strategy={rectSortingStrategy}>
-              <BoardGridStyled>
-                {board.cards.map((card) => (
-                  <BoardCard
-                    key={card.id}
-                    board={board}
-                    card={card}
-                    editing={editing}
-                    filters={filters}
-                    refreshMs={refreshMs}
-                  />
-                ))}
-              </BoardGridStyled>
-            </SortableContext>
-          </DndContext>
+          <BoardGrid cards={board.cards} onCommit={editing ? commit : undefined}>
+            {(card) => (
+              <BoardCard board={board} card={card} editing={editing} filters={filters} refreshMs={refreshMs} />
+            )}
+          </BoardGrid>
         )}
       </BoardCanvasStyled>
     </BoardRootStyled>

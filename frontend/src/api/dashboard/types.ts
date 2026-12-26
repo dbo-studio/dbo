@@ -1,8 +1,9 @@
 import type { ChartSpec } from '@/core/charts/chartSpec';
 import type { QuestionResultType, QuestionType } from '../question/types';
 
-export type DashboardCardType = {
-  id: number;
+export type CardLayout = { id: number; x: number; y: number; w: number; h: number };
+
+export type DashboardCardType = CardLayout & {
   position: number;
   /** 1 is half the board, 2 the full row. */
   width: 1 | 2;
@@ -51,8 +52,7 @@ export type UpdateShareRequestType = {
 };
 
 /** One report of a shared board: what to draw and its rows, never its SQL. */
-export type PublicCardType = {
-  id: number;
+export type PublicCardType = CardLayout & {
   name: string;
   width: 1 | 2;
   chart: ChartSpec;

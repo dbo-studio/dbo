@@ -1,3 +1,4 @@
+import { plotHeight } from '../BoardGrid';
 import api from '@/api';
 import type { DashboardCardType, DashboardType } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
@@ -8,8 +9,6 @@ import { tools } from '@/core/utils';
 import locales from '@/locales';
 import { Box, CircularProgress, IconButton, Tooltip, Typography, useTheme } from '@mui/material';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { toPng } from 'html-to-image';
 import { useRef, type JSX } from 'react';
 import { useSetBoard } from '../useSetBoard';
@@ -39,10 +38,6 @@ export default function BoardCard({
   // Without every value the server would only refuse, so the card waits for the filters instead.
   const missing = missingParams(declared, params);
   const setBoard = useSetBoard(board.connectionId);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: card.id,
-    disabled: !editing
-  });
   const { data, error, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ['question-run', card.question.id, params],
     queryFn: () => api.question.runQuestion(card.question.id, params),
@@ -70,22 +65,18 @@ export default function BoardCard({
 
   return (
     <BoardCardRootStyled
-      ref={setNodeRef}
       data-testid='ai-board-card'
       data-width={card.width}
       data-card={card.question.name}
       editing={editing}
-      wide={card.width === 2}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
     >
       <BoardCardHeadStyled>
         {editing && (
           <IconButton
             aria-label={locales.dashboard_card_move}
             sx={{ cursor: 'grab', touchAction: 'none' }}
+            className='board-drag'
             data-testid='ai-board-card-drag'
-            {...attributes}
-            {...listeners}
           >
             <CustomIcon type='grid' size='xs' />
           </IconButton>
@@ -149,7 +140,7 @@ export default function BoardCard({
         </Typography>
       ) : data ? (
         <Box ref={chartRef}>
-          <ChartView rows={data.rows} columns={columns} spec={card.question.chart} height={200} />
+          <ChartView rows={data.rows} columns={columns} spec={card.question.chart} height={plotHeight(card.h)} />
         </Box>
       ) : (
         <CircularProgress aria-label={locales.loading} size={16} />
