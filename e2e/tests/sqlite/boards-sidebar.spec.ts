@@ -234,6 +234,23 @@ test.describe("Boards in the sidebar", () => {
           await expect(cards.nth(2).getByTestId("ai-chart")).toContainText("2");
         });
 
+        await test.step("Keep multiple selections and a relative preset across reload", async () => {
+          await page.getByTestId("param-region").getByRole("combobox").click();
+          await page.getByRole("option", {name:"west",exact:true}).click();
+          const count=page.getByTestId("ai-board-card").nth(2).getByTestId("ai-chart");
+          await expect(count).toContainText("3");
+          await page.getByTestId("param-amount-preset").getByRole("combobox").click();
+          await page.getByRole("option", {name:"Last 7 days",exact:true}).click();
+          await expect.poll(()=>new URL(page.url()).searchParams.get("filter.amount")).toBe("@last7");
+          await page.reload();
+          await tree.waitForTreeLoad();
+          await boards.openItem(boardName);
+          await expect(page.getByTestId("param-amount-preset")).toContainText("Last 7 days");
+          await expect(page.getByTestId("param-region")).toContainText("east");
+          await expect(page.getByTestId("param-region")).toContainText("west");
+          await expect(page.getByTestId("param-n")).toHaveValue("21");
+        });
+
         await test.step("Map one input to two reports and leave the third on its saved defaults", async () => {
           await page.getByTestId("dashboard-edit").click();
           await page.getByTestId("board-edit-filters").click();

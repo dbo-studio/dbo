@@ -8,6 +8,17 @@ import { useQuery } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { isEnter } from '@/core/utils/keyboard';
 
+const selectedFields = (value: string): string[] => {
+  if (!value.startsWith('@in:')) return value ? [value] : [];
+  try {
+    const items: unknown = JSON.parse(value.slice(4));
+    if (Array.isArray(items) && items.every((item) => typeof item === 'string')) return items;
+  } catch {
+    return [];
+  }
+  return [];
+};
+
 type ParamInputProps = {
   param: QuestionParam;
   value: string;
@@ -76,9 +87,29 @@ export default function ParamInput({
       // Without a lookup there is nothing to pick from: the value is typed, empty meaning any.
       if (!lookup) return text({ current: value, set: onChange, label: param.name, id: testId });
 
-      return pick(
-        [{ value: '', label: locales.param_any }, ...(fieldValues ?? []).map((item) => ({ value: item, label: item }))],
-        param.name
+      return (
+        <Box sx={{ minWidth: 180, maxWidth: 420 }}>
+          <SelectInput
+            isMulti
+            testId={testId}
+            emptylabel={param.name}
+            value={selectedFields(value)}
+            options={(fieldValues ?? []).map((item) => ({ value: item, label: item }))}
+            onChange={(options) => {
+              const items = Array.isArray(options)
+                ? options.map((option: SelectInputOption) => String(option.value))
+                : [];
+              const next =
+                items.length === 0
+                  ? ''
+                  : items.length === 1 && items[0] && !items[0].startsWith('@in:')
+                    ? items[0]
+                    : '@in:' + JSON.stringify(items);
+              onChange(next);
+              onCommit(next);
+            }}
+          />
+        </Box>
       );
     case 'boolean':
       return pick(
@@ -89,14 +120,36 @@ export default function ParamInput({
         param.name
       );
     case 'range': {
-      const [low = '', high = ''] = value.split('..');
+      const presets = [
+        { value: '@last7', label: locales.param_last_week },
+        { value: '@last30', label: locales.param_last_month },
+        { value: '@month', label: locales.param_current_month },
+        { value: '@quarter', label: locales.param_last_quarter }
+      ];
+      const relative = presets.some((item) => item.value === value);
+      const [low = '', high = ''] = relative ? [] : value.split('..');
       const join = (nextLow: string, nextHigh: string): void =>
         onChange(nextLow || nextHigh ? `${nextLow}..${nextHigh}` : '');
 
       return (
         <Stack direction='row' spacing={0.5} data-testid={testId}>
-          {text({ current: low, set: (next) => join(next, high), label: `${param.name} ≥`, id: `${testId}-low` })}
-          {text({ current: high, set: (next) => join(low, next), label: `${param.name} ≤`, id: `${testId}-high` })}
+          <SelectInput
+            testId={testId + '-preset'}
+            value={relative ? value : 'custom'}
+            options={[{ value: 'custom', label: locales.param_custom_range }, ...presets]}
+            onChange={(picked) => {
+              const option = (picked as SelectInputOption).value;
+              const next = option === 'custom' ? '' : String(option);
+              onChange(next);
+              onCommit(next);
+            }}
+          />
+          {!relative && (
+            <>
+              {text({ current: low, set: (next) => join(next, high), label: `${param.name} ≥`, id: `${testId}-low` })}
+              {text({ current: high, set: (next) => join(low, next), label: `${param.name} ≤`, id: `${testId}-high` })}
+            </>
+          )}
         </Stack>
       );
     }

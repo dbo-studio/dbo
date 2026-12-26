@@ -238,6 +238,10 @@ test.describe("Dashboard share links", () => {
           await shared.getByTestId("param-n").fill("21");
           await shared.getByTestId("param-n").press("Enter");
           await expect(shared.getByTestId("shared-card").getByTestId("ai-chart")).toContainText("42");
+          await expect.poll(()=>new URL(shared.url()).searchParams.get("filter.n")).toBe("21");
+          await shared.reload();
+          await expect(shared.getByTestId("param-n")).toHaveValue("21");
+          await expect(shared.getByTestId("shared-card").getByTestId("ai-chart")).toContainText("42");
           await shared.close();
         });
 

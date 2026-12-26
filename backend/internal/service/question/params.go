@@ -1,11 +1,13 @@
 package serviceQuestion
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/samber/lo"
 )
@@ -91,6 +93,55 @@ func (b *bound) scalar(value string) any {
 	return value
 }
 
+// Date presets travel as names so a scheduled report resolves them again on each run.
+// The range includes today, using the server's UTC calendar rather than the viewer's clock.
+func dateBounds(value string, today time.Time) (string, string, error) {
+	year, month, _ := today.Date()
+	first := time.Date(year, month, 1, 0, 0, 0, 0, today.Location())
+
+	var start, end time.Time
+
+	switch value {
+	case "@last7":
+		start, end = today.AddDate(0, 0, -6), today
+	case "@last30":
+		start, end = today.AddDate(0, 0, -29), today
+	case "@month":
+		start, end = first, first.AddDate(0, 1, -1)
+	case "@quarter":
+		quarter := first.AddDate(0, -(int(month)-1)%3, 0)
+		start, end = quarter.AddDate(0, -3, 0), quarter.AddDate(0, 0, -1)
+	default:
+		return "", "", errors.New("unknown date preset")
+	}
+
+	return start.Format(time.DateOnly), end.Format(time.DateOnly), nil
+}
+
+// Keep single selections compatible with saved scalar values. The list is data, never SQL.
+func (b *bound) fieldFilter(field, value string) (string, error) {
+	payload, multi := strings.CutPrefix(value, "@in:")
+	if !multi {
+		return field + " = " + b.add(b.scalar(value), ""), nil
+	}
+
+	var items []string
+	if err := json.Unmarshal([]byte(payload), &items); err != nil || len(items) == 0 || len(items) > 500 {
+		return "", errors.New("select between 1 and 500 field values")
+	}
+
+	placeholders := make([]string, 0, len(items))
+	for _, item := range items {
+		if strings.ContainsRune(item, 0) {
+			return "", errors.New("invalid field value")
+		}
+
+		placeholders = append(placeholders, b.add(b.scalar(item), ""))
+	}
+
+	return field + " IN (" + strings.Join(placeholders, ", ") + ")", nil
+}
+
 func (b *bound) param(kind, field, value string) (string, error) {
 	switch kind {
 	case "":
@@ -119,6 +170,15 @@ func (b *bound) param(kind, field, value string) (string, error) {
 
 		return "", fmt.Errorf("%q is not true or false", value)
 	case "range":
+		if strings.HasPrefix(value, "@") {
+			low, high, err := dateBounds(value, time.Now().UTC())
+			if err != nil {
+				return "", err
+			}
+
+			return b.add(low, "date") + " AND " + b.add(high, "date"), nil
+		}
+
 		low, high, found := strings.Cut(value, "..")
 		if !found || low == "" || high == "" {
 			return "", fmt.Errorf("%q is not a range (low..high)", value)
@@ -126,7 +186,7 @@ func (b *bound) param(kind, field, value string) (string, error) {
 
 		return b.add(b.scalar(low), "") + " AND " + b.add(b.scalar(high), ""), nil
 	case "field":
-		return field + " = " + b.add(b.scalar(value), ""), nil
+		return b.fieldFilter(field, value)
 	}
 
 	return "", fmt.Errorf("unknown filter type %q", kind)

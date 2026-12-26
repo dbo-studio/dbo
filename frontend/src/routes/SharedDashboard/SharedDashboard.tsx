@@ -1,3 +1,4 @@
+import { useDashboardParams } from '@/components/common/AgentWorkspace/BoardView/useDashboardParams';
 import BoardGrid from '@/components/common/AgentWorkspace/BoardView/BoardGrid';
 import api from '@/api';
 import EmptyState from '@/components/base/EmptyState/EmptyState';
@@ -18,9 +19,7 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
   // The password lives for this tab only, so a reload does not ask again but a new tab does.
   const [password, setPassword] = useState(() => sessionStorage.getItem(PASSWORD_KEY(token)) ?? '');
   const [typed, setTyped] = useState('');
-  // What the viewer has applied; the page starts from each report's saved values (none sent).
-  const [applied, setApplied] = useState<Record<string, string> | undefined>(undefined);
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  const { draft, setDraft, applied, apply } = useDashboardParams();
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['shared-dashboard', token, password, applied],
     queryFn: () => api.dashboard.viewSharedDashboard(token, password || undefined, applied),
@@ -99,12 +98,7 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
               param={{ name: filter.name, type: filter.type === 'text' ? '' : (filter.type as QuestionParam['type']) }}
               value={draft[filter.name] ?? applied?.[filter.name] ?? filter.value}
               onChange={(value) => setDraft((current) => ({ ...current, [filter.name]: value }))}
-              onCommit={(value) =>
-                setApplied((current) => ({
-                  ...Object.fromEntries(data.filters.map((item) => [item.name, current?.[item.name] ?? item.value])),
-                  [filter.name]: value
-                }))
-              }
+              onCommit={(value) => apply({ ...applied, [filter.name]: value })}
               connectionId={0}
               lookup={false}
             />

@@ -1,3 +1,4 @@
+import { useDashboardParams } from './useDashboardParams';
 import { useCan } from '@/hooks/useFeaturePermissions';
 import { PERM } from '@/core/auth/permissions';
 import api from '@/api';
@@ -42,8 +43,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const [scheduling, setScheduling] = useState(false);
   const [refreshMs, setRefreshMs] = useLocalStorage(`dashboard-refresh-${board.id}`, 0);
   // Typed values are applied on Enter or blur, so cards do not rerun on every key.
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [applied, setApplied] = useState<Record<string, string>>({});
+  const { draft, setDraft, applied, apply } = useDashboardParams(board.id);
   const [configuring, setConfiguring] = useState(false);
   const definitions = boardFilters(board);
   const targets = filterTargets(board);
@@ -114,7 +114,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
             onSave={(saved) => {
               setBoard(saved);
               setDraft({});
-              setApplied({});
+              apply({});
               setConfiguring(false);
             }}
           />
@@ -185,7 +185,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
                 param={param}
                 value={shown[param.name] ?? ''}
                 onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
-                onCommit={(value) => setApplied((current) => ({ ...current, [param.name]: value }))}
+                onCommit={(value) => apply({ ...applied, [param.name]: value })}
                 connectionId={board.connectionId}
                 scope={param.scope}
               />
