@@ -21,7 +21,17 @@ const boardFileSchema = v.object({
             type: v.picklist(CHART_TYPES),
             x: v.optional(v.string()),
             y: v.array(v.string()),
-            stacked: v.optional(v.boolean())
+            stacked: v.optional(v.boolean()),
+            group: v.optional(v.string()),
+            size: v.optional(v.string()),
+            goal: v.optional(v.number()),
+            format: v.optional(v.picklist(['number', 'percent', 'currency'])),
+            decimals: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(12))),
+            currency: v.optional(v.string()),
+            xLabel: v.optional(v.string()),
+            yLabel: v.optional(v.string()),
+            sort: v.optional(v.picklist(['none', 'x', 'y-asc', 'y-desc'])),
+            limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1)))
           }),
           params: v.optional(v.record(v.string(), v.string()))
         })

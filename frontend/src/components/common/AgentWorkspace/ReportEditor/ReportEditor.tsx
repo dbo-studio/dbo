@@ -95,6 +95,7 @@ export default function ReportEditor({
     }
   });
 
+  const multi = ['bar', 'line', 'area', 'row'].includes(edited.spec.type);
   const measures = numericColumns(edited.rows, edited.columns);
   const option = (value: string): SelectInputOption => ({ value, label: value });
 
@@ -317,15 +318,91 @@ export default function ReportEditor({
               <SelectInput
                 label={locales.ai_report_y}
                 testId='ai-report-y'
-                value={edited.spec.y[0]}
+                isMulti={multi}
+                value={multi ? edited.spec.y : edited.spec.y[0]}
                 options={measures.map(option)}
-                onChange={(value) =>
-                  setEdited({ ...edited, spec: { ...edited.spec, y: [(value as SelectInputOption).value as string] } })
-                }
+                onChange={(value) => {
+                  const y = Array.isArray(value) ? value.map(picked) : [picked(value)];
+                  if (y.length) patchSpec({ y });
+                }}
               />
             </Box>
           </Stack>
           {extras}
+          {edited.spec.type !== 'table' && (
+            <>
+              <SelectInput
+                testId='report-sort'
+                label={locales.sorts}
+                value={edited.spec.sort ?? 'none'}
+                options={[
+                  { value: 'none', label: locales.ai_report_order },
+                  { value: 'x', label: locales.ai_report_x },
+                  { value: 'y-asc', label: locales.sort_asc },
+                  { value: 'y-desc', label: locales.sort_desc }
+                ]}
+                onChange={(value) => patchSpec({ sort: picked(value) as typeof edited.spec.sort })}
+              />
+              <FieldInput
+                label={locales.limit}
+                type='number'
+                value={edited.spec.limit ?? ''}
+                inputProps={{ min: 1, 'data-testid': 'report-limit' }}
+                onChange={(event) =>
+                  patchSpec({ limit: Math.max(0, Math.floor(Number(event.target.value))) || undefined })
+                }
+                mb={0}
+              />
+              <SelectInput
+                testId='report-format'
+                label={locales.format}
+                value={edited.spec.format ?? 'number'}
+                options={[
+                  { value: 'number', label: locales.ai_chart_type_number },
+                  { value: 'percent', label: locales.ai_report_percent },
+                  { value: 'currency', label: locales.ai_report_currency }
+                ]}
+                onChange={(value) => patchSpec({ format: picked(value) as typeof edited.spec.format })}
+              />
+              {edited.spec.format === 'currency' && (
+                <FieldInput
+                  label={locales.ai_report_currency}
+                  placeholder='USD'
+                  value={edited.spec.currency ?? ''}
+                  inputProps={{ maxLength: 3 }}
+                  onChange={(event) => patchSpec({ currency: event.target.value.toUpperCase() })}
+                  mb={0}
+                />
+              )}
+              <FieldInput
+                type='number'
+                label={locales.ai_report_decimals}
+                value={edited.spec.decimals ?? ''}
+                inputProps={{ min: 0, max: 12 }}
+                onChange={(event) =>
+                  patchSpec({
+                    decimals:
+                      event.target.value === ''
+                        ? undefined
+                        : Math.min(12, Math.max(0, Math.floor(Number(event.target.value))))
+                  })
+                }
+                mb={0}
+              />
+              <FieldInput
+                label={locales.ai_report_x_label}
+                value={edited.spec.xLabel ?? ''}
+                onChange={(event) => patchSpec({ xLabel: event.target.value })}
+                mb={0}
+              />
+              <FieldInput
+                label={locales.ai_report_y_label}
+                value={edited.spec.yLabel ?? ''}
+                onChange={(event) => patchSpec({ yLabel: event.target.value })}
+                mb={0}
+              />
+            </>
+          )}
         </Stack>
       </Box>
     </Stack>

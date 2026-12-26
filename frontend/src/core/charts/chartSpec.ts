@@ -31,6 +31,13 @@ export type ChartSpec = {
   size?: string;
   /** What a gauge's value is measured against. */
   goal?: number;
+  format?: 'number' | 'percent' | 'currency';
+  decimals?: number;
+  currency?: string;
+  xLabel?: string;
+  yLabel?: string;
+  sort?: 'none' | 'x' | 'y-asc' | 'y-desc';
+  limit?: number;
 };
 
 /** Points beyond this are cut, with a note: SVG charts slow down and stop being readable. */
@@ -124,6 +131,31 @@ const full = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 export const formatAxisNumber = (value: unknown): string =>
   isNumeric(value) ? compact.format(Number(value)) : asText(value);
 export const formatNumber = (value: unknown): string => (isNumeric(value) ? full.format(Number(value)) : asText(value));
+
+export function chartRows(rows: Record<string, unknown>[], spec: ChartSpec): Record<string, unknown>[] {
+  let result = rows;
+  if (spec.sort === 'x' && spec.x) {
+    const key = spec.x;
+    result = [...rows].sort((a, b) => String(a[key]).localeCompare(String(b[key]), undefined, { numeric: true }));
+  } else if (spec.sort === 'y-asc' || spec.sort === 'y-desc') {
+    const direction = spec.sort === 'y-asc' ? 1 : -1;
+    const key = spec.y[0];
+    result = [...rows].sort((a, b) => direction * (Number(a[key]) - Number(b[key])));
+  }
+  return spec.limit && spec.limit >= 1 ? result.slice(0, spec.limit) : result;
+}
+
+export function chartFormatter(spec: ChartSpec, fallback = formatNumber): (value: unknown) => string {
+  if (!spec.format && spec.decimals === undefined) return fallback;
+  const digits = spec.decimals === undefined ? undefined : Math.min(12, Math.max(0, spec.decimals));
+  const formatter = new Intl.NumberFormat(undefined, {
+    style: spec.format === 'number' ? 'decimal' : spec.format,
+    currency: /^[A-Za-z]{3}$/.test(spec.currency ?? '') ? spec.currency : 'USD',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  });
+  return (value) => (isNumeric(value) ? formatter.format(Number(value)) : asText(value));
+}
 
 const PARAM = /\{\{\s*([A-Za-z_]\w*)\s*(?::\s*([a-z]+)\s*(?:=\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*)?)?\}\}/g;
 

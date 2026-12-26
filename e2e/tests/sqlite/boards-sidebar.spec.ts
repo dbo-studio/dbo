@@ -278,11 +278,16 @@ test.describe("Boards in the sidebar", () => {
           data: Array<{ id: number; name: string }>;
         };
         const connectionId = connections.data.find((item) => item.name === connectionName)?.id as number;
+        const settings = {
+          type: "table", y: ["v"], group: "label", size: "v", goal: 100,
+          format: "currency", decimals: 0, currency: "EUR", xLabel: "Category",
+          yLabel: "Sales", sort: "y-desc", limit: 5,
+        };
         const reportName = `Totals ${suffix}`;
         const question = (
           await (
             await page.request.post("/api/questions", {
-              data: { connectionId, name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v", chart: { type: "table", y: [] } },
+              data: { connectionId, name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v", chart: settings },
             })
           ).json()
         ).data.id;
@@ -344,7 +349,11 @@ test.describe("Boards in the sidebar", () => {
           await (await chooser).setFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(exported) });
           await expect(page.getByTestId("ai-board")).toHaveAttribute("data-board", boardName);
           await expect(card).toHaveAttribute("data-width", "2");
-          await expect(card.getByTestId("ai-chart")).toContainText("a,b");
+          await expect(card.getByTestId("ai-chart").getByTestId("ai-result-grid")).toBeVisible();
+          const again = page.waitForEvent("download");
+          await page.getByTestId("dashboard-export").click();
+          const file = JSON.parse(readFileSync(await (await again).path(), "utf8"));
+          expect(file.cards[0].question.chart).toMatchObject(settings);
         });
       });
     } finally {

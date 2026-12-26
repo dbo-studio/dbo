@@ -1,4 +1,11 @@
-import { MAX_CHART_POINTS, numericColumns, pivotRows, toPlotRows, type ChartSpec } from '@/core/charts/chartSpec';
+import {
+  chartRows,
+  MAX_CHART_POINTS,
+  numericColumns,
+  pivotRows,
+  toPlotRows,
+  type ChartSpec
+} from '@/core/charts/chartSpec';
 import locales from '@/locales';
 import { Typography } from '@mui/material';
 import { type JSX, useId } from 'react';
@@ -24,10 +31,11 @@ type ChartViewProps = {
  * The one chart component of the app (chat, reports, boards): Recharts behind the
  * theme's palette, axes, tooltip and legend, light and dark alike.
  */
-export default function ChartView({ rows, columns, spec, height = 220 }: ChartViewProps): JSX.Element {
+export default function ChartView({ rows: source, columns, spec, height = 220 }: ChartViewProps): JSX.Element {
   // useId's colons are not safe inside an SVG url(#…) reference.
   const gradientId = `area${useId().replace(/[^\w-]/g, '')}`;
-  const chartTheme = useChartViewTheme(gradientId);
+  const chartTheme = useChartViewTheme(gradientId, spec);
+  const rows = chartRows(source, spec);
   const data = toPlotRows(rows, spec);
   const cut = rows.length > MAX_CHART_POINTS;
 
@@ -37,7 +45,7 @@ export default function ChartView({ rows, columns, spec, height = 220 }: ChartVi
 
   const plottable = spec.y.some((column) => columns.includes(column) && numericColumns(rows, columns).includes(column));
   if (spec.type === 'table' || (spec.type !== 'number' && !plottable)) {
-    return <ChartTableFallback rows={rows} columns={columns} />;
+    return <ChartTableFallback height={height} rows={rows} columns={columns} />;
   }
 
   if (spec.type === 'number') {

@@ -172,6 +172,18 @@ test.describe("AI report charts", () => {
           await editor.getByTestId("ai-report-type").click();
           await page.getByRole("option", {name: "Combo", exact:true}).click();
           await pick("ai-report-line", "n");
+          await pick("ai-report-type", "Bar");
+          await expect(editor.locator(".recharts-bar")).toHaveCount(2);
+          await pick("report-sort", "Sort descending");
+          await editor.getByTestId("report-limit").fill("1");
+          await pick("report-format", "Currency");
+          await expect(editor.locator(".recharts-bar-rectangle")).toHaveCount(2);
+          await pick("ai-report-type", "Number");
+          await expect(editor.getByTestId("ai-chart")).toContainText("$");
+          await pick("ai-report-type", "Bar");
+          await editor.getByTestId("report-limit").clear();
+          await pick("report-format", "Number");
+          await pick("ai-report-type", "Combo");
           await expect(editor.getByTestId("ai-chart")).toHaveAttribute("data-type", "combo");
           await expect(editor.locator(".recharts-line-curve")).toHaveCount(1);
 

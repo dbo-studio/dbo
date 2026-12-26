@@ -1,4 +1,4 @@
-import { formatAxisNumber, formatNumber, type ChartSpec } from '@/core/charts/chartSpec';
+import { chartFormatter, formatAxisNumber as compact, type ChartSpec } from '@/core/charts/chartSpec';
 import { alpha } from '@mui/material';
 import type { JSX } from 'react';
 import {
@@ -37,12 +37,27 @@ type Props = {
 
 export default function ChartRechartsPlot({ spec, data, rows, chartTheme }: Props): JSX.Element {
   const { theme, palette, gradientId, axis, grid, bare, tooltip, barRadius, legend } = chartTheme;
+  const formatAxisNumber = chartFormatter(spec, compact);
+  const formatNumber = chartFormatter(spec);
+  const xLabel = spec.xLabel
+    ? { value: spec.xLabel, position: 'insideBottom' as const, fill: theme.palette.text.secondary }
+    : undefined;
+  const yLabel = spec.yLabel
+    ? { value: spec.yLabel, position: 'insideLeft' as const, angle: -90, fill: theme.palette.text.secondary }
+    : undefined;
   const radiusFor = barRadius(spec);
 
   const cartesian = (children: JSX.Element[]): JSX.Element[] => [
     <CartesianGrid key='grid' {...grid} vertical={false} />,
-    <XAxis key='x' dataKey={spec.x} tick={axis} {...bare} minTickGap={16} />,
-    <YAxis key='y' tick={axis} {...bare} width={44} tickFormatter={formatAxisNumber} />,
+    <XAxis label={xLabel} height={xLabel ? 48 : 30} key='x' dataKey={spec.x} tick={axis} {...bare} minTickGap={16} />,
+    <YAxis
+      label={yLabel}
+      key='y'
+      tick={axis}
+      {...bare}
+      width={spec.format || yLabel ? 96 : 44}
+      tickFormatter={formatAxisNumber}
+    />,
     ...children
   ];
 
@@ -155,14 +170,24 @@ export default function ChartRechartsPlot({ spec, data, rows, chartTheme }: Prop
       return (
         <ScatterChart>
           <CartesianGrid {...grid} />
-          <XAxis type='number' dataKey={spec.x} name={spec.x} tick={axis} {...bare} tickFormatter={formatAxisNumber} />
+          <XAxis
+            label={xLabel}
+            height={xLabel ? 48 : 30}
+            type='number'
+            dataKey={spec.x}
+            name={spec.x}
+            tick={axis}
+            {...bare}
+            tickFormatter={formatAxisNumber}
+          />
           <YAxis
+            label={yLabel}
             type='number'
             dataKey={spec.y[0]}
             name={spec.y[0]}
             tick={axis}
             {...bare}
-            width={44}
+            width={spec.format || yLabel ? 96 : 44}
             tickFormatter={formatAxisNumber}
           />
           {spec.size && <ZAxis type='number' dataKey={spec.size} name={spec.size} range={[40, 400]} />}
@@ -171,7 +196,10 @@ export default function ChartRechartsPlot({ spec, data, rows, chartTheme }: Prop
         </ScatterChart>
       );
     case 'funnel': {
-      const stages = [...data].sort((a, b) => Number(b[spec.y[0]]) - Number(a[spec.y[0]]));
+      const stages =
+        spec.sort && spec.sort !== 'none'
+          ? data
+          : [...data].sort((a, b) => Number(b[spec.y[0]]) - Number(a[spec.y[0]]));
 
       return (
         <FunnelChart>
@@ -222,8 +250,15 @@ export default function ChartRechartsPlot({ spec, data, rows, chartTheme }: Prop
       return (
         <BarChart data={data} layout='vertical' barCategoryGap='25%'>
           <CartesianGrid {...grid} horizontal={false} />
-          <XAxis type='number' tick={axis} {...bare} tickFormatter={formatAxisNumber} />
-          <YAxis type='category' dataKey={spec.x} tick={axis} {...bare} width={96} />
+          <XAxis
+            label={xLabel}
+            height={xLabel ? 48 : 30}
+            type='number'
+            tick={axis}
+            {...bare}
+            tickFormatter={formatAxisNumber}
+          />
+          <YAxis label={yLabel} type='category' dataKey={spec.x} tick={axis} {...bare} width={96} />
           {spec.y.map((key, index) => (
             <Bar
               key={key}
