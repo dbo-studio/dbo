@@ -28,7 +28,7 @@ export default function BoardGrid<T extends CardLayout>({ cards, onCommit, child
           gridConfig={{ cols: 12, rowHeight: ROW_HEIGHT, margin: [GAP, GAP], containerPadding: [0, 0] }}
           compactor={noCompactor}
           dragConfig={{ enabled: !!onCommit, handle: '.board-drag' }}
-          resizeConfig={{ enabled: !!onCommit }}
+          resizeConfig={{ enabled: !!onCommit, handles: onCommit ? ['se'] : [] }}
           onDragStop={commit}
           onResizeStop={commit}
         >

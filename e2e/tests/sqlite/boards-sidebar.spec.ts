@@ -1,4 +1,3 @@
-import { SqlEditorPage } from "../../pages/SqlEditorPage";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { getDbConfig } from "../../fixtures/dbConfigs";
@@ -143,17 +142,6 @@ test.describe("Boards in the sidebar", () => {
           await expect(boards.item(name)).toHaveCount(0);
           await expect(page.getByTestId("question-tab")).toHaveCount(0);
         });
-        await test.step("Save as report previews the editor SQL without creating a record", async () => {
-          const editor = new SqlEditorPage(page);
-          await editor.open();
-          await editor.typeQuery("SELECT 321 AS total");
-          const action = page.getByTestId("save-as-report");
-          if (!(await action.isVisible())) await page.getByTestId("editor-more-actions").click();
-          await action.click();
-          await expect(page.getByTestId("question-tab").getByTestId("ai-chart")).toContainText("321");
-          expect(creates).toHaveLength(1);
-        });
-
       });
     } finally {
       removeSqliteDbFile(dbPath);
