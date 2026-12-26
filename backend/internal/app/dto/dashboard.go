@@ -1,8 +1,14 @@
 package dto
 
-import "github.com/invopop/validation"
+import (
+	"github.com/dbo-studio/dbo/internal/model"
+	"github.com/invopop/validation"
+)
 
 type (
+	DashboardFiltersRequest struct {
+		Filters []model.DashboardFilter `json:"filters"`
+	}
 	DashboardLayoutRequest struct {
 		Cards []DashboardPlacement `json:"cards"`
 	}
@@ -54,6 +60,7 @@ type (
 	}
 
 	DashboardResponse struct {
+		Filters      []model.DashboardFilter `json:"filters"`
 		ID           uint                    `json:"id"`
 		ConnectionID uint                    `json:"connectionId"`
 		Name         string                  `json:"name"`

@@ -443,6 +443,20 @@ func (s *IShareServiceImpl) build(ctx context.Context, share *model.DashboardSha
 // viewer's value, else a report's saved one.
 func sharedFilters(dashboard *model.Dashboard, params map[string]string) []dto.PublicFilter {
 	filters := []dto.PublicFilter{}
+
+	if dashboard.Filters != nil {
+		for _, filter := range currentFilters(dashboard) {
+			value, ok := params[filter.Name]
+			if !ok {
+				value = filter.Default
+			}
+
+			filters = append(filters, dto.PublicFilter{Name: filter.Name, Type: filter.Type, Value: value, Required: filter.Required})
+		}
+
+		return filters
+	}
+
 	seen := map[string]bool{}
 
 	for i := range dashboard.Cards {
@@ -514,12 +528,14 @@ func mergeParams(saved, overrides map[string]string) map[string]string {
 func runCards(ctx context.Context, questions serviceQuestion.IQuestionService, log logger.Logger, label string, dashboard *model.Dashboard, overrides map[string]string) []dto.PublicCardResponse {
 	cards := []dto.PublicCardResponse{}
 
+	definitions := currentFilters(dashboard)
+
 	for i := range dashboard.Cards {
 		card := &dashboard.Cards[i]
 		question := serviceQuestion.ToResponse(&card.Question)
 		out := dto.PublicCardResponse{ID: card.ID, Name: question.Name, X: card.X, Y: card.Y, W: card.W, H: card.H, Width: card.Width, Chart: question.Chart}
 
-		result, err := questions.Run(ctx, card.QuestionID, mergeParams(question.Params, overrides))
+		result, err := questions.Run(ctx, card.QuestionID, mergeParams(question.Params, mappedParams(definitions, card.ID, overrides)))
 		if err != nil {
 			log.Warn(fmt.Sprintf("%s: report %d failed: %v", label, card.QuestionID, err))
 

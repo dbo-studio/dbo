@@ -82,9 +82,10 @@ type (
 
 	// PublicFilter is a filter a viewer may set: its name and type, and the value the page starts from.
 	PublicFilter struct {
-		Name  string `json:"name"`
-		Type  string `json:"type"`
-		Value string `json:"value"`
+		Required bool   `json:"required,omitempty"`
+		Name     string `json:"name"`
+		Type     string `json:"type"`
+		Value    string `json:"value"`
 	}
 
 	PublicDashboardResponse struct {

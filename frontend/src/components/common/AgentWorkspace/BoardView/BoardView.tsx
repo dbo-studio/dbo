@@ -5,13 +5,14 @@ import type { DashboardType } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
-import { questionParams } from '@/core/charts/chartSpec';
+import FilterEditor from './FilterEditor';
+import { boardFilters, filterTargets } from './boardFilters';
 import locales from '@/locales';
 import BoardGrid from './BoardGrid';
 import { useRef } from 'react';
 import type { CardLayout } from '@/api/dashboard/types';
 import { ToolbarSpacerStyled, ToolbarStyled } from '@/components/base/Toolbar/Toolbar.styled';
-import { IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type JSX } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
@@ -31,7 +32,7 @@ const REFRESH_OPTIONS: SelectInputOption[] = [
   { value: 15 * 60_000, label: locales.dashboard_refresh_15m }
 ];
 
-/** A board: its reports in a two-column grid, run on open and on Refresh all; Edit arranges the cards. */
+/** A board: its reports in a twelve-column grid, run on open and on Refresh all; Edit arranges the cards. */
 export default function BoardView({ board }: { board: DashboardType }): JSX.Element {
   const queryClient = useQueryClient();
   const setBoard = useSetBoard(board.connectionId);
@@ -43,21 +44,22 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   // Typed values are applied on Enter or blur, so cards do not rerun on every key.
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState<Record<string, string>>({});
-  // One widget per filter name; the first card that declares it sets its type, any card's saved default fills it.
-  const filterParams = [
-    ...new Map(
-      board.cards
-        .flatMap((card) =>
-          questionParams(card.question.sql).map((param) => ({
-            ...param,
-            scope: { database: card.question.database, schema: card.question.schema }
-          }))
-        )
-        .reverse()
-        .map((param) => [param.name, param] as const)
-    ).values()
-  ].reverse();
-  const defaults = board.cards.reduce<Record<string, string>>((all, card) => ({ ...all, ...card.question.params }), {});
+  const [configuring, setConfiguring] = useState(false);
+  const definitions = boardFilters(board);
+  const targets = filterTargets(board);
+  const filterParams = definitions.map((filter) => {
+    const target = filter.targets[0];
+    const source = targets.find((item) => item.target.cardId === target.cardId && item.param.name === target.param);
+    const question = source?.card.question;
+    return {
+      name: filter.name,
+      type: filter.type,
+      field: source?.param.field,
+      scope: { database: question?.database, schema: question?.schema },
+      required: filter.required
+    };
+  });
+  const defaults = Object.fromEntries(definitions.map((filter) => [filter.name, filter.default]));
   const filters = { ...defaults, ...applied };
   const shown = { ...filters, ...draft };
   const pendingRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -100,6 +102,23 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
           onChange={(picked) => setRefreshMs((picked as SelectInputOption).value as number)}
         />
         {editing && <AddCard board={board} />}
+        {editing && targets.length > 0 && (
+          <Button data-testid='board-edit-filters' onClick={() => setConfiguring(true)}>
+            {locales.dashboard_filters}
+          </Button>
+        )}
+        {configuring && (
+          <FilterEditor
+            board={board}
+            onClose={() => setConfiguring(false)}
+            onSave={(saved) => {
+              setBoard(saved);
+              setDraft({});
+              setApplied({});
+              setConfiguring(false);
+            }}
+          />
+        )}
         <ToolbarSpacerStyled />
         <Stack direction='row' spacing={2}>
           <Tooltip title={locales.ai_board_refresh}>
@@ -183,7 +202,14 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
         ) : (
           <BoardGrid cards={board.cards} onCommit={editing ? commit : undefined}>
             {(card) => (
-              <BoardCard board={board} card={card} editing={editing} filters={filters} refreshMs={refreshMs} />
+              <BoardCard
+                board={board}
+                card={card}
+                editing={editing}
+                definitions={definitions}
+                filters={filters}
+                refreshMs={refreshMs}
+              />
             )}
           </BoardGrid>
         )}

@@ -113,6 +113,21 @@ func (h DashboardHandler) UpdateCard(c fiber.Ctx) error {
 	return h.send(c, item, err)
 }
 
+func (h DashboardHandler) UpdateFilters(c fiber.Ctx) error {
+	req := new(dto.DashboardFiltersRequest)
+	if err := c.Bind().Body(req); err != nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	if req.Filters == nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(errors.New("filters required"))).Send(c)
+	}
+
+	item, err := h.dashboardService.UpdateFilters(c, fiber.Params[uint](c, "id"), req)
+
+	return h.send(c, item, err)
+}
+
 func (h DashboardHandler) UpdateLayout(c fiber.Ctx) error {
 	req := new(dto.DashboardLayoutRequest)
 	if err := c.Bind().Body(req); err != nil {

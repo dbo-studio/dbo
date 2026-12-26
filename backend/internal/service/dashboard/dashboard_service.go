@@ -32,6 +32,7 @@ type IDashboardService interface {
 	Delete(ctx context.Context, id uint) error
 	ReorderCards(ctx context.Context, id uint, req *dto.DashboardCardOrderRequest) (*dto.DashboardResponse, error)
 	UpdateLayout(ctx context.Context, id uint, req *dto.DashboardLayoutRequest) (*dto.DashboardResponse, error)
+	UpdateFilters(ctx context.Context, id uint, req *dto.DashboardFiltersRequest) (*dto.DashboardResponse, error)
 	Pin(ctx context.Context, id uint, req *dto.DashboardPinRequest) (*dto.DashboardResponse, error)
 	// PinByName pins a report to the board of that name on the report's connection, creating the board when needed.
 	PinByName(ctx context.Context, name string, questionID uint) (*dto.DashboardResponse, error)
@@ -156,9 +157,27 @@ func (s IDashboardServiceImpl) Duplicate(ctx context.Context, id uint) (*dto.Das
 		return nil, apperror.InternalServerError(err)
 	}
 
+	ids := map[uint]uint{}
+
 	for _, card := range source.Cards {
 		next := &model.DashboardCard{DashboardID: copied.ID, QuestionID: card.QuestionID, X: card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position, Width: card.Width}
 		if err := s.dashboardRepo.AddCard(ctx, next); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+
+		ids[card.ID] = next.ID
+	}
+
+	if source.Filters != nil {
+		copied.Filters = currentFilters(source)
+
+		for _, filter := range copied.Filters {
+			for i, target := range filter.Targets {
+				filter.Targets[i].CardID = ids[target.CardID]
+			}
+		}
+
+		if err := s.dashboardRepo.SaveFilters(ctx, copied); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}
 	}
@@ -423,6 +442,7 @@ func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 		ID:           dashboard.ID,
 		ConnectionID: dashboard.ConnectionID,
 		Name:         dashboard.Name,
+		Filters:      currentFilters(dashboard),
 		Cards: lo.Map(dashboard.Cards, func(card model.DashboardCard, _ int) dto.DashboardCardResponse {
 			return dto.DashboardCardResponse{
 				ID: card.ID,

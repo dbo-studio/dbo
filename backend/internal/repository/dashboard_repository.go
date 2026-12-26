@@ -117,3 +117,7 @@ func (r DashboardRepoImpl) SaveLayout(ctx context.Context, id uint, cards []mode
 		return nil
 	})
 }
+
+func (r DashboardRepoImpl) SaveFilters(ctx context.Context, dashboard *model.Dashboard) error {
+	return r.db.WithContext(ctx).Model(dashboard).Select("filters").Updates(dashboard).Error
+}

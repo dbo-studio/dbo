@@ -241,6 +241,43 @@ test.describe("Dashboard share links", () => {
           await shared.close();
         });
 
+        await test.step("A public input can target different parameter names without overriding unmapped cards", async () => {
+          const pin = async (param: string, value: string) => {
+            const created = await page.request.post("/api/questions", {
+              data: {
+                connectionId, name: `Mapped ${param} ${suffix}`, sql: `SELECT {{${param}:number}} AS result`,
+                chart: { type: "number", y: ["result"] }, params: { [param]: value },
+              },
+            });
+            const questionId = (await created.json()).data.id;
+            const result = await page.request.post(`/api/dashboards/${board}/cards`, { data: { questionId } });
+            return (await result.json()).data.cards;
+          };
+          await pin("quantity", "3");
+          const cards = await pin("units", "88");
+          const definition = {
+            name: "units", type: "number", default: "6", required: true,
+            targets: [{cardId:cards[0].id,param:"n"}, {cardId:cards[1].id,param:"quantity"}],
+          };
+          const configure = (filters: typeof definition[]) =>
+            page.request.put(`/api/dashboards/${board}/filters`, {data:{filters}});
+          expect((await configure([{...definition, targets:[{cardId:0,param:"n"}]}])).status()).toBe(400);
+          expect((await configure([definition])).ok()).toBeTruthy();
+          const link = await makeLink({allowFilters:true});
+          const initial = (await view(link.token)).body.data;
+          expect(initial.filters).toEqual([{name:"units",type:"number",required:true,value:"6"}]);
+          expect(initial.cards[0].result.rows[0].doubled).toBe(12);
+          const changed = (await view(link.token, {params:{units:"21", n:"999"}})).body.data;
+          expect(changed.cards[0].result.rows[0].doubled).toBe(42);
+          expect(changed.cards[1].result.rows[0].result).toBe(21);
+          expect(changed.cards[2].result.rows[0].result).toBe(88);
+          const copied = await page.request.post(`/api/dashboards/${board}/duplicate`);
+          const clone = (await copied.json()).data;
+          expect(clone.filters[0].targets).toEqual([
+            {cardId:clone.cards[0].id,param:"n"},{cardId:clone.cards[1].id,param:"quantity"},
+          ]);
+        });
+
         await test.step("Every visit is in the link's log, with how it went", async () => {
           const locked = await makeLink({ password: "pw-1234" });
           await view(locked.token);

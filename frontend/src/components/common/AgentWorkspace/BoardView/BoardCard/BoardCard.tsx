@@ -3,7 +3,8 @@ import { useTabStore } from '@/store/tabStore/tab.store';
 import { useCanReports } from '@/hooks/useFeaturePermissions';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import api from '@/api';
-import type { DashboardCardType, DashboardType } from '@/api/dashboard/types';
+import { cardFilters } from '../boardFilters';
+import type { DashboardCardType, DashboardType, DashboardFilter } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import ChartView from '@/components/common/ChartView/ChartView';
 import { missingParams, questionParams } from '@/core/charts/chartSpec';
@@ -24,12 +25,14 @@ export default function BoardCard({
   board,
   card,
   editing,
+  definitions,
   filters,
   refreshMs
 }: {
   board: DashboardType;
   card: DashboardCardType;
   editing: boolean;
+  definitions: DashboardFilter[];
   filters: Record<string, string>;
   refreshMs: number;
 }): JSX.Element {
@@ -40,12 +43,9 @@ export default function BoardCard({
     useSettingStore.getState().updateUI({ agentWorkspaceOpen: false });
   };
   const chartRef = useRef<HTMLDivElement>(null);
-  // A filter reaches each card whose SQL has a {{param}} of the same name.
-  const declared = questionParams(card.question.sql);
-  const params = Object.fromEntries(declared.map((param) => [param.name, filters[param.name] ?? '']));
-  // Without every value the server would only refuse, so the card waits for the filters instead.
-  const missing = missingParams(declared, params);
   const setBoard = useSetBoard(board.connectionId);
+  const { params, required } = cardFilters(card, definitions, filters);
+  const missing = required.length ? required : missingParams(questionParams(card.question.sql), params);
   const { data, error, isFetching, refetch, dataUpdatedAt } = useQuery({
     queryKey: ['question-run', card.question.id, params],
     queryFn: () => api.question.runQuestion(card.question.id, params),

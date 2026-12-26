@@ -4,6 +4,7 @@ import "time"
 
 // Dashboard is a named board of saved reports on one connection.
 type Dashboard struct {
+	Filters       []DashboardFilter       `gorm:"serializer:json;type:text"`
 	ID            uint                    `gorm:"primaryKey,autoIncrement"`
 	OwnerID       string                  `gorm:"index;not null;default:''"`
 	ConnectionID  uint                    `gorm:"index;not null"`
@@ -24,4 +25,18 @@ type DashboardCard struct {
 	Position    int      `gorm:"not null"`
 	Width       int      `gorm:"not null;default:1"`
 	Question    Question `gorm:"foreignKey:QuestionID"`
+}
+
+// Nil filters preserve automatic name matching on existing dashboards. An empty list disables it.
+type DashboardFilter struct {
+	Name     string         `json:"name"`
+	Type     string         `json:"type"`
+	Default  string         `json:"default"`
+	Required bool           `json:"required"`
+	Targets  []FilterTarget `json:"targets"`
+}
+
+type FilterTarget struct {
+	CardID uint   `json:"cardId"`
+	Param  string `json:"param"`
 }

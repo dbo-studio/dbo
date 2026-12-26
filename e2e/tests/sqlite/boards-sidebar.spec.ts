@@ -234,6 +234,32 @@ test.describe("Boards in the sidebar", () => {
           await expect(cards.nth(2).getByTestId("ai-chart")).toContainText("2");
         });
 
+        await test.step("Map one input to two reports and leave the third on its saved defaults", async () => {
+          await page.getByTestId("dashboard-edit").click();
+          await page.getByTestId("board-edit-filters").click();
+          const panel = page.getByTestId("board-filter-editor");
+          const entry = panel.getByTestId("board-filter");
+          await expect(entry).toHaveCount(4);
+          await entry.first().getByTestId("filter-default").fill("ready");
+          await entry.nth(1).getByTestId("filter-name").fill("units");
+          await entry.nth(1).getByTestId("filter-default").fill("6");
+          await entry.last().getByTestId("remove-filter").click();
+          await entry.last().getByTestId("remove-filter").click();
+          await page.getByTestId("board-filters-save").click();
+          await expect(panel).toHaveCount(0);
+          await page.getByTestId("dashboard-edit").click();
+          await page.reload();
+          await tree.waitForTreeLoad();
+          await boards.openItem(boardName);
+          const cards = page.getByTestId("ai-board-card");
+          await expect(cards.nth(1).getByTestId("ai-chart")).toContainText("12");
+          await page.getByTestId("param-units").fill("11");
+          await page.getByTestId("param-units").press("Enter");
+          await expect(cards.first().getByTestId("ai-chart")).toContainText("11");
+          await expect(cards.nth(1).getByTestId("ai-chart")).toContainText("22");
+          await expect(cards.nth(2).getByTestId("ai-chart")).toContainText("2");
+        });
+
         await test.step("The editor asks for the filters of the SQL it runs", async () => {
           await boards.openItem(`Double ${suffix}`);
           await expect(page.getByTestId("question-tab")).toBeVisible();
@@ -294,7 +320,7 @@ test.describe("Boards in the sidebar", () => {
         const question = (
           await (
             await page.request.post("/api/questions", {
-              data: { connectionId, name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v", chart: settings },
+              data: { connectionId, name: reportName, sql: "SELECT {{title}} AS label, 7 AS v", chart: settings, params: {title:"a,b"} },
             })
           ).json()
         ).data.id;
@@ -305,6 +331,16 @@ test.describe("Boards in the sidebar", () => {
         const pinned = (
           await (await page.request.post(`/api/dashboards/${board}/cards`, { data: { questionId: question } })).json()
         ).data.cards[0].id;
+        const fileFilter = {
+          name: "category", type: "text", default: "a,b", required: true,
+          targets: [{ card: 0, param: "title" }],
+        };
+        await test.step("Save a filter linked to the report before exporting", async () => {
+          const saved = await page.request.put(`/api/dashboards/${board}/filters`, {
+            data: { filters: [{ ...fileFilter, targets: [{ cardId: pinned, param: "title" }] }] },
+          });
+          expect(saved.ok()).toBeTruthy();
+        });
         await test.step("Persist a bounded grid layout and reject stale or invalid requests", async () => {
           const cell = { id: pinned, x: 2, y: 4, w: 9, h: 6 };
           const put = (cards: typeof cell[]) => page.request.put(`/api/dashboards/${board}/layout`, { data: { cards } });
@@ -354,7 +390,7 @@ test.describe("Boards in the sidebar", () => {
           expect(JSON.parse(text)).toMatchObject({
             version: 1,
             name: boardName,
-            cards: [{ x:2, y:4, w:9, h:6, width: 2, question: { name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v" } }],
+            cards: [{ x:2, y:4, w:9, h:6, width: 2, question: { name: reportName, sql: "SELECT {{title}} AS label, 7 AS v" } }],
           });
           return text;
         });
@@ -373,6 +409,10 @@ test.describe("Boards in the sidebar", () => {
           const file = JSON.parse(readFileSync(await (await again).path(), "utf8"));
           expect(file.cards[0]).toMatchObject({ x:2, y:4, w:9, h:6 });
           expect(file.cards[0].question.chart).toMatchObject(settings);
+          expect(file.filters).toEqual([fileFilter]);
+          await page.getByTestId("param-category").fill("imported");
+          await page.getByTestId("param-category").press("Enter");
+          await expect(card.getByTestId("ai-chart")).toContainText("imported");
         });
 
         await test.step("Duplicate the card and open its source report", async () => {

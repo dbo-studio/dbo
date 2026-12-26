@@ -1,5 +1,5 @@
 import api from '@/api';
-import type { DashboardType } from '@/api/dashboard/types';
+import type { CardLayout, DashboardType } from '@/api/dashboard/types';
 import { CHART_TYPES } from '@/core/charts/chartSpec';
 import { tools } from '@/core/utils';
 import * as v from 'valibot';
@@ -7,6 +7,17 @@ import * as v from 'valibot';
 /** A board as a file: its name and, per card, the report's query and chart. Ids stay out, so it imports anywhere. */
 const boardFileSchema = v.object({
   version: v.literal(1),
+  filters: v.optional(
+    v.array(
+      v.object({
+        name: v.pipe(v.string(), v.regex(/^[a-zA-Z_]\w{0,99}$/)),
+        type: v.picklist(['text', 'number', 'boolean', 'date', 'field', 'range']),
+        default: v.string(),
+        required: v.boolean(),
+        targets: v.array(v.object({ card: v.pipe(v.number(), v.integer(), v.minValue(0)), param: v.string() }))
+      })
+    )
+  ),
   name: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
   cards: v.pipe(
     v.array(
@@ -50,6 +61,13 @@ type BoardFile = v.InferOutput<typeof boardFileSchema>;
 export function exportBoard(board: DashboardType): void {
   const file: BoardFile = {
     version: 1,
+    filters: board.filters?.map((filter) => ({
+      ...filter,
+      targets: filter.targets.map((target) => ({
+        card: board.cards.findIndex((card) => card.id === target.cardId),
+        param: target.param
+      }))
+    })),
     name: board.name,
     cards: board.cards.map(({ width, question, x, y, w, h }) => ({
       x,
@@ -77,13 +95,15 @@ export function exportBoard(board: DashboardType): void {
 /** Recreates a board file on a connection: each card's report is saved anew, then pinned in order. */
 export async function importBoard(connectionId: number, text: string): Promise<DashboardType> {
   const file = v.parse(boardFileSchema, JSON.parse(text));
+  if (file.filters?.some((filter) => filter.targets.some((target) => target.card >= file.cards.length)))
+    throw new Error('Unknown filter target');
   const cells = file.cards.map(({ x, y, w, h }) => {
     if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
     if (x + w > 12) throw new Error('Invalid card layout');
     return { x, y, w, h };
   });
   let board = await api.dashboard.createDashboard(connectionId, file.name);
-  const layout = [];
+  const layout: CardLayout[] = [];
   let x = 0,
     y = 0,
     bottom = 0;
@@ -102,5 +122,11 @@ export async function importBoard(connectionId: number, text: string): Promise<D
     x = cell.x + cell.w;
     bottom = Math.max(bottom, cell.y + cell.h);
   }
-  return layout.length ? api.dashboard.updateLayout(board.id, layout) : board;
+  if (layout.length) board = await api.dashboard.updateLayout(board.id, layout);
+  if (!file.filters) return board;
+  const filters = file.filters.map((filter) => ({
+    ...filter,
+    targets: filter.targets.map(({ card, param }) => ({ cardId: layout[card].id, param }))
+  }));
+  return api.dashboard.updateFilters(board.id, filters);
 }

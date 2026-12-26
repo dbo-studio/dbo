@@ -11,7 +11,17 @@ export type DashboardCardType = CardLayout & {
 };
 
 /** A board of saved reports on one connection. */
+export type FilterTarget = { cardId: number; param: string };
+export type DashboardFilter = {
+  name: string;
+  type: Exclude<import('@/core/charts/chartSpec').QuestionParam['type'], ''>;
+  default: string;
+  required: boolean;
+  targets: FilterTarget[];
+};
+
 export type DashboardType = {
+  filters: DashboardFilter[] | null;
   id: number;
   connectionId: number;
   name: string;
@@ -61,7 +71,7 @@ export type PublicCardType = CardLayout & {
 };
 
 /** A filter a viewer of a shared page may set. */
-export type PublicFilterType = { name: string; type: string; value: string };
+export type PublicFilterType = { required?: boolean; name: string; type: string; value: string };
 
 export type PublicDashboardType = {
   name: string;
