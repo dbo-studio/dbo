@@ -37,7 +37,7 @@ const STATUS = {
  */
 export default function ActionCard({ action: initial }: { action: AiAction }): JSX.Element {
   const theme = useTheme();
-  const { action, busy, review, download } = useActionCard(initial);
+  const { action, locked, review, download } = useActionCard(initial);
   const [typed, setTyped] = useState('');
   const [passphrase, setPassphrase] = useState('');
 
@@ -97,6 +97,7 @@ export default function ActionCard({ action: initial }: { action: AiAction }): J
                 type='password'
                 label={locales.backup_passphrase}
                 margin='none'
+                disabled={locked}
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
               />
@@ -105,18 +106,19 @@ export default function ActionCard({ action: initial }: { action: AiAction }): J
               name='ai-action-confirm'
               label={`${locales.backup_restore_type_name}: ${confirmName}`}
               margin='none'
+              disabled={locked}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
             />
             <CardActionsStyled>
-              <Button data-testid='ai-action-reject' disabled={busy} onClick={() => void review(false)}>
+              <Button data-testid='ai-action-reject' disabled={locked} onClick={() => void review(false)}>
                 {locales.ai_reject}
               </Button>
               <Button
                 data-testid='ai-action-approve'
                 variant='contained'
                 color='error'
-                disabled={!canApprove || busy}
+                disabled={!canApprove || locked}
                 onClick={() => void review(true, typed, passphrase)}
               >
                 {locales.ai_action_approve}

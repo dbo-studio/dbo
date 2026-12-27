@@ -2,9 +2,9 @@ package serviceAi
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
@@ -19,9 +19,6 @@ import (
 const actionInstructions = `To back up, download, restore or copy databases of any of the user's connections: call list_connections to find a connection by name and list_backups to find a backup. ` +
 	`create_backup runs at once (savePath also puts the file in a folder on the user's computer) and download_backup shows a download button. ` +
 	`restore_backup and copy_database only propose: the user approves them on a card by typing the target database name. Never claim a restore or copy ran.`
-
-// maxListedBackups bounds what list_backups returns.
-const maxListedBackups = 30
 
 type actionArgs struct {
 	ConnectionID       int32  `json:"connectionId"`
@@ -41,6 +38,11 @@ type actionArgs struct {
 	SafetyBackup       *bool  `json:"safetyBackup"`
 }
 
+// newActionID names a card. The model's tool call ids repeat between turns, so an approval could reach another card.
+func newActionID() string {
+	return "action_" + rand.Text()
+}
+
 // runAction runs a backup, download, restore or copy tool. Backups and
 // downloads happen now; a restore or copy only becomes a card the user approves.
 func (s *AiServiceImpl) runAction(ctx context.Context, call aiProvider.ToolCall, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
@@ -58,16 +60,22 @@ func (s *AiServiceImpl) runAction(ctx context.Context, call aiProvider.ToolCall,
 
 	switch call.Name {
 	case serviceDbtools.ToolListBackups:
-		out, err := s.listBackups(ctx, args.ConnectionID)
+		req := &dto.BackupHistoryRequest{}
+		if args.ConnectionID > 0 {
+			req.ConnectionID = lo.ToPtr(uint(args.ConnectionID))
+		}
+
+		out, err := serviceBackup.ListForAgent(ctx, s.backupService, req)
+
 		return out, nil, err
 	case serviceDbtools.ToolDownloadBackup:
-		return s.downloadBackup(ctx, call.ID, args)
+		return s.downloadBackup(ctx, args)
 	case serviceDbtools.ToolCreateBackup:
-		return s.createBackup(ctx, call.ID, args, toolCtx)
+		return s.createBackup(ctx, args, toolCtx)
 	case serviceDbtools.ToolRestoreBackup:
-		return s.proposeRestore(ctx, call.ID, args, toolCtx)
+		return s.proposeRestore(ctx, args, toolCtx)
 	case serviceDbtools.ToolCopyDatabase:
-		return s.proposeCopy(ctx, call.ID, args, toolCtx)
+		return s.proposeCopy(ctx, args, toolCtx)
 	}
 
 	return "", nil, fmt.Errorf("unknown tool: %s", call.Name)
@@ -90,82 +98,24 @@ func (s *AiServiceImpl) actionEnd(ctx context.Context, id int32, database, schem
 		schema = lo.CoalesceOrEmpty(schema, lo.FromPtr(toolCtx.Schema))
 	}
 
-	// SQLite has no database name: a restore into it confirms with the connection name, as on the Backup page.
-	if !chatDefaults && conn.ConnectionType == string(contract.Sqlite) {
-		database = conn.Name
-	}
-
-	if !contract.IsPostgresFamily(conn.ConnectionType) {
+	if !chatDefaults {
+		database, schema = serviceBackup.OverwriteTarget(conn, database, schema)
+	} else if !contract.IsPostgresFamily(conn.ConnectionType) {
 		schema = ""
 	}
 
 	return conn, &dto.AiActionEnd{ConnectionID: id, ConnectionName: conn.Name, Database: strings.TrimSpace(database), Schema: strings.TrimSpace(schema)}, nil
 }
 
-// agentMayOverwrite keeps restores and copies off connections whose agent level forbids schema changes.
-func agentMayOverwrite(conn *model.Connection) error {
-	if conn.AgentTier == model.AgentTierReadOnly || conn.AgentTier == model.AgentTierDataWrite {
-		return blockedError{fmt.Sprintf("the agent level of %q does not allow overwriting it; the user can restore from the Backup page", conn.Name)}
-	}
-
-	return nil
-}
-
 func describeEnd(end *dto.AiActionEnd) string {
 	return fmt.Sprintf("%s on %q", lo.CoalesceOrEmpty(end.Database, "the default database"), end.ConnectionName)
 }
 
-func (s *AiServiceImpl) listBackups(ctx context.Context, connectionID int32) (string, error) {
-	req := &dto.BackupHistoryRequest{}
-	if connectionID > 0 {
-		req.ConnectionID = lo.ToPtr(uint(connectionID))
-	}
-
-	items, err := s.backupService.History(ctx, req)
-	if err != nil {
-		return "", err
-	}
-
-	type backup struct {
-		ID           uint      `json:"id"`
-		ConnectionID uint      `json:"connectionId"`
-		Database     string    `json:"database,omitempty"`
-		Schema       string    `json:"schema,omitempty"`
-		Driver       string    `json:"driver"`
-		Status       string    `json:"status"`
-		FileName     string    `json:"fileName"`
-		Size         int64     `json:"size"`
-		Encrypted    bool      `json:"encrypted,omitempty"`
-		Note         string    `json:"note,omitempty"`
-		StartedAt    time.Time `json:"startedAt"`
-	}
-
-	out := lo.Map(lo.Slice(items, 0, maxListedBackups), func(item dto.BackupArtifactResponse, _ int) backup {
-		return backup{
-			ID: item.ID, ConnectionID: item.ConnectionID, Database: item.Database, Schema: item.Schema, Driver: item.Driver,
-			Status: item.Status, FileName: item.FileName, Size: item.Size, Encrypted: item.Encrypted, Note: item.Note, StartedAt: item.StartedAt,
-		}
-	})
-
-	encoded, err := json.Marshal(out)
-
-	return string(encoded), err
-}
-
 // completedBackup finds one of the user's backups that finished.
 func (s *AiServiceImpl) completedBackup(ctx context.Context, id uint) (*dto.BackupArtifactResponse, *dto.AiActionEnd, error) {
-	items, err := s.backupService.History(ctx, &dto.BackupHistoryRequest{})
+	artifact, err := serviceBackup.CompletedForAgent(ctx, s.backupService, id)
 	if err != nil {
 		return nil, nil, err
-	}
-
-	artifact, found := lo.Find(items, func(item dto.BackupArtifactResponse) bool { return item.ID == id })
-	if !found {
-		return nil, nil, fmt.Errorf("backup %d not found; call list_backups", id)
-	}
-
-	if artifact.Status != string(model.BackupStatusCompleted) {
-		return nil, nil, fmt.Errorf("backup %d is %s; only a completed backup can be used", id, artifact.Status)
 	}
 
 	source := &dto.AiActionEnd{ConnectionID: int32(artifact.ConnectionID), Database: artifact.Database, Schema: artifact.Schema}
@@ -173,24 +123,24 @@ func (s *AiServiceImpl) completedBackup(ctx context.Context, id uint) (*dto.Back
 		source.ConnectionName = conn.Name
 	}
 
-	return &artifact, source, nil
+	return artifact, source, nil
 }
 
-func (s *AiServiceImpl) downloadBackup(ctx context.Context, callID string, args actionArgs) (string, *dto.AiAction, error) {
+func (s *AiServiceImpl) downloadBackup(ctx context.Context, args actionArgs) (string, *dto.AiAction, error) {
 	artifact, source, err := s.completedBackup(ctx, args.BackupID)
 	if err != nil {
 		return "", nil, err
 	}
 
 	action := &dto.AiAction{
-		ID: callID, Kind: dto.AiActionDownload, Status: dto.AiActionReady,
+		ID: newActionID(), Kind: dto.AiActionDownload, Status: dto.AiActionReady,
 		Source: source, ArtifactID: artifact.ID, FileName: artifact.FileName, Encrypted: artifact.Encrypted,
 	}
 
 	return fmt.Sprintf("Showed the user a download button for %s.", artifact.FileName), action, nil
 }
 
-func (s *AiServiceImpl) createBackup(ctx context.Context, callID string, args actionArgs, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
+func (s *AiServiceImpl) createBackup(ctx context.Context, args actionArgs, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
 	_, source, err := s.actionEnd(ctx, args.ConnectionID, args.Database, args.Schema, toolCtx, true)
 	if err != nil {
 		return "", nil, err
@@ -213,7 +163,7 @@ func (s *AiServiceImpl) createBackup(ctx context.Context, callID string, args ac
 		return "", nil, err
 	}
 
-	action := &dto.AiAction{ID: callID, Kind: dto.AiActionBackup, Status: dto.AiActionQueued, Source: source, SavePath: req.SavePath, JobID: resp.JobID}
+	action := &dto.AiAction{ID: newActionID(), Kind: dto.AiActionBackup, Status: dto.AiActionQueued, Source: source, SavePath: req.SavePath, JobID: resp.JobID}
 
 	text := fmt.Sprintf("Started backing up %s as job %d. The user sees its progress and gets a download button when it ends.", describeEnd(source), resp.JobID)
 	if req.SavePath != "" {
@@ -223,7 +173,7 @@ func (s *AiServiceImpl) createBackup(ctx context.Context, callID string, args ac
 	return text, action, nil
 }
 
-func (s *AiServiceImpl) proposeRestore(ctx context.Context, callID string, args actionArgs, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
+func (s *AiServiceImpl) proposeRestore(ctx context.Context, args actionArgs, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
 	artifact, source, err := s.completedBackup(ctx, args.BackupID)
 	if err != nil {
 		return "", nil, err
@@ -234,8 +184,8 @@ func (s *AiServiceImpl) proposeRestore(ctx context.Context, callID string, args 
 		return "", nil, err
 	}
 
-	if err := agentMayOverwrite(conn); err != nil {
-		return "", nil, err
+	if err := serviceBackup.AgentMayOverwrite(conn); err != nil {
+		return "", nil, blockedError{err.Error()}
 	}
 
 	if !serviceBackup.SameFamily(artifact.Driver, conn.ConnectionType) {
@@ -259,7 +209,7 @@ func (s *AiServiceImpl) proposeRestore(ctx context.Context, callID string, args 
 	}
 
 	action := &dto.AiAction{
-		ID: callID, Kind: dto.AiActionRestore, Status: dto.AiActionPending, Source: source, Target: target,
+		ID: newActionID(), Kind: dto.AiActionRestore, Status: dto.AiActionPending, Source: source, Target: target,
 		ArtifactID: artifact.ID, FileName: artifact.FileName, Encrypted: artifact.Encrypted, Restore: req,
 	}
 
@@ -267,7 +217,7 @@ func (s *AiServiceImpl) proposeRestore(ctx context.Context, callID string, args 
 		artifact.FileName, describeEnd(target), target.Database), action, nil
 }
 
-func (s *AiServiceImpl) proposeCopy(ctx context.Context, callID string, args actionArgs, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
+func (s *AiServiceImpl) proposeCopy(ctx context.Context, args actionArgs, toolCtx serviceDbtools.ToolContext) (string, *dto.AiAction, error) {
 	if args.TargetConnectionID == 0 {
 		return "", nil, fmt.Errorf("targetConnectionId is required; call list_connections")
 	}
@@ -282,8 +232,8 @@ func (s *AiServiceImpl) proposeCopy(ctx context.Context, callID string, args act
 		return "", nil, err
 	}
 
-	if err := agentMayOverwrite(conn); err != nil {
-		return "", nil, err
+	if err := serviceBackup.AgentMayOverwrite(conn); err != nil {
+		return "", nil, blockedError{err.Error()}
 	}
 
 	if !serviceBackup.SameFamily(sourceConn.ConnectionType, conn.ConnectionType) {
@@ -312,7 +262,7 @@ func (s *AiServiceImpl) proposeCopy(ctx context.Context, callID string, args act
 		return "", nil, fmt.Errorf("invalid copy: %w", err)
 	}
 
-	action := &dto.AiAction{ID: callID, Kind: dto.AiActionCopy, Status: dto.AiActionPending, Source: source, Target: target, Copy: req}
+	action := &dto.AiAction{ID: newActionID(), Kind: dto.AiActionCopy, Status: dto.AiActionPending, Source: source, Target: target, Copy: req}
 
 	return fmt.Sprintf("Proposed copying %s into %s. It has NOT run: it waits for the user to type %q and approve it.",
 		describeEnd(source), describeEnd(target), target.Database), action, nil

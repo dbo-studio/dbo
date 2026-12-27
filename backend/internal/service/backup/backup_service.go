@@ -491,13 +491,12 @@ func (s IBackupServiceImpl) ClearToolPath(ctx context.Context, name string) erro
 	return nil
 }
 
-// familyOf groups driver names that share a dump format, e.g. rds_mysql and
-// mysql.
 // SameFamily reports whether a backup made on driver can be restored into a connection of connectionType.
 func SameFamily(driver, connectionType string) bool {
 	return familyOf(driver) == familyOf(connectionType)
 }
 
+// familyOf groups driver names that share a dump format, e.g. rds_mysql and mysql.
 func familyOf(driver string) string {
 	switch {
 	case databaseContract.IsPostgresFamily(driver):

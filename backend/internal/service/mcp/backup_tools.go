@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
@@ -15,9 +14,6 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/samber/lo"
 )
-
-// maxListedBackups bounds what list_backups returns.
-const maxListedBackups = 30
 
 // registerBackupTools exposes backups, restores and copies. A restore or copy overwrites a database, so it needs
 // a connection whose agent level allows schema changes, the user's typed confirmation, and passes Safe Mode.
@@ -50,7 +46,6 @@ func (ns *NativeServer) registerBackupTools() {
 		Schema         string `json:"schema,omitempty" jsonschema:"Optional Postgres target schema."`
 		CreateDatabase bool   `json:"create_database,omitempty" jsonschema:"Create the target database first (Postgres, MySQL)."`
 		SafetyBackup   *bool  `json:"safety_backup,omitempty" jsonschema:"Back up the target first and only restore if that works. Default true."`
-		ConfirmName    string `json:"confirm_name,omitempty" jsonschema:"The target database name exactly as the user typed it. Only used when this client cannot ask the user itself."`
 	}
 
 	type copyArgs struct {
@@ -62,7 +57,6 @@ func (ns *NativeServer) registerBackupTools() {
 		TargetSchema       string `json:"target_schema,omitempty" jsonschema:"Optional Postgres target schema."`
 		CreateDatabase     bool   `json:"create_database,omitempty" jsonschema:"Create the target database first (Postgres, MySQL)."`
 		SafetyBackup       *bool  `json:"safety_backup,omitempty" jsonschema:"Back up the target first and only restore if that works. Default true."`
-		ConfirmName        string `json:"confirm_name,omitempty" jsonschema:"The target database name exactly as the user typed it. Only used when this client cannot ask the user itself."`
 	}
 
 	readOnly := &sdkmcp.ToolAnnotations{ReadOnlyHint: true}
@@ -78,7 +72,7 @@ func (ns *NativeServer) registerBackupTools() {
 			req.ConnectionID = lo.ToPtr(uint(*in.ConnectionID))
 		}
 
-		return ns.listBackups(ctx, req)
+		return serviceBackup.ListForAgent(ctx, ns.backupService, req)
 	})
 
 	addTool(ns, &sdkmcp.Tool{
@@ -134,7 +128,7 @@ func (ns *NativeServer) registerBackupTools() {
 
 	addTool(ns, &sdkmcp.Tool{
 		Name:        "restore_backup",
-		Description: "Restore a completed backup into a database, overwriting it. DBO asks the user to type the target database name first.",
+		Description: "Restore a completed backup into a database, overwriting it. DBO asks the user to type the target database name first, so the MCP client must support elicitation.",
 		Annotations: destructive,
 	}, func(ctx context.Context, in restoreArgs) (string, error) {
 		artifact, err := ns.completedBackup(ctx, uint(in.BackupID))
@@ -156,7 +150,7 @@ func (ns *NativeServer) registerBackupTools() {
 			CreateDatabase: in.CreateDatabase, SafetyBackup: lo.FromPtrOr(in.SafetyBackup, true) && !in.CreateDatabase,
 		}
 
-		req.ConfirmName, err = confirmOverwrite(ctx, fmt.Sprintf("Restore %s into %s on %q? This overwrites it.", artifact.FileName, database, conn.Name), database, in.ConfirmName)
+		req.ConfirmName, err = confirmOverwrite(ctx, fmt.Sprintf("Restore %s into %s on %q? This overwrites it.", artifact.FileName, database, conn.Name), database)
 		if err != nil {
 			return "", err
 		}
@@ -175,7 +169,7 @@ func (ns *NativeServer) registerBackupTools() {
 
 	addTool(ns, &sdkmcp.Tool{
 		Name:        "copy_database",
-		Description: "Back up a database of one DBO connection and restore it into another, overwriting the target. DBO asks the user to type the target database name first.",
+		Description: "Back up a database of one DBO connection and restore it into another, overwriting the target. DBO asks the user to type the target database name first, so the MCP client must support elicitation.",
 		Annotations: destructive,
 	}, func(ctx context.Context, in copyArgs) (string, error) {
 		source, err := ns.connectionRepo.Find(ctx, int32(in.SourceConnectionID))
@@ -205,7 +199,7 @@ func (ns *NativeServer) registerBackupTools() {
 			return "", errors.New("the source and the target are the same database")
 		}
 
-		req.ConfirmName, err = confirmOverwrite(ctx, fmt.Sprintf("Copy %q into %s on %q? This overwrites it.", source.Name, database, conn.Name), database, in.ConfirmName)
+		req.ConfirmName, err = confirmOverwrite(ctx, fmt.Sprintf("Copy %q into %s on %q? This overwrites it.", source.Name, database, conn.Name), database)
 		if err != nil {
 			return "", err
 		}
@@ -223,54 +217,17 @@ func (ns *NativeServer) registerBackupTools() {
 	})
 }
 
-func (ns *NativeServer) listBackups(ctx context.Context, req *dto.BackupHistoryRequest) (string, error) {
-	items, err := ns.backupService.History(ctx, req)
-	if err != nil {
-		return "", err
-	}
-
-	type backup struct {
-		ID           uint      `json:"id"`
-		ConnectionID uint      `json:"connection_id"`
-		Database     string    `json:"database,omitempty"`
-		Schema       string    `json:"schema,omitempty"`
-		Driver       string    `json:"driver"`
-		Status       string    `json:"status"`
-		FileName     string    `json:"file_name"`
-		Size         int64     `json:"size"`
-		Encrypted    bool      `json:"encrypted,omitempty"`
-		Note         string    `json:"note,omitempty"`
-		StartedAt    time.Time `json:"started_at"`
-	}
-
-	return toJSON(lo.Map(lo.Slice(items, 0, maxListedBackups), func(item dto.BackupArtifactResponse, _ int) backup {
-		return backup{
-			ID: item.ID, ConnectionID: item.ConnectionID, Database: item.Database, Schema: item.Schema, Driver: item.Driver,
-			Status: item.Status, FileName: item.FileName, Size: item.Size, Encrypted: item.Encrypted, Note: item.Note, StartedAt: item.StartedAt,
-		}
-	}))
-}
-
 func (ns *NativeServer) completedBackup(ctx context.Context, id uint) (*dto.BackupArtifactResponse, error) {
-	items, err := ns.backupService.History(ctx, &dto.BackupHistoryRequest{})
+	artifact, err := serviceBackup.CompletedForAgent(ctx, ns.backupService, id)
 	if err != nil {
 		return nil, err
-	}
-
-	artifact, found := lo.Find(items, func(item dto.BackupArtifactResponse) bool { return item.ID == id })
-	if !found {
-		return nil, fmt.Errorf("backup %d not found; call list_backups", id)
-	}
-
-	if artifact.Status != string(model.BackupStatusCompleted) {
-		return nil, fmt.Errorf("backup %d is %s; only a completed backup can be restored", id, artifact.Status)
 	}
 
 	if artifact.Encrypted {
 		return nil, fmt.Errorf("backup %d is encrypted; restore it from the Backup page in DBO", id)
 	}
 
-	return &artifact, nil
+	return artifact, nil
 }
 
 // overwriteTarget finds the connection a restore or copy writes into, and the database and schema it overwrites.
@@ -280,37 +237,24 @@ func (ns *NativeServer) overwriteTarget(ctx context.Context, id int32, database,
 		return nil, "", "", fmt.Errorf("connection %d not found; call list_connections", id)
 	}
 
-	if conn.AgentTier == model.AgentTierReadOnly || conn.AgentTier == model.AgentTierDataWrite {
-		return nil, "", "", fmt.Errorf("the agent level of %q does not allow overwriting it; the user can restore from the Backup page", conn.Name)
+	if err := serviceBackup.AgentMayOverwrite(conn); err != nil {
+		return nil, "", "", err
 	}
 
-	// SQLite has no database name: a restore into it confirms with the connection name, as on the Backup page.
-	if conn.ConnectionType == string(contract.Sqlite) {
-		database = conn.Name
-	}
-
-	if !contract.IsPostgresFamily(conn.ConnectionType) {
-		schema = ""
-	}
-
-	database = strings.TrimSpace(database)
+	database, schema = serviceBackup.OverwriteTarget(conn, database, schema)
 	if database == "" {
 		return nil, "", "", errors.New("the target database is required")
 	}
 
-	return conn, database, strings.TrimSpace(schema), nil
+	return conn, database, schema, nil
 }
 
-// confirmOverwrite gets the user to type want. A client that can ask its user (MCP elicitation) does so; any
-// other client must pass the name the user typed, behind its own approval of this destructive tool.
-func confirmOverwrite(ctx context.Context, message, want, given string) (string, error) {
+// confirmOverwrite asks the user, through their MCP client (elicitation), to type want. A name passed as a tool
+// argument would prove nothing, since the model writes the arguments, so a client that cannot ask is refused.
+func confirmOverwrite(ctx context.Context, message, want string) (string, error) {
 	session, _ := ctx.Value(sessionKey{}).(*sdkmcp.ServerSession)
 	if session == nil || !canElicit(session) {
-		if given != want {
-			return "", fmt.Errorf("ask the user to confirm by typing %q, then call again with confirm_name set to exactly what they typed", want)
-		}
-
-		return given, nil
+		return "", errors.New("this MCP client cannot ask the user to confirm an overwrite, so nothing was changed; the user can do it on the Backup page or in the AI chat of DBO")
 	}
 
 	res, err := session.Elicit(ctx, &sdkmcp.ElicitParams{

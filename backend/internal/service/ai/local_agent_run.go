@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"fmt"
 	"net/http"
 	"sync"
 
@@ -58,7 +57,6 @@ func (s *AiServiceImpl) runLocalAgent(
 	var (
 		mu     sync.Mutex
 		traces []model.AiChatMessage
-		calls  int
 	)
 
 	emit := func(event aiProvider.StreamEvent) error {
@@ -88,13 +86,8 @@ func (s *AiServiceImpl) runLocalAgent(
 
 		server.AddTool(&sdkmcp.Tool{Name: fn.Name, Description: fn.Description.Value, InputSchema: schema},
 			func(_ context.Context, call *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
-				mu.Lock()
-				calls++
-				id := fmt.Sprintf("agent_%d", calls)
-				mu.Unlock()
-
 				result, callTraces, err := s.runToolCall(ctx, chatID, req, aiProvider.ToolCall{
-					ID: id, Name: fn.Name, Arguments: string(call.Params.Arguments),
+					ID: "agent_" + rand.Text(), Name: fn.Name, Arguments: string(call.Params.Arguments),
 				}, toolCtx, emit)
 
 				mu.Lock()

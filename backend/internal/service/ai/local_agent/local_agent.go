@@ -45,6 +45,7 @@ type Run struct {
 
 // Usage captures token counts reported by a CLI agent, or an estimate when the CLI emits plain text.
 type Usage struct {
+	// InputTokens is the whole prompt. CachedTokens is the part of it read from the cache.
 	InputTokens     int64
 	OutputTokens    int64
 	CachedTokens    int64
@@ -183,12 +184,13 @@ func invoke(ctx context.Context, kind model.AIProviderType, bin, dir string, run
 
 	switch kind {
 	case model.AIProviderTypeClaudeCode:
-		// dontAsk refuses every tool that is not allowed here, so the agent only reaches DBO.
+		// An empty --tools drops the built-in tools and dontAsk refuses what is left, so the agent only reaches DBO
+		// even when the user's own settings allow Bash or Read.
 		// stream-json emits live deltas plus exact token usage; non-JSON stdout falls back to plain text.
 		inv.mode = streamModeClaudeJSON
 		inv.args = []string{
 			"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-			"--strict-mcp-config", "--permission-mode", "dontAsk", "--no-session-persistence",
+			"--tools", "", "--strict-mcp-config", "--permission-mode", "dontAsk", "--no-session-persistence",
 		}
 		inv.stdin = true
 
@@ -218,6 +220,20 @@ func invoke(ctx context.Context, kind model.AIProviderType, bin, dir string, run
 		inv.args = []string{"exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--color", "never", "-o", inv.answerFile, "-c", `approval_policy="never"`}
 		inv.stdin = true
 
+		// The read-only sandbox still lets a shell read every file, so the shell goes, with the user's apps and plugins.
+		for _, feature := range []string{"shell_tool", "unified_exec", "apps", "plugins"} {
+			inv.args = append(inv.args, "--disable", feature)
+		}
+
+		others, err := codexServersOff(ctx, bin, dir)
+		if err != nil {
+			return nil, err
+		}
+
+		if others != "" {
+			inv.args = append(inv.args, "-c", others)
+		}
+
 		if withTools {
 			inv.args = append(inv.args, "-c", fmt.Sprintf("mcp_servers.%s.url=%q", mcpServerName, run.McpURL), "-c", fmt.Sprintf("mcp_servers.%s.bearer_token_env_var=%q", mcpServerName, tokenEnv))
 			inv.env = append(inv.env, tokenEnv+"="+run.McpToken)
@@ -233,12 +249,17 @@ func invoke(ctx context.Context, kind model.AIProviderType, bin, dir string, run
 
 		inv.args = append(inv.args, "-")
 	case model.AIProviderTypeGrokBuild:
-		// dontAsk refuses built-in tools outside the allow list so Grok Build only reaches DBO's MCP server.
+		// dontAsk still lets file reads and read-only shell commands through. A deny rule wins over the mode and over
+		// the user's own allow rules, so Grok Build only reaches DBO's MCP server.
 		inv.args = []string{
 			"--prompt-file", filepath.Join(dir, "prompt.md"),
 			"--output-format", "plain",
 			"--permission-mode", "dontAsk",
 			"--no-memory", "--no-plan", "--no-subagents", "--disable-web-search",
+		}
+
+		for _, rule := range []string{"Bash", "Read", "Edit", "Write", "Grep", "WebFetch", "WebSearch"} {
+			inv.args = append(inv.args, "--deny", rule)
 		}
 
 		if withTools {
@@ -314,7 +335,8 @@ func invoke(ctx context.Context, kind model.AIProviderType, bin, dir string, run
 		inv.args = append(inv.args, "Answer the request in the attached prompt.md.")
 	case model.AIProviderTypeHermes:
 		// Hermes reads its MCP servers from its own config.yaml; DBO's server is used when the user added it there.
-		inv.args = []string{"chat", "-Q", "--query-file", "-"}
+		// Naming it as the only toolset drops the terminal, files and every other tool.
+		inv.args = []string{"chat", "-Q", "--query-file", "-", "--toolsets", mcpServerName}
 		inv.stdin = true
 
 		if pick {
@@ -325,6 +347,45 @@ func invoke(ctx context.Context, kind model.AIProviderType, bin, dir string, run
 	}
 
 	return inv, nil
+}
+
+// codexServersOff is the config override that turns off the MCP servers of the user's own Codex config for one run.
+func codexServersOff(ctx context.Context, bin, dir string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, bin, "mcp", "list", "--json")
+	cmd.Dir = dir
+	cmd.Env = environ()
+
+	stderr := &tailBuffer{}
+	cmd.Stderr = stderr
+
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("could not list the tools of codex: %s", strings.TrimSpace(lastLines(stderr.String(), err.Error())))
+	}
+
+	var servers []struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(out, &servers); err != nil {
+		return "", fmt.Errorf("could not read the tools of codex: %w", err)
+	}
+
+	off := make([]string, 0, len(servers))
+
+	for _, server := range servers {
+		if server.Name != mcpServerName {
+			off = append(off, fmt.Sprintf("%q={enabled=false}", server.Name))
+		}
+	}
+
+	if len(off) == 0 {
+		return "", nil
+	}
+
+	return "mcp_servers={" + strings.Join(off, ",") + "}", nil
 }
 
 // readClaudeStream parses Claude Code's stream-json lines for text deltas and exact token usage.
@@ -398,14 +459,15 @@ func readClaudeStream(r io.Reader, answer *strings.Builder, usage *Usage, onText
 				}
 			}
 		case "result":
-			cached := ev.Usage.CacheReadInputTokens + ev.Usage.CacheCreationInputTokens
+			// Claude reports the prompt in three parts; InputTokens is the whole prompt, as with every other provider.
+			input := ev.Usage.InputTokens + ev.Usage.CacheReadInputTokens + ev.Usage.CacheCreationInputTokens
 
-			total := ev.Usage.InputTokens + ev.Usage.OutputTokens + cached
+			total := input + ev.Usage.OutputTokens
 			if total > 0 || ev.TotalCostUSD > 0 {
 				*usage = Usage{
-					InputTokens:  ev.Usage.InputTokens,
+					InputTokens:  input,
 					OutputTokens: ev.Usage.OutputTokens,
-					CachedTokens: cached,
+					CachedTokens: ev.Usage.CacheReadInputTokens,
 					TotalTokens:  total,
 					CostUSD:      ev.TotalCostUSD,
 				}

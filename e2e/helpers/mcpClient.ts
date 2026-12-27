@@ -1,9 +1,11 @@
 import { expect, type APIRequestContext } from "@playwright/test";
+import { apiUrl } from "./nosql";
 
 type RpcResponse = {
   id?: number;
   result?: Record<string, unknown>;
   error?: { message: string };
+  method?: string;
 };
 
 export type McpToolResult = { text: string; isError: boolean };
@@ -23,20 +25,23 @@ export const disableMcp = async (request: APIRequestContext): Promise<void> => {
   await request.post("/api/mcp/update", { data: { enabled: false } });
 };
 
-/** A minimal streamable-HTTP MCP client for DBO's /api/mcp, with no elicitation support. */
+/**
+ * A minimal streamable-HTTP MCP client for DBO's /api/mcp. With `answer`, it supports elicitation: DBO's question
+ * to the user gets that text as the typed name.
+ */
 export class McpClient {
   private sessionId = "";
   private nextId = 1;
 
   constructor(
-    private readonly request: APIRequestContext,
     private readonly token: string,
+    private readonly answer?: string,
   ) {}
 
   async initialize(): Promise<void> {
     await this.rpc("initialize", {
       protocolVersion: "2025-06-18",
-      capabilities: {},
+      capabilities: this.answer === undefined ? {} : { elicitation: {} },
       clientInfo: { name: "dbo-e2e", version: "1.0.0" },
     });
     await this.post({ jsonrpc: "2.0", method: "notifications/initialized" });
@@ -77,29 +82,53 @@ export class McpClient {
     return reply.result;
   }
 
-  private async post(body: Record<string, unknown>): Promise<RpcResponse[]> {
-    const res = await this.request.post("/api/mcp", {
+  private async post(
+    body: Record<string, unknown>,
+  ): Promise<RpcResponse[]> {
+    // fetch, not page.request: the reply streams, and DBO's question has to be answered before it ends.
+    const res = await fetch(`${apiUrl()}/mcp`, {
+      method: "POST",
       headers: {
         Authorization: `Bearer ${this.token}`,
         Accept: "application/json, text/event-stream",
         "Content-Type": "application/json",
         ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
       },
-      data: body,
+      body: JSON.stringify(body),
     });
-    expect(res.status(), await res.text()).toBeLessThan(300);
-    this.sessionId = res.headers()["mcp-session-id"] ?? this.sessionId;
+    if (!res.ok) {
+      throw new Error(`MCP ${res.status}: ${await res.text()}`);
+    }
+    this.sessionId = res.headers.get("mcp-session-id") ?? this.sessionId;
 
-    const text = await res.text();
-    if (!text.trim()) {
-      return [];
+    if (!(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
+      const text = await res.text();
+      return text.trim() ? [JSON.parse(text) as RpcResponse] : [];
     }
-    if (!(res.headers()["content-type"] ?? "").includes("text/event-stream")) {
-      return [JSON.parse(text) as RpcResponse];
+
+    const messages: RpcResponse[] = [];
+    const decoder = new TextDecoder();
+    let pending = "";
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      pending += decoder.decode(chunk, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:") || !line.slice(5).trim()) continue;
+        const message = JSON.parse(line.slice(5)) as RpcResponse;
+        messages.push(message);
+        if (message.method === "elicitation/create") {
+          await this.post({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: {
+              action: "accept",
+              content: { confirm_name: this.answer },
+            },
+          });
+        }
+      }
     }
-    return text
-      .split("\n")
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => JSON.parse(line.slice(5)) as RpcResponse);
+    return messages;
   }
 }

@@ -7,6 +7,13 @@ import { readFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const configPath = args[args.indexOf("--mcp-config") + 1];
 const prompt = readFileSync(0, "utf8");
+
+// DBO must start the CLI without its built-in tools (shell, files).
+if (args[args.indexOf("--tools") + 1] !== "" || !args.includes("--tools")) {
+  process.stderr.write("Fake agent: started with built-in tools.\n");
+  process.exit(1);
+}
+
 const message = prompt.split("The user's message:").at(-1) ?? "";
 const match = /call (\w+)\s*(\{.*\})?/s.exec(message);
 
@@ -54,6 +61,11 @@ const text = (result.content ?? [])
   .join(" ")
   .replace(/[[\]{}"]/g, "")
   .replace(/\s+/g, " ");
+// "slowly" keeps the turn streaming for a while after the tool answered.
+if (message.includes("slowly")) {
+  process.stdout.write("Fake agent is still writing.\n");
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+}
 process.stdout.write(
   `Fake agent used ${name}${result.isError ? " (error)" : ""}: ${text.slice(0, 300)}\n`,
 );

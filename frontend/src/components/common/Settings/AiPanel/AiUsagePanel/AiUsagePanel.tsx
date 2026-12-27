@@ -339,8 +339,8 @@ export default function AiUsagePanel(): JSX.Element {
                   />
                   {metric === 'tokens' ? (
                     <>
-                      <Bar dataKey='inputTokens' stackId='t' fill={seriesColors.input} radius={[0, 0, 0, 0]} />
-                      <Bar dataKey='outputTokens' stackId='t' fill={seriesColors.output} radius={[0, 0, 0, 0]} />
+                      <Bar dataKey={freshInput} stackId='t' fill={seriesColors.input} radius={[0, 0, 0, 0]} />
+                      <Bar dataKey={visibleOutput} stackId='t' fill={seriesColors.output} radius={[0, 0, 0, 0]} />
                       {summary.cachedTokens > 0 ? (
                         <Bar dataKey='cachedTokens' stackId='t' fill={seriesColors.cached} radius={[0, 0, 0, 0]} />
                       ) : null}
@@ -579,6 +579,10 @@ function BreakdownCard({
     </UsageCardStyled>
   );
 }
+
+// Cached tokens are part of the input and reasoning tokens part of the output, so the stack shows only the rest of each.
+const freshInput = (point: AiUsageDailyPoint): number => Math.max(0, point.inputTokens - point.cachedTokens);
+const visibleOutput = (point: AiUsageDailyPoint): number => Math.max(0, point.outputTokens - point.reasoningTokens);
 
 function DailyTooltipCard({
   point,

@@ -148,6 +148,15 @@ test.describe("AI reasoning effort and token usage analytics", () => {
           await expect(page.getByTestId("ai-usage-kpi-cache")).toContainText(
             "200",
           );
+          // Cached tokens are part of the prompt: 200 of the 620 API tokens, plus the agent's estimated prompt.
+          const usage = (await (
+            await page.request.get("/api/ai/usage?days=7")
+          ).json()) as {
+            data: { summary: { inputTokens: number; cacheHitRate: number } };
+          };
+          const { inputTokens, cacheHitRate } = usage.data.summary;
+          expect(inputTokens).toBeGreaterThanOrEqual(620);
+          expect(cacheHitRate).toBeCloseTo((200 / inputTokens) * 100, 0);
           await expect(page.getByTestId("ai-usage-chart")).toBeVisible();
 
           // Switch chart metric and range pills

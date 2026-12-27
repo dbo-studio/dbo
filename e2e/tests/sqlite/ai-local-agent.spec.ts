@@ -110,6 +110,49 @@ test.describe("AI local agent", () => {
             );
             await expect(page.getByTestId("ai-action-approve")).toBeDisabled();
           });
+
+          await test.step("A second copy has its own card, and it cannot be answered while the turn streams", async () => {
+            const args = JSON.stringify({
+              sourceConnectionId: await connectionId(page, targetName),
+              targetConnectionId: await connectionId(page, sourceName),
+              targetDatabase: "main",
+            });
+            await expect(page.getByText(/used copy_database/)).toBeVisible();
+            await send(page, `slowly call copy_database ${args}`);
+            const cards = page.getByTestId("ai-action-card");
+            await expect(cards).toHaveCount(2, { timeout: 60000 });
+            const second = cards.nth(1);
+            await expect(
+              page.getByText("Fake agent is still writing."),
+            ).toBeVisible();
+            const name = second.locator('[name="ai-action-confirm"]');
+            await expect(name).toBeDisabled();
+            await expect(second.getByTestId("ai-action-reject")).toBeDisabled();
+            await expect(name).toBeEnabled({ timeout: 30000 });
+            await name.fill(sourceName);
+            await expect(second.getByTestId("ai-action-approve")).toBeEnabled();
+          });
+
+          await test.step("Answering the second card leaves the first one waiting", async () => {
+            const cards = page.getByTestId("ai-action-card");
+            const reviewed = page.waitForResponse((res) =>
+              res.url().includes("/actions/"),
+            );
+            await cards.nth(1).getByTestId("ai-action-reject").click();
+            const { data } = (await (await reviewed).json()) as {
+              data: { status: string; target: { connectionName: string } };
+            };
+            expect(data.status).toBe("rejected");
+            expect(data.target.connectionName).toBe(sourceName);
+            await expect(cards.nth(1)).toHaveAttribute(
+              "data-status",
+              "rejected",
+            );
+            await expect(cards.nth(0)).toHaveAttribute(
+              "data-status",
+              "pending",
+            );
+          });
         });
       });
     } finally {

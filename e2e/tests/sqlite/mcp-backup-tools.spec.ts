@@ -62,7 +62,7 @@ const setTier = async (
   expect(res.ok(), await res.text()).toBeTruthy();
 };
 
-/** External agents back up, restore and copy over MCP; an overwrite needs the user's typed target name. */
+/** External agents back up, restore and copy over MCP; an overwrite needs the name the user typed in their client. */
 test.describe("MCP backup tools", () => {
   test("copy needs the typed target name and the agent level; backups run as jobs", async ({
     page,
@@ -100,11 +100,11 @@ test.describe("MCP backup tools", () => {
             },
           });
 
-          const mcp = new McpClient(
-            page.request,
-            await enableMcp(page.request),
-          );
+          const token = await enableMcp(page.request);
+          const mcp = new McpClient(token);
           await mcp.initialize();
+          const asked = new McpClient(token, targetName);
+          await asked.initialize();
           const copy = {
             source_connection_id: sourceId,
             target_connection_id: targetId,
@@ -133,29 +133,43 @@ test.describe("MCP backup tools", () => {
             );
           });
 
-          await test.step("Without the typed name nothing is copied", async () => {
-            const result = await mcp.callTool("copy_database", copy);
+          await test.step("A client that cannot ask its user copies nothing, whatever the model passes", async () => {
+            const tools = await mcp.listTools();
+            for (const name of ["restore_backup", "copy_database"]) {
+              const tool = tools.find((item) => item.name === name);
+              expect(JSON.stringify(tool)).not.toContain("confirm_name");
+            }
+            const plain = await mcp.callTool("copy_database", copy);
+            expect(plain.isError).toBe(true);
+            expect(plain.text).toContain("cannot ask the user");
+            await mcp
+              .callTool("copy_database", { ...copy, confirm_name: targetName })
+              .then(
+                (result) => expect(result.isError).toBe(true),
+                () => undefined, // refused as an unknown argument
+              );
+            expect(await tableCount(page, targetId, table)).toContain('"n":0');
+          });
+
+          await test.step("A wrong name typed by the user copies nothing", async () => {
+            const wrong = new McpClient(token, "something else");
+            await wrong.initialize();
+            const result = await wrong.callTool("copy_database", copy);
             expect(result.isError).toBe(true);
-            expect(result.text).toContain(targetName);
+            expect(result.text).toContain("did not match");
             expect(await tableCount(page, targetId, table)).toContain('"n":0');
           });
 
           await test.step("A read-only target refuses the copy", async () => {
             await setTier(page.request, targetId, "read_only");
-            const result = await mcp.callTool("copy_database", {
-              ...copy,
-              confirm_name: targetName,
-            });
+            const result = await asked.callTool("copy_database", copy);
             expect(result.isError).toBe(true);
             expect(result.text).toContain("agent level");
             await setTier(page.request, targetId, "schema_change");
           });
 
-          await test.step("With the typed name the copy runs", async () => {
-            const result = await mcp.callTool("copy_database", {
-              ...copy,
-              confirm_name: targetName,
-            });
+          await test.step("With the name typed by the user the copy runs", async () => {
+            const result = await asked.callTool("copy_database", copy);
             expect(result.isError, result.text).toBe(false);
             const jobs = JSON.parse(result.text) as {
               backup_job_id: number;

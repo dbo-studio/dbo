@@ -4,6 +4,7 @@ import { resolveSafeModeGate } from '@/core/utils/safeModeGate';
 import { useJob } from '@/hooks/useJob';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
+import { IDLE_SESSION } from '@/store/aiStore/slices/aiSession.slice';
 import type { AiAction } from '@/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -11,7 +12,8 @@ import { toast } from 'sonner';
 
 type UseActionCardReturn = {
   action: AiAction;
-  busy: boolean;
+  /** No review now: one is being sent, or the turn still streams and its actions are only saved when it ends. */
+  locked: boolean;
   review: (approve: boolean, confirmName?: string, passphrase?: string) => Promise<void>;
   /** Set once there is a finished backup to download. */
   download?: () => Promise<void>;
@@ -23,6 +25,7 @@ type UseActionCardReturn = {
  */
 export const useActionCard = (initial: AiAction): UseActionCardReturn => {
   const chatId = useAiStore((state) => state.currentChat?.id ?? 0);
+  const streaming = useAiStore((state) => (state.sessions[chatId] ?? IDLE_SESSION).streaming.status === 'streaming');
   const queryClient = useQueryClient();
   // The streamed action is part of the key, so its review result stays with this card.
   const queryKey = ['ai-action', chatId, initial];
@@ -78,5 +81,5 @@ export const useActionCard = (initial: AiAction): UseActionCardReturn => {
           }
         };
 
-  return { action, busy, review, download };
+  return { action, locked: busy || streaming, review, download };
 };

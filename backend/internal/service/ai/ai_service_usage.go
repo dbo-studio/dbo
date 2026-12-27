@@ -14,6 +14,7 @@ import (
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/permission"
+	"github.com/samber/lo"
 )
 
 const maxRecentUsageItems = 12
@@ -156,8 +157,8 @@ func (s *AiServiceImpl) Usage(ctx context.Context, days int) (*dto.AiUsageRespon
 		summary.AvgTokensPerRequest = summary.TotalTokens / summary.Requests
 	}
 
-	if denom := summary.InputTokens + summary.CachedTokens; denom > 0 {
-		summary.CacheHitRate = math.Round((float64(summary.CachedTokens)/float64(denom))*1000) / 10
+	if summary.InputTokens > 0 {
+		summary.CacheHitRate = min(100, math.Round((float64(summary.CachedTokens)/float64(summary.InputTokens))*1000)/10)
 	}
 
 	if prevTokens > 0 {
@@ -312,46 +313,53 @@ func roundUSD(v float64) float64 {
 	return math.Round(v*10000) / 10000
 }
 
-// estimateCostUSD applies approximate public per-1M-token rates when a provider does not return cost directly.
-// Local Ollama models are always $0.
+// modelRates are approximate public prices in USD per 1M tokens. The first name whose words are all in
+// the model wins, so a version comes before its family; a bare family name is its newest version.
+var modelRates = []struct {
+	names           []string
+	in, cached, out float64
+}{
+	{[]string{"opus-5-5", "opus-5-6"}, 4, 0.20, 20},
+	{[]string{"opus-5", "opus-4"}, 5, 0.50, 25},
+	{[]string{"opus"}, 4, 0.20, 20},
+	{[]string{"sonnet-5-5", "sonnet-5-6"}, 2, 0.10, 10},
+	{[]string{"sonnet-5"}, 2, 0.20, 10},
+	{[]string{"sonnet-4"}, 3, 0.30, 15},
+	{[]string{"sonnet"}, 2, 0.10, 10},
+	{[]string{"fable-5-2"}, 8, 0.20, 40},
+	{[]string{"fable-5"}, 10, 1, 50},
+	{[]string{"fable"}, 8, 0.20, 40},
+	{[]string{"haiku-4"}, 1, 0.10, 5},
+	{[]string{"haiku"}, 0.10, 0.01, 0.50},
+	{[]string{"gpt-5 mini"}, 0.25, 0.0625, 2},
+	{[]string{"gpt-5"}, 1.25, 0.3125, 10},
+	{[]string{"gpt-4o-mini", "o4-mini", "o3-mini"}, 0.15, 0.0375, 0.60},
+	{[]string{"gpt-4", "o3", "o1"}, 2.5, 0.625, 10},
+	{[]string{"gemini flash"}, 0.15, 0.0375, 0.60},
+	{[]string{"gemini"}, 1.25, 0.3125, 10},
+	{[]string{"grok"}, 2, 0.50, 10},
+}
+
+// estimateCostUSD prices a request when its provider does not return the cost. Local Ollama models are always $0.
+// shortcut: cache writes and long prompts are priced as normal input, split them when the numbers must match a bill.
 func estimateCostUSD(providerType model.AIProviderType, modelName string, u aiProvider.TokenUsage) float64 {
 	if providerType == model.AIProviderTypeOllama {
 		return 0
 	}
 
-	m := strings.ToLower(modelName)
+	name := strings.ReplaceAll(strings.ToLower(modelName), ".", "-")
 
-	var inPerM, outPerM float64
+	for _, rate := range modelRates {
+		if !lo.SomeBy(rate.names, func(known string) bool {
+			return lo.EveryBy(strings.Fields(known), func(part string) bool { return strings.Contains(name, part) })
+		}) {
+			continue
+		}
 
-	switch {
-	case strings.Contains(m, "opus"):
-		inPerM, outPerM = 15.0, 75.0
-	case strings.Contains(m, "sonnet"):
-		inPerM, outPerM = 3.0, 15.0
-	case strings.Contains(m, "haiku") || strings.Contains(m, "fable"):
-		inPerM, outPerM = 0.8, 4.0
-	case strings.Contains(m, "gpt-5") && strings.Contains(m, "mini"):
-		inPerM, outPerM = 0.25, 2.0
-	case strings.Contains(m, "gpt-5"):
-		inPerM, outPerM = 1.25, 10.0
-	case strings.Contains(m, "gpt-4o-mini") || strings.Contains(m, "o4-mini") || strings.Contains(m, "o3-mini"):
-		inPerM, outPerM = 0.15, 0.60
-	case strings.Contains(m, "gpt-4") || strings.Contains(m, "o3") || strings.Contains(m, "o1"):
-		inPerM, outPerM = 2.5, 10.0
-	case strings.Contains(m, "gemini") && strings.Contains(m, "flash"):
-		inPerM, outPerM = 0.15, 0.60
-	case strings.Contains(m, "gemini"):
-		inPerM, outPerM = 1.25, 10.0
-	case strings.Contains(m, "grok"):
-		inPerM, outPerM = 2.0, 10.0
-	default:
-		return 0
+		fresh := max(0, u.InputTokens-u.CachedTokens)
+
+		return (float64(fresh)*rate.in + float64(u.CachedTokens)*rate.cached + float64(u.OutputTokens)*rate.out) / 1_000_000
 	}
 
-	billableIn := max(int64(0), u.InputTokens-u.CachedTokens)
-	cachedCost := float64(u.CachedTokens) * (inPerM * 0.25) / 1_000_000
-	inCost := float64(billableIn) * inPerM / 1_000_000
-	outCost := float64(u.OutputTokens) * outPerM / 1_000_000
-
-	return inCost + cachedCost + outCost
+	return 0
 }
