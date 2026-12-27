@@ -67,6 +67,7 @@ func (s IDashboardServiceImpl) Organize(ctx context.Context, req dto.CollectionR
 	if req.Action == "save" || req.Action == "delete" {
 		folder.ID = req.ID
 		folder.Name = strings.TrimSpace(req.Name)
+
 		folder.Grants = req.Grants
 		if folder.Grants == nil {
 			folder.Grants = map[string]string{}

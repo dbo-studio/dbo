@@ -118,9 +118,20 @@ test.describe("Shared connections (local auth)", () => {
           data: { email: memberEmail, password: memberTemp, role: "member" },
         });
         expect(createRes.ok()).toBeTruthy();
-        memberId = ((await createRes.json()) as { data: { id: string } }).data
-          .id;
-
+        const member = (await createRes.json()).data;
+        memberId = member.id;
+        await expect(
+          await request.patch(`${apiUrl}/admin/users/${memberId}`, {
+            headers: { Cookie: `dbo_session=${adminSid}` },
+            data: {
+              permissions: {
+                ...member.permissions,
+                "boards.reports": true,
+                "boards.dashboards": true,
+              },
+            },
+          }),
+        ).toBeOK();
         const listed = await listConnections(request, apiUrl, adminSid);
         const created = listed.find((c) => c.name === connectionName);
         expect(created!.id).toBeTruthy();
@@ -214,6 +225,62 @@ test.describe("Shared connections (local auth)", () => {
           await memberConnections.expectConnectionActive(connectionName);
         });
 
+        await test.step("Team read, individual edit and explicit denial apply to a saved dashboard", async () => {
+          const headers = { Cookie: `dbo_session=${adminSid}` };
+          const viewer = {
+            Cookie: `dbo_session=${await sessionCookie(memberPage)}`,
+          };
+          const url = `${apiUrl}/dashboards`;
+          const folders = url + "/collections";
+          const save = async (data: object) =>
+            request.put(folders, {
+              headers,
+              data: { connectionId, action: "save", name: "Metrics", ...data },
+            });
+          await expect(await save({ grants: { "*": "read" } })).toBeOK();
+          const id = (
+            await (
+              await request.get(folders, { headers, params: { connectionId } })
+            ).json()
+          ).data[0].id;
+          const board = (
+            await (
+              await request.post(url, {
+                headers,
+                data: { connectionId, name: "Weekly" },
+              })
+            ).json()
+          ).data.id;
+          const list = async () =>
+            (
+              await (
+                await request.get(url, {
+                  headers: viewer,
+                  params: { connectionId },
+                })
+              ).json()
+            ).data;
+          expect(await list()).toEqual([]);
+          await expect(
+            await save({ action: "dashboard", id: board, parentId: id }),
+          ).toBeOK();
+          expect(await list()).toMatchObject([{ id: board, readOnly: true }]);
+          const rename = () =>
+            request.patch(url + "/" + board, {
+              headers: viewer,
+              data: { name: "Renamed" },
+            });
+          expect((await rename()).status()).toBe(403);
+          await expect(
+            await save({ id, grants: { [memberId]: "edit" } }),
+          ).toBeOK();
+          await expect(await rename()).toBeOK();
+          await expect(
+            await save({ id, grants: { "*": "edit", [memberId]: "none" } }),
+          ).toBeOK();
+          expect(await list()).toEqual([]);
+          expect((await rename()).status()).toBe(404);
+        });
         await test.step("revoke removes access", async () => {
           const revokeRes = await request.delete(
             `${apiUrl}/connections/${connectionId}/shares/${memberId}`,
