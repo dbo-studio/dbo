@@ -33,15 +33,13 @@ async function mockDesktop(page: Page): Promise<void> {
       destination: null,
       writes: [],
       action: (id) =>
-        events
-          .get("menu://action")
-          ?.forEach((n) =>
-            callbacks.get(n)?.({
-              id: n,
-              event: "menu://action",
-              payload: { id },
-            }),
-          ),
+        events.get("menu://action")?.forEach((n) =>
+          callbacks.get(n)?.({
+            id: n,
+            event: "menu://action",
+            payload: { id },
+          }),
+        ),
     };
     window.sqlTest = desktop;
     Object.assign(window, {
@@ -169,10 +167,36 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
         await sqlEditor.typeQuery("SELECT 107;\n");
         await expect(file).toHaveAttribute("data-dirty", "false");
       });
+      await test.step("Save, handle permission failure and rebind a copy", async () => {
+        await sqlEditor.typeQuery("SELECT 308;");
+        await expect(file).toHaveAttribute("data-dirty", "true");
+        await page.keyboard.press("Control+s");
+        await expect(file).toHaveAttribute("data-dirty", "false");
+        expect(
+          await page.evaluate(
+            () => window.sqlTest.files["/reports/monthly.sql"].text,
+          ),
+        ).toBe("SELECT 308;");
+        await page.evaluate(() => {
+          window.sqlTest.files["/reports/monthly.sql"].readOnly = true;
+        });
+        await sqlEditor.typeQuery("SELECT 107;");
+        await page.evaluate(() => window.sqlTest.action("saveSqlAll"));
+        await expect(file).toHaveAttribute("data-dirty", "true");
+        await page.evaluate(() => {
+          window.sqlTest.destination = "/reports/copy.sql";
+        });
+        await page.getByRole("button", { name: /Save As/ }).click();
+        await expect(
+          page.locator("[data-tab-id]").filter({ hasText: "copy.sql" }),
+        ).toHaveAttribute("data-dirty", "false");
+      });
       await test.step("Reload the desktop and retain the tab binding", async () => {
         await page.reload();
         await connectionPage.waitForReady();
-        await expect(file).toHaveCount(1);
+        await expect(
+          page.locator("[data-tab-id]").filter({ hasText: "copy.sql" }),
+        ).toHaveCount(1);
         await expect(sqlEditor.editor).toContainText("107");
       });
     } finally {

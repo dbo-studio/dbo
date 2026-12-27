@@ -4,6 +4,8 @@ import { openSettings } from '@/core/settings/openSettings';
 import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useResponsiveSidebar, useShortcut } from '@/hooks';
 import { focusAssistant, useAiBridge } from '@/hooks/useAiBridge';
+import { Dialog, DialogTitle, List, ListItemButton } from '@mui/material';
+import { openSqlPaths } from '@/hooks/useSqlFiles';
 import { useDesktopMenu } from '@/hooks/useDesktopMenu';
 import { useSqlFiles } from '@/hooks/useSqlFiles';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
@@ -34,7 +36,7 @@ export default function Layout(): JSX.Element {
   const { openAssistant, prefillChat } = useAiBridge();
 
   useResponsiveSidebar();
-  useDesktopMenu();
+  const { recent, setRecent } = useDesktopMenu();
   useSqlFiles();
 
   useShortcut(shortcuts.openAssistant, () => {
@@ -125,6 +127,22 @@ export default function Layout(): JSX.Element {
 
   return (
     <AiChatProvider active={assistantVisible || workspaceOpen}>
+      <Dialog open={recent.length > 0} onClose={() => setRecent([])}>
+        <DialogTitle>Open Recent</DialogTitle>
+        <List>
+          {recent.map((path) => (
+            <ListItemButton
+              key={path}
+              onClick={() => {
+                setRecent([]);
+                void openSqlPaths([path]);
+              }}
+            >
+              {path}
+            </ListItemButton>
+          ))}
+        </List>
+      </Dialog>
       <LayoutStyled inert={workspaceOpen}>
         <AppHosts />
         <AppHeader />

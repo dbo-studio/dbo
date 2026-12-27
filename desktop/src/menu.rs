@@ -25,12 +25,8 @@ pub fn setup_menu<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     app.on_menu_event(move |_app, event| {
         let raw_id = event.id().as_ref();
         if let Some(id) = normalize_menu_action(raw_id) {
-            let _ = handle_for_events.emit(
-                MENU_ACTION_EVENT,
-                MenuActionPayload {
-                    id: id.to_string(),
-                },
-            );
+            let _ =
+                handle_for_events.emit(MENU_ACTION_EVENT, MenuActionPayload { id: id.to_string() });
         }
     });
 
@@ -42,6 +38,7 @@ fn normalize_menu_action(id: &str) -> Option<&str> {
         "newConnection" | "connectionNewConnection" => Some("newConnection"),
         "newTab" => Some("newTab"),
         "openSqlFile" => Some("openSqlFile"),
+        "saveSql" | "saveSqlAs" | "saveSqlAll" | "recentSql" => Some(id),
         "closeTab" => Some("closeTab"),
         "openSettings" => Some("openSettings"),
         "openShortcuts" => Some("openShortcuts"),
@@ -93,6 +90,23 @@ fn build_menu<R: Runtime, M: Manager<R>>(manager: &M) -> tauri::Result<Menu<R>> 
                     .accelerator("CmdOrCtrl+O")
                     .build(manager)?,
             )
+            .item(&MenuItemBuilder::with_id("recentSql", "Open Recent…").build(manager)?)
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("saveSql", "Save")
+                    .accelerator("CmdOrCtrl+S")
+                    .build(manager)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("saveSqlAs", "Save As…")
+                    .accelerator("CmdOrCtrl+Shift+S")
+                    .build(manager)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("saveSqlAll", "Save All")
+                    .accelerator("CmdOrCtrl+Alt+S")
+                    .build(manager)?,
+            )
             .item(
                 &MenuItemBuilder::with_id("closeTab", "Close Tab")
                     .accelerator("CmdOrCtrl+W")
@@ -135,11 +149,10 @@ fn build_menu<R: Runtime, M: Manager<R>>(manager: &M) -> tauri::Result<Menu<R>> 
 
     let connection_menu = SubmenuBuilder::new(manager, "Connection")
         .item(
-            &MenuItemBuilder::with_id("connectionNewConnection", "New Connection").build(manager)?,
+            &MenuItemBuilder::with_id("connectionNewConnection", "New Connection")
+                .build(manager)?,
         )
-        .item(
-            &MenuItemBuilder::with_id("connectionRefreshTree", "Refresh Tree").build(manager)?,
-        )
+        .item(&MenuItemBuilder::with_id("connectionRefreshTree", "Refresh Tree").build(manager)?)
         .build()?;
 
     let window_menu = SubmenuBuilder::new(manager, "Window")
