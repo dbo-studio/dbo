@@ -93,6 +93,8 @@ export default function Question(): JSX.Element {
     spec: question.chart,
     rows: result?.rows ?? [],
     columns: result?.columns?.map((column) => column.name) ?? Object.keys(result?.rows[0] ?? {}),
+    readOnly: question.readOnly,
+    shared: question.shared,
     questionId: question.id,
     params: question.params
   };

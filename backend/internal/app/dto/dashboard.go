@@ -7,6 +7,15 @@ import (
 	"strings"
 )
 
+type CollectionRequest struct {
+	ConnectionID uint              `json:"connectionId"`
+	ID           uint              `json:"id"`
+	ParentID     uint              `json:"parentId"`
+	Name         string            `json:"name"`
+	Action       string            `json:"action"`
+	Grants       map[string]string `json:"grants"`
+}
+
 type (
 	DashboardFiltersRequest struct {
 		Filters []model.DashboardFilter `json:"filters"`
@@ -73,6 +82,9 @@ type (
 	}
 
 	DashboardResponse struct {
+		CollectionID uint                    `json:"collectionId"`
+		ReadOnly     bool                    `json:"readOnly"`
+		Shared       bool                    `json:"shared"`
 		Tabs         []model.DashboardTab    `json:"tabs"`
 		Filters      []model.DashboardFilter `json:"filters"`
 		ID           uint                    `json:"id"`

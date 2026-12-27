@@ -60,7 +60,7 @@ func (s IQuestionServiceImpl) requireConnection(ctx context.Context, connectionI
 }
 
 func (s IQuestionServiceImpl) find(ctx context.Context, id uint) (*model.Question, error) {
-	question, err := s.questionRepo.Find(ctx, id)
+	question, err := s.questionRepo.Visible(ctx, id)
 	if err != nil {
 		return nil, apperror.NotFound(errQuestionNotFound)
 	}
@@ -142,6 +142,10 @@ func (s IQuestionServiceImpl) Update(ctx context.Context, id uint, req *dto.Ques
 		return nil, err
 	}
 
+	if question.ReadOnly {
+		return nil, apperror.Forbidden(errQuestionNotFound)
+	}
+
 	if req.SQL != nil {
 		if err := s.guardQuery(ctx, int32(question.ConnectionID), *req.SQL); err != nil {
 			return nil, err
@@ -189,6 +193,10 @@ func (s IQuestionServiceImpl) Delete(ctx context.Context, id uint) error {
 	question, err := s.find(ctx, id)
 	if err != nil {
 		return err
+	}
+
+	if question.ReadOnly {
+		return apperror.Forbidden(errQuestionNotFound)
 	}
 
 	if err := s.questionRepo.Delete(ctx, question); err != nil {
@@ -337,13 +345,13 @@ func ToResponse(question *model.Question) dto.QuestionResponse {
 
 	return dto.QuestionResponse{
 		ID:           question.ID,
-		ConnectionID: question.ConnectionID,
-		Database:     question.Database,
-		Schema:       question.Schema,
-		Name:         question.Name,
-		SQL:          question.SQL,
-		Chart:        chart,
-		Params:       lo.CoalesceMapOrEmpty(params),
-		UpdatedAt:    lo.FromPtr(question.UpdatedAt),
+		CollectionID: question.CollectionID, ReadOnly: question.ReadOnly, Shared: question.Shared, ConnectionID: question.ConnectionID,
+		Database:  question.Database,
+		Schema:    question.Schema,
+		Name:      question.Name,
+		SQL:       question.SQL,
+		Chart:     chart,
+		Params:    lo.CoalesceMapOrEmpty(params),
+		UpdatedAt: lo.FromPtr(question.UpdatedAt),
 	}
 }

@@ -22,12 +22,28 @@ func (r DashboardRepoImpl) withCards(db *gorm.DB) *gorm.DB {
 func (r DashboardRepoImpl) List(ctx context.Context, connectionID uint) ([]model.Dashboard, error) {
 	var dashboards []model.Dashboard
 
-	err := r.withCards(r.db.WithContext(ctx)).
-		Where("connection_id = ? AND owner_id = ?", connectionID, helper.CtxOwnerID(ctx)).
+	actor := helper.CtxOwnerID(ctx)
+
+	roles, err := collectionRoles(r.db.WithContext(ctx), connectionID, actor)
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.withCards(visible(r.db.WithContext(ctx), actor, roles)).Where("connection_id = ?", connectionID).
 		Order("id").
 		Find(&dashboards).Error
+	if err != nil {
+		return nil, err
+	}
 
-	return dashboards, err
+	result := dashboards[:0]
+	for i := range dashboards {
+		if markBoard(&dashboards[i], actor, roles) {
+			result = append(result, dashboards[i])
+		}
+	}
+
+	return result, nil
 }
 
 func (r DashboardRepoImpl) Find(ctx context.Context, id uint) (*model.Dashboard, error) {

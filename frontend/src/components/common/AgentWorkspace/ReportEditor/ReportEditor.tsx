@@ -205,7 +205,7 @@ export default function ReportEditor({
               {locales.cancel}
             </Button>
           )}
-          {can(PERM.boardsReports) && (
+          {!report.readOnly && can(PERM.boardsReports) && (
             <Button
               variant='outlined'
               disabled={saving || !edited.title.trim() || !sql.trim()}
@@ -215,7 +215,7 @@ export default function ReportEditor({
               {locales.ai_report_save}
             </Button>
           )}
-          {can(PERM.boardsReports) && can(PERM.boardsDashboards) && (
+          {!report.shared && can(PERM.boardsReports) && can(PERM.boardsDashboards) && (
             <PinReportButton scope={scope} report={{ ...edited, sql, params }} onSaved={handleSaved} />
           )}
         </Stack>

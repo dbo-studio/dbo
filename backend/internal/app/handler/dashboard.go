@@ -163,3 +163,23 @@ func (h DashboardHandler) Unpin(c fiber.Ctx) error {
 
 	return h.send(c, item, err)
 }
+
+func (h DashboardHandler) Collections(c fiber.Ctx) error {
+	req := new(dto.DashboardListRequest)
+	if err := c.Bind().Query(req); err != nil {
+		return h.send(c, nil, apperror.BadRequest(err))
+	}
+	if err := req.Validate(); err != nil {
+		return h.send(c, nil, apperror.Validation(err))
+	}
+	rows, err := h.dashboardService.Collections(c, uint(req.ConnectionID))
+	return h.send(c, rows, err)
+}
+
+func (h DashboardHandler) Organize(c fiber.Ctx) error {
+	var req dto.CollectionRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return h.send(c, nil, apperror.BadRequest(err))
+	}
+	return h.send(c, nil, h.dashboardService.Organize(c, req))
+}

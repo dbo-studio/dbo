@@ -25,6 +25,8 @@ var (
 )
 
 type IDashboardService interface {
+	Collections(ctx context.Context, id uint) ([]model.ReportCollection, error)
+	Organize(ctx context.Context, req dto.CollectionRequest) error
 	Index(ctx context.Context, req *dto.DashboardListRequest) ([]dto.DashboardResponse, error)
 	Create(ctx context.Context, req *dto.DashboardCreateRequest) (*dto.DashboardResponse, error)
 	Rename(ctx context.Context, id uint, req *dto.DashboardRenameRequest) (*dto.DashboardResponse, error)
@@ -66,7 +68,7 @@ func (s IDashboardServiceImpl) requireConnection(ctx context.Context, connection
 }
 
 func (s IDashboardServiceImpl) find(ctx context.Context, id uint) (*model.Dashboard, error) {
-	dashboard, err := s.dashboardRepo.Find(ctx, id)
+	dashboard, err := s.dashboardRepo.Visible(ctx, id)
 	if err != nil {
 		return nil, apperror.NotFound(errDashboardNotFound)
 	}
@@ -75,11 +77,15 @@ func (s IDashboardServiceImpl) find(ctx context.Context, id uint) (*model.Dashbo
 		return nil, apperror.NotFound(errDashboardNotFound)
 	}
 
+	if dashboard.ReadOnly {
+		return nil, apperror.Forbidden(errDashboardNotFound)
+	}
+
 	return dashboard, nil
 }
 
 func (s IDashboardServiceImpl) reload(ctx context.Context, id uint) (*dto.DashboardResponse, error) {
-	dashboard, err := s.dashboardRepo.Find(ctx, id)
+	dashboard, err := s.dashboardRepo.Visible(ctx, id)
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
@@ -260,7 +266,7 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 		}
 	} else {
 		question, err := s.questionRepo.Find(ctx, req.QuestionID)
-		if err != nil || question.ConnectionID != dashboard.ConnectionID {
+		if err != nil || question.OwnerID != dashboard.OwnerID || question.ConnectionID != dashboard.ConnectionID {
 			return nil, apperror.NotFound(errQuestionNotFound)
 		}
 
@@ -558,10 +564,10 @@ func (s IDashboardServiceImpl) Unpin(ctx context.Context, id, cardID uint) (*dto
 func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 	return dto.DashboardResponse{
 		ID:           dashboard.ID,
-		ConnectionID: dashboard.ConnectionID,
-		Tabs:         dashboardTabs(dashboard),
-		Name:         dashboard.Name,
-		Filters:      currentFilters(dashboard),
+		CollectionID: dashboard.CollectionID, ReadOnly: dashboard.ReadOnly, Shared: dashboard.Shared, ConnectionID: dashboard.ConnectionID,
+		Tabs:    dashboardTabs(dashboard),
+		Name:    dashboard.Name,
+		Filters: currentFilters(dashboard),
 		Cards: lo.Map(dashboard.Cards, func(card model.DashboardCard, _ int) dto.DashboardCardResponse {
 			item := dto.DashboardCardResponse{ClickAction: card.ClickAction,
 				ID: card.ID,

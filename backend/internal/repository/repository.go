@@ -181,6 +181,7 @@ type IAiChangesetRepo interface {
 }
 
 type IQuestionRepo interface {
+	Visible(ctx context.Context, id uint) (*model.Question, error)
 	List(ctx context.Context, connectionID uint) ([]model.Question, error)
 	Find(ctx context.Context, id uint) (*model.Question, error)
 	Create(ctx context.Context, question *model.Question) error
@@ -189,6 +190,9 @@ type IQuestionRepo interface {
 }
 
 type IDashboardRepo interface {
+	Collections(ctx context.Context, connectionID uint) ([]model.ReportCollection, error)
+	Organize(ctx context.Context, folder model.ReportCollection, action string, id uint) error
+	Visible(ctx context.Context, id uint) (*model.Dashboard, error)
 	List(ctx context.Context, connectionID uint) ([]model.Dashboard, error)
 	Find(ctx context.Context, id uint) (*model.Dashboard, error)
 	FindByName(ctx context.Context, connectionID uint, name string) (*model.Dashboard, error)

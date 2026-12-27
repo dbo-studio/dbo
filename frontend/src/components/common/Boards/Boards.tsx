@@ -10,11 +10,12 @@ import locales from '@/locales';
 import { Box, IconButton, LinearProgress, Stack } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { type JSX, type MouseEvent, useState } from 'react';
+import Collections, { foldersFor, type Destination } from './Collections';
 import { BoardsListStyled } from './Boards.styled';
 import BoardsSection from './BoardsSection/BoardsSection';
 import { type DashboardCommand, useDashboardCommands } from './useDashboardCommands';
 
-type Item = { id: number; name: string };
+type Item = { id: number; name: string; collectionId?: number; readOnly?: boolean; shared?: boolean };
 type Kind = 'dashboard' | 'report';
 
 /** The connection's saved dashboards and reports, in the sidebar next to saved queries. */
@@ -29,6 +30,12 @@ export default function Boards(): JSX.Element {
   const [menu, setMenu] = useState<MenuType[]>([]);
   const { contextMenuPosition, handleContextMenu, handleCloseContextMenu } = useContextMenu();
 
+  const [target, setTarget] = useState<Destination>();
+  const folders = useQuery({
+    queryKey: ['collections', connectionId],
+    queryFn: () => foldersFor(Number(connectionId)),
+    enabled: !!connectionId
+  });
   const dashboards = useQuery({
     queryKey: ['dashboards', connectionId],
     queryFn: () => api.dashboard.getDashboards(Number(connectionId)),
@@ -41,6 +48,7 @@ export default function Boards(): JSX.Element {
   });
 
   const refresh = (): void => {
+    void folders.refetch();
     if (canDashboards) void dashboards.refetch();
     if (canReports) void reports.refetch();
   };
@@ -53,26 +61,46 @@ export default function Boards(): JSX.Element {
     );
 
   const itemMenu = (kind: Kind, item: Item): MenuType[] =>
-    kind === 'dashboard'
+    item.readOnly
       ? [
-          { name: locales.dashboard_open, icon: 'layout', action: command('openDashboard', item, kind) },
-          { name: locales.dashboard_rename, icon: 'pen', action: command('renameDashboard', item, kind) },
-          { name: locales.dashboard_duplicate, icon: 'copy', action: command('duplicateDashboard', item, kind) },
           {
-            name: locales.dashboard_delete,
-            icon: 'delete',
-            destructive: true,
-            action: command('deleteDashboard', item, kind)
+            name: kind === 'dashboard' ? locales.dashboard_open : locales.question_open,
+            icon: kind === 'dashboard' ? 'layout' : 'chart',
+            action: command(kind === 'dashboard' ? 'openDashboard' : 'openReport', item, kind)
           }
         ]
       : [
-          { name: locales.question_open, icon: 'chart', action: command('openReport', item, kind) },
-          {
-            name: locales.question_delete,
-            icon: 'delete',
-            destructive: true,
-            action: command('deleteReport', item, kind)
-          }
+          ...(kind === 'dashboard'
+            ? ([
+                { name: locales.dashboard_open, icon: 'layout', action: command('openDashboard', item, kind) },
+                { name: locales.dashboard_rename, icon: 'pen', action: command('renameDashboard', item, kind) },
+                { name: locales.dashboard_duplicate, icon: 'copy', action: command('duplicateDashboard', item, kind) },
+                {
+                  name: locales.dashboard_delete,
+                  icon: 'delete',
+                  destructive: true,
+                  action: command('deleteDashboard', item, kind)
+                }
+              ] as MenuType[])
+            : ([
+                { name: locales.question_open, icon: 'chart', action: command('openReport', item, kind) },
+                {
+                  name: locales.question_delete,
+                  icon: 'delete',
+                  destructive: true,
+                  action: command('deleteReport', item, kind)
+                }
+              ] as MenuType[])),
+          ...(!item.shared
+            ? [
+                {
+                  name: 'Move to collection',
+                  icon: 'layout' as const,
+                  action: () =>
+                    setTarget({ action: kind, id: item.id, name: item.name, parentId: item.collectionId ?? 0 })
+                }
+              ]
+            : [])
         ];
 
   const openMenu = (event: MouseEvent, items: MenuType[]): void => {
@@ -96,6 +124,18 @@ export default function Boards(): JSX.Element {
       </Stack>
 
       <BoardsListStyled>
+        {target && (
+          <Collections
+            key={connectionId}
+            target={target}
+            folders={folders.data ?? []}
+            connectionId={Number(connectionId)}
+            close={(changed) => {
+              setTarget(undefined);
+              if (changed) refresh();
+            }}
+          />
+        )}
         {(canDashboards && dashboards.isPending) || (canReports && reports.isPending) ? (
           <LinearProgress sx={{ mt: 1 }} />
         ) : (
@@ -106,7 +146,15 @@ export default function Boards(): JSX.Element {
                 title={locales.dashboards}
                 icon='layout'
                 items={filter(dashboards.data)}
+                folders={folders.data ?? []}
+                onFolder={(f) => setTarget({ ...f, action: 'save' })}
                 actions={[
+                  {
+                    label: 'New collection',
+                    icon: 'plus',
+                    testId: 'new-collection',
+                    onClick: () => setTarget({ action: 'save', name: '', id: 0, parentId: 0 })
+                  },
                   {
                     label: locales.dashboard_new,
                     icon: 'plus',
@@ -130,7 +178,15 @@ export default function Boards(): JSX.Element {
                 title={locales.reports}
                 icon='chart'
                 items={filter(reports.data)}
+                folders={folders.data ?? []}
+                onFolder={(f) => setTarget({ ...f, action: 'save' })}
                 actions={[
+                  {
+                    label: 'New collection',
+                    icon: 'plus',
+                    testId: 'new-collection',
+                    onClick: () => setTarget({ action: 'save', name: '', id: 0, parentId: 0 })
+                  },
                   {
                     label: locales.question_new,
                     icon: 'plus',

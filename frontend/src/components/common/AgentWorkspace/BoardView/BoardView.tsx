@@ -172,7 +172,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
               <CustomIcon type='refresh' />
             </IconButton>
           </Tooltip>
-          {can(PERM.boardsShare) && (
+          {!board.shared && can(PERM.boardsShare) && (
             <Tooltip title={locales.share_title}>
               <IconButton
                 aria-label={locales.share_title}
@@ -183,7 +183,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
               </IconButton>
             </Tooltip>
           )}
-          {can(PERM.boardsShare) && (
+          {!board.shared && can(PERM.boardsShare) && (
             <Tooltip title={locales.schedule_title}>
               <IconButton
                 aria-label={locales.schedule_title}
@@ -209,6 +209,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
               aria-pressed={editing}
               color={editing ? 'primary' : 'default'}
               onClick={() => setEditing(!editing)}
+              disabled={board.readOnly}
               data-testid='dashboard-edit'
             >
               <CustomIcon type={editing ? 'check' : 'pen'} />

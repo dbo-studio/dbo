@@ -74,6 +74,9 @@ type (
 	}
 
 	QuestionResponse struct {
+		CollectionID uint              `json:"collectionId"`
+		ReadOnly     bool              `json:"readOnly"`
+		Shared       bool              `json:"shared"`
 		ID           uint              `json:"id"`
 		ConnectionID uint              `json:"connectionId"`
 		Database     string            `json:"database,omitempty"`

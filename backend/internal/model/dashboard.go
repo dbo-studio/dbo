@@ -4,6 +4,9 @@ import "time"
 
 // Dashboard is a named board of saved reports on one connection.
 type Dashboard struct {
+	CollectionID  uint
+	ReadOnly      bool                    `gorm:"-"`
+	Shared        bool                    `gorm:"-"`
 	Tabs          []DashboardTab          `gorm:"serializer:json;type:text"`
 	Filters       []DashboardFilter       `gorm:"serializer:json;type:text"`
 	ID            uint                    `gorm:"primaryKey,autoIncrement"`

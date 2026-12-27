@@ -29,6 +29,9 @@ export type DashboardFilter = {
 };
 
 export type DashboardType = {
+  collectionId?: number;
+  readOnly?: boolean;
+  shared?: boolean;
   tabs: DashboardTab[];
   filters: DashboardFilter[] | null;
   id: number;
