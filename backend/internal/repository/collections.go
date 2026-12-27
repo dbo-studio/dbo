@@ -6,6 +6,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"gorm.io/gorm"
+	"time"
 )
 
 func (r DashboardRepoImpl) Collections(ctx context.Context, connectionID uint) ([]model.ReportCollection, error) {
@@ -119,7 +120,7 @@ func markBoard(db *gorm.DB, b *model.Dashboard, actor string, roles map[uint]str
 
 		sourceRoles := roles
 
-		if c.Question.ConnectionID != b.ConnectionID && b.Shared {
+		if c.Question.ConnectionID != b.ConnectionID && c.Question.OwnerID != actor {
 			var err error
 
 			sourceRoles, err = collectionRoles(db, c.Question.ConnectionID, actor)
@@ -129,11 +130,49 @@ func markBoard(db *gorm.DB, b *model.Dashboard, actor string, roles map[uint]str
 		}
 
 		if !markReport(&c.Question, actor, sourceRoles) {
-			return false
+			if b.Shared {
+				return false
+			}
+
+			// The owner lost access to this report. Keep the board, so the card can still be removed, without its query.
+			c.Question = model.Question{
+				ID: c.QuestionID, ConnectionID: c.Question.ConnectionID, Name: c.Question.Name,
+				Shared: true, ReadOnly: true, ChartJSON: `{"type":"table","y":[]}`,
+			}
 		}
 	}
 
 	return true
+}
+
+// published reports whether any of the boards goes out as its owner: by a live link or an active schedule.
+func published(db *gorm.DB, boards any) (bool, error) {
+	var shares []model.DashboardShare
+	if err := db.Where("dashboard_id IN (?) AND revoked_at IS NULL", boards).Find(&shares).Error; err != nil {
+		return false, err
+	}
+
+	for i := range shares {
+		if shares[i].ExpiresAt == nil || shares[i].ExpiresAt.After(time.Now()) {
+			return true, nil
+		}
+	}
+
+	var schedules int64
+
+	err := db.Model(&model.DashboardSubscription{}).Where("dashboard_id IN (?) AND enabled = ?", boards, true).Count(&schedules).Error
+
+	return schedules > 0, err
+}
+
+func (r QuestionRepoImpl) Published(ctx context.Context, id uint) (bool, error) {
+	db := r.db.WithContext(ctx)
+
+	return published(db, db.Model(&model.DashboardCard{}).Select("dashboard_id").Where("question_id = ?", id))
+}
+
+func (r DashboardRepoImpl) Published(ctx context.Context, id uint) (bool, error) {
+	return published(r.db.WithContext(ctx), id)
 }
 
 func (r QuestionRepoImpl) Visible(ctx context.Context, id uint) (*model.Question, error) {

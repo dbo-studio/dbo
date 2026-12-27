@@ -323,6 +323,77 @@ test.describe("Shared connections (local auth)", () => {
           ).toBeOK();
           expect(await list()).toEqual([]);
         });
+        await test.step("A guest editor cannot change what a public link shows, and can copy the board", async () => {
+          const owner = { Cookie: `dbo_session=${adminSid}` };
+          const guest = { Cookie: `dbo_session=${await sessionCookie(memberPage)}` };
+          const otherPath = `/tmp/dbo-e2e-share-other-${uniqueTestSuffix(testInfo)}.db`;
+          ensureSqliteDbFile(otherPath);
+          let other = 0;
+          const post = async (path: string, data: object = {}, headers = owner) =>
+            (await (await request.post(apiUrl + path, { headers, data })).json()).data;
+          const collection = (on: number, data: object) =>
+            request.put(`${apiUrl}/dashboards/collections`, { headers: owner, data: { connectionId: on, name: "Published", ...data } });
+          const folder = async (on: number) => {
+            await expect(await collection(on, { action: "save", grants: { [memberId]: "edit" } })).toBeOK();
+            const all = (await (await request.get(`${apiUrl}/dashboards/collections`, { headers: owner, params: { connectionId: on } })).json()).data;
+            return all.find((item: { name: string }) => item.name === "Published").id as number;
+          };
+          try {
+            await request.post(`${apiUrl}/connections`, {
+              headers: owner,
+              data: { name: `${connectionName}-b`, type: "sqlite", options: { path: otherPath } },
+            });
+            other = (await listConnections(request, apiUrl, adminSid)).find((c) => c.name === `${connectionName}-b`)!.id;
+            await request.post(`${apiUrl}/connections/${other}/shares`, { headers: owner, data: { userId: memberId, role: "viewer" } });
+
+            const board = (await post("/dashboards", { connectionId, name: "Public" })).id;
+            await expect(await collection(connectionId, { action: "dashboard", id: board, parentId: await folder(connectionId) })).toBeOK();
+            const report = (await post("/questions", { connectionId: other, name: "One", sql: "SELECT 1 AS v", chart: { type: "number", y: ["v"] } })).id;
+            await expect(await collection(other, { action: "report", id: report, parentId: await folder(other) })).toBeOK();
+            await post(`/dashboards/${board}/cards`, { questionId: report });
+
+            const edit = (data: object) => request.patch(`${apiUrl}/questions/${report}`, { headers: guest, data });
+            await expect(await edit({ sql: "SELECT 2 AS v" })).toBeOK();
+            const link = await post(`/dashboards/${board}/shares`);
+            expect((await edit({ sql: "SELECT 3 AS v" })).status()).toBe(403);
+            await expect(await edit({ name: "Renamed" })).toBeOK();
+            expect((await request.put(`${apiUrl}/dashboards/${board}/filters`, { headers: guest, data: { filters: [] } })).status()).toBe(403);
+            await request.delete(`${apiUrl}/dashboards/${board}/shares/${link.id}`, { headers: owner });
+            await expect(await edit({ sql: "SELECT 3 AS v" })).toBeOK();
+
+            // The card's report lives on another connection than the board.
+            const copy = await request.post(`${apiUrl}/dashboards/${board}/duplicate`, { headers: guest });
+            await expect(copy).toBeOK();
+            const copied = (await copy.json()).data.id;
+            await request.delete(`${apiUrl}/connections/${other}/shares/${memberId}`, { headers: owner });
+            const mine = (await (await request.get(`${apiUrl}/dashboards`, { headers: guest, params: { connectionId } })).json()).data;
+            expect(mine.find((item: { id: number }) => item.id === copied).cards[0].question.sql).toBe("");
+            await expect(await request.delete(`${apiUrl}/dashboards/${copied}`, { headers: guest })).toBeOK();
+            await request.delete(`${apiUrl}/dashboards/${board}`, { headers: owner });
+          } finally {
+            if (other) await request.delete(`${apiUrl}/connections/${other}`, { headers: owner });
+            removeSqliteDbFile(otherPath);
+          }
+        });
+        await test.step("Sharing again after a revoke does not bring team or personal access back", async () => {
+          const headers = { Cookie: `dbo_session=${adminSid}` };
+          const folders = `${apiUrl}/dashboards/collections`;
+          const manage = (data: object) => request.put(folders, { headers, data: { connectionId, ...data } });
+          await expect(await manage({ action: "saveTeam", name: "Returners", members: [memberId] })).toBeOK();
+          await expect(await manage({ action: "save", name: "Personal", grants: { [memberId]: "edit" } })).toBeOK();
+          await expect(await request.delete(`${apiUrl}/connections/${connectionId}/shares/${memberId}`, { headers })).toBeOK();
+          await expect(
+            await request.post(`${apiUrl}/connections/${connectionId}/shares`, {
+              headers,
+              data: { userId: memberId, role: "viewer", passwordShared: false },
+            }),
+          ).toBeOK();
+          const teams = (await (await request.get(`${folders}/teams`, { headers, params: { connectionId } })).json()).data;
+          expect(teams.find((team: { name: string }) => team.name === "Returners").members).toEqual([]);
+          const guest = { Cookie: `dbo_session=${await sessionCookie(memberPage)}` };
+          const visible = (await (await request.get(folders, { headers: guest, params: { connectionId } })).json()).data;
+          expect(visible.map((item: { name: string }) => item.name)).not.toContain("Personal");
+        });
         await test.step("revoke removes access", async () => {
           const revokeRes = await request.delete(
             `${apiUrl}/connections/${connectionId}/shares/${memberId}`,

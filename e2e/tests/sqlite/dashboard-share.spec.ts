@@ -296,6 +296,17 @@ test.describe("Dashboard share links", () => {
           await page.request.delete(`/api/dashboards/${board}/shares/${signed.id}`);
           expect((await view(signed.token)).status).toBe(404);
         });
+        await test.step("A later expiry keeps an embed that is already out working", async () => {
+          const expiry = Date.now() + 4000;
+          const signed = await makeLink({ embed: true, expiresAt: new Date(expiry).toISOString(), locked: { units: "11" } });
+          const longer = await page.request.patch(`/api/dashboards/${board}/shares/${signed.id}`, {
+            data: { expiresAt: new Date(Date.now() + 600000).toISOString() },
+          });
+          await expect(longer).toBeOK();
+          await expect.poll(() => Date.now() > expiry, { timeout: 10_000 }).toBe(true);
+          expect((await view(signed.token)).status).toBe(200);
+          await page.request.delete(`/api/dashboards/${board}/shares/${signed.id}`);
+        });
         await test.step("Every visit is in the link's log, with how it went", async () => {
           const locked = await makeLink({ password: "pw-1234" });
           await view(locked.token);
