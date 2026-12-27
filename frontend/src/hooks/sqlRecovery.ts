@@ -3,6 +3,7 @@ import { indexedDBService } from '@/core/indexedDB/indexedDB.service';
 import { getActiveUserId } from '@/core/storage/userScope';
 import { isSqlEditor } from '@/core/sqlFiles/binding';
 import { tools } from '@/core/utils';
+import { useSettingStore } from '@/store/settingStore/setting.store';
 import { editorTabs, saveSqlFile, sqlTab } from '@/store/tabStore/sqlDocuments';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { toast } from 'sonner';
@@ -75,6 +76,17 @@ export async function restoreSql(): Promise<void> {
   } catch {
     toast.error('Could not restore unsaved SQL changes');
   }
+}
+
+/** With "reopen files" off, a new launch starts without last session's files. Unsaved edits always come back. */
+export async function closeLastSessionFiles(): Promise<void> {
+  if (!(await tools.isTauri())) return;
+  // Lives as long as the window, so a page reload is not a new launch.
+  const key = 'sql-files-launched:' + scope();
+  if (sessionStorage.getItem(key)) return;
+  sessionStorage.setItem(key, '1');
+  if (useSettingStore.getState().general.reopenSqlFiles) return;
+  for (const tab of editorTabs()) if (tab.file && !tab.dirty) useTabStore.getState().removeTab(tab.id);
 }
 
 export function monitorSql(): () => void {

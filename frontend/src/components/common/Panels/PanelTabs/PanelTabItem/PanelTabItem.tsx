@@ -1,5 +1,6 @@
 'use no memo';
 
+import { isWebPath } from '@/core/sqlFiles/webFiles';
 import ContextMenu from '@/components/base/ContextMenu/ContextMenu.tsx';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon.tsx';
 import type { IconTypes } from '@/components/base/CustomIcon/types';
@@ -130,7 +131,7 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
               ●
             </span>
           )}
-          <Tooltip title={editor?.file?.path ?? label} placement={'bottom'}>
+          <Tooltip title={editor?.file && !isWebPath(editor.file.path) ? editor.file.path : label} placement={'bottom'}>
             <PanelTabNameStyled
               component={'span'}
               variant='subtitle2'

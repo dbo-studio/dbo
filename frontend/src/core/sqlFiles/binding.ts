@@ -23,6 +23,7 @@ export const sqlBinding = (info: SqlFileInfo, format: SqlFormat, text: string): 
   readOnly: info.readOnly,
   encoding: format.encoding,
   eol: format.eol,
+  detected: format.detected,
   savedHash: textHash(text),
   savedLength: text.length
 });

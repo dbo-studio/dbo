@@ -4,11 +4,8 @@ import { openSettings } from '@/core/settings/openSettings';
 import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useResponsiveSidebar, useShortcut } from '@/hooks';
 import { focusAssistant, useAiBridge } from '@/hooks/useAiBridge';
-import { Dialog, DialogTitle, List, ListItemButton } from '@mui/material';
-import { openSqlPaths } from '@/hooks/useSqlFiles';
-import { useSqlPrompt } from '@/hooks/sqlRecovery';
-import { Button, DialogActions, DialogContent } from '@mui/material';
 import { useDesktopMenu } from '@/hooks/useDesktopMenu';
+import { useSqlDiskWatch } from '@/hooks/useSqlDiskWatch';
 import { useSqlFiles } from '@/hooks/useSqlFiles';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { useCommandPaletteStore } from '@/store/commandPalette/commandPalette.store';
@@ -17,6 +14,7 @@ import { useTabStore } from '@/store/tabStore/tab.store';
 import { type JSX, useEffect } from 'react';
 import AgentWorkspace from '../common/AgentWorkspace/AgentWorkspace';
 import AiChatProvider from '../common/AiChatPanel/AiChatProvider/AiChatProvider';
+import RecentSqlFiles from '../common/RecentSqlFiles/RecentSqlFiles';
 import AppHeader from './AppHeader/AppHeader';
 import AppHosts from './AppHosts';
 import { LayoutBodyStyled, LayoutMainStyled, LayoutStyled } from './Layout.styled';
@@ -40,7 +38,7 @@ export default function Layout(): JSX.Element {
   useResponsiveSidebar();
   const { recent, setRecent } = useDesktopMenu();
   useSqlFiles();
-  const prompt = useSqlPrompt((state) => state.prompt);
+  useSqlDiskWatch();
 
   useShortcut(shortcuts.openAssistant, () => {
     const selectedTab = useTabStore.getState().selectedTab();
@@ -130,35 +128,7 @@ export default function Layout(): JSX.Element {
 
   return (
     <AiChatProvider active={assistantVisible || workspaceOpen}>
-      <Dialog open={!!prompt} onClose={() => prompt?.resolve('cancel')}>
-        <DialogTitle>Save changes before closing?</DialogTitle>
-        <DialogContent>{prompt?.names.join(', ')}</DialogContent>
-        <DialogActions>
-          <Button onClick={() => prompt?.resolve('discard')}>Don’t Save</Button>
-          <Button autoFocus onClick={() => prompt?.resolve('cancel')}>
-            Cancel
-          </Button>
-          <Button variant='contained' onClick={() => prompt?.resolve('save')}>
-            {prompt && prompt.names.length > 1 ? 'Save All' : 'Save'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={recent.length > 0} onClose={() => setRecent([])}>
-        <DialogTitle>Open Recent</DialogTitle>
-        <List>
-          {recent.map((path) => (
-            <ListItemButton
-              key={path}
-              onClick={() => {
-                setRecent([]);
-                void openSqlPaths([path]);
-              }}
-            >
-              {path}
-            </ListItemButton>
-          ))}
-        </List>
-      </Dialog>
+      <RecentSqlFiles files={recent} onChange={setRecent} />
       <LayoutStyled inert={workspaceOpen}>
         <AppHosts />
         <AppHeader />
