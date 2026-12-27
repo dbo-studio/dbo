@@ -271,15 +271,57 @@ test.describe("Shared connections (local auth)", () => {
               data: { name: "Renamed" },
             });
           expect((await rename()).status()).toBe(403);
-          await expect(
-            await save({ id, grants: { [memberId]: "edit" } }),
-          ).toBeOK();
+          const manage = async (data: object, owner = headers) =>
+            request.put(folders, {
+              headers: owner,
+              data: {
+                connectionId,
+                action: "saveTeam",
+                name: "Sales",
+                members: [memberId],
+                ...data,
+              },
+            });
+          const getTeams = async () =>
+            (
+              await (
+                await request.get(folders + "/teams", {
+                  headers,
+                  params: { connectionId },
+                })
+              ).json()
+            ).data;
+          expect((await manage({}, viewer)).status()).toBe(403);
+          expect((await manage({ members: ["missing"] })).status()).toBe(400);
+          await expect(await manage({})).toBeOK();
+          await expect(await manage({ name: "Finance" })).toBeOK();
+          const [finance, sales] = await getTeams();
+          const key = "team:" + sales.id;
+          const grants = { [key]: "edit", ["team:" + finance.id]: "read" };
+          await expect(await save({ id, grants })).toBeOK();
           await expect(await rename()).toBeOK();
           await expect(
-            await save({ id, grants: { "*": "edit", [memberId]: "none" } }),
+            await save({ id, grants: { ...grants, [memberId]: "none" } }),
           ).toBeOK();
           expect(await list()).toEqual([]);
           expect((await rename()).status()).toBe(404);
+          await expect(
+            await save({ id, grants: { ...grants, [memberId]: "read" } }),
+          ).toBeOK();
+          expect((await rename()).status()).toBe(403);
+          await expect(await save({ id, grants })).toBeOK();
+          await expect(await manage({ id: sales.id, members: [] })).toBeOK();
+          expect(await list()).toMatchObject([{ id: board, readOnly: true }]);
+          await expect(await manage({ id: sales.id })).toBeOK();
+          await expect(await rename()).toBeOK();
+          await expect(
+            await manage({ action: "deleteTeam", id: sales.id }),
+          ).toBeOK();
+          expect((await rename()).status()).toBe(403);
+          await expect(
+            await manage({ action: "deleteTeam", id: finance.id }),
+          ).toBeOK();
+          expect(await list()).toEqual([]);
         });
         await test.step("revoke removes access", async () => {
           const revokeRes = await request.delete(

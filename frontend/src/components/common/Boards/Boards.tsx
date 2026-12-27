@@ -31,6 +31,16 @@ export default function Boards(): JSX.Element {
   const { contextMenuPosition, handleContextMenu, handleCloseContextMenu } = useContextMenu();
 
   const [target, setTarget] = useState<Destination>();
+  const createCollection = connection?.shared
+    ? []
+    : [
+        {
+          label: 'New collection',
+          icon: 'plus' as const,
+          testId: 'new-collection',
+          onClick: () => setTarget({ action: 'save', name: '', id: 0, parentId: 0 })
+        }
+      ];
   const folders = useQuery({
     queryKey: ['collections', connectionId],
     queryFn: () => foldersFor(Number(connectionId)),
@@ -149,12 +159,7 @@ export default function Boards(): JSX.Element {
                 folders={folders.data ?? []}
                 onFolder={(f) => setTarget({ ...f, action: 'save' })}
                 actions={[
-                  {
-                    label: 'New collection',
-                    icon: 'plus',
-                    testId: 'new-collection',
-                    onClick: () => setTarget({ action: 'save', name: '', id: 0, parentId: 0 })
-                  },
+                  ...createCollection,
                   {
                     label: locales.dashboard_new,
                     icon: 'plus',
@@ -181,12 +186,7 @@ export default function Boards(): JSX.Element {
                 folders={folders.data ?? []}
                 onFolder={(f) => setTarget({ ...f, action: 'save' })}
                 actions={[
-                  {
-                    label: 'New collection',
-                    icon: 'plus',
-                    testId: 'new-collection',
-                    onClick: () => setTarget({ action: 'save', name: '', id: 0, parentId: 0 })
-                  },
+                  ...createCollection,
                   {
                     label: locales.question_new,
                     icon: 'plus',

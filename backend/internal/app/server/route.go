@@ -209,6 +209,7 @@ func (r *Server) routing() {
 	questions.Post("/:id/run", r.handlers.Question.Run)
 
 	dashboards := api.Group("dashboards")
+	dashboards.Get("/collections/teams", r.handlers.Dashboard.CollectionTeams)
 	dashboards.Get("/collections", r.handlers.Dashboard.Collections)
 	dashboards.Put("/collections", r.handlers.Dashboard.Organize)
 	dashboards.Get("/", r.handlers.Dashboard.Dashboards)

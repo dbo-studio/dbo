@@ -26,6 +26,7 @@ var (
 
 type IDashboardService interface {
 	Collections(ctx context.Context, id uint) ([]model.ReportCollection, error)
+	CollectionTeams(ctx context.Context, connectionID uint) ([]model.CollectionTeam, error)
 	Organize(ctx context.Context, req dto.CollectionRequest) error
 	Index(ctx context.Context, req *dto.DashboardListRequest) ([]dto.DashboardResponse, error)
 	Create(ctx context.Context, req *dto.DashboardCreateRequest) (*dto.DashboardResponse, error)

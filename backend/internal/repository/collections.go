@@ -17,11 +17,23 @@ func (r DashboardRepoImpl) Collections(ctx context.Context, connectionID uint) (
 	members := db.Model(&model.ConnectionShare{}).Select("connection_id").Where("user_id = ?", actor)
 	err := db.Where("connection_id = ? AND (owner_id = ? OR connection_id IN (?))", connectionID, actor, members).Find(&rows).Error
 
+	var teams []uint
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(rows) > 0 && connectionID != 0 {
+		if err := db.Model(&model.CollectionTeamMember{}).Where("connection_id = ? AND user_id = ?", connectionID, actor).Pluck("team_id", &teams).Error; err != nil {
+			return nil, err
+		}
+	}
+
 	result := make([]model.ReportCollection, 0, len(rows))
 	for _, row := range rows {
 		row.Owned = row.OwnerID == actor
 		if !row.Owned {
-			role := collectionRole(row, actor)
+			role := collectionRole(row, actor, teams)
 			if role != "read" && role != "edit" {
 				continue
 			}
@@ -35,8 +47,27 @@ func (r DashboardRepoImpl) Collections(ctx context.Context, connectionID uint) (
 	return result, err
 }
 
-func collectionRole(row model.ReportCollection, actor string) string {
+// A user override wins. Among named teams edit wins over read. The connection
+// default applies only when no named team has a grant.
+func collectionRole(row model.ReportCollection, actor string, teams []uint) string {
 	if role, exists := row.Grants[actor]; exists {
+		return role
+	}
+
+	role := ""
+
+	for _, id := range teams {
+		grant := row.Grants[teamKey(id)]
+		if grant == "edit" {
+			return grant
+		}
+
+		if grant == "read" {
+			role = grant
+		}
+	}
+
+	if role != "" {
 		return role
 	}
 
@@ -49,7 +80,7 @@ func collectionRoles(db *gorm.DB, connectionID uint, actor string) (map[uint]str
 
 	for _, row := range rows {
 		if !row.Owned {
-			roles[row.ID] = collectionRole(row, actor)
+			roles[row.ID] = row.Grants[actor]
 		}
 	}
 
@@ -164,6 +195,12 @@ func (r DashboardRepoImpl) Organize(ctx context.Context, f model.ReportCollectio
 			}
 
 			parent = ancestor.ParentID
+		}
+
+		if action == "save" {
+			if err := checkCollectionGrants(tx, f); err != nil {
+				return err
+			}
 		}
 
 		switch action {

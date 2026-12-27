@@ -45,6 +45,27 @@ func (s IDashboardServiceImpl) Organize(ctx context.Context, req dto.CollectionR
 		if !boards {
 			return apperror.Forbidden(errCollection)
 		}
+	case "saveTeam", "deleteTeam":
+		if !reports && !boards {
+			return apperror.Forbidden(errCollection)
+		}
+
+		team := model.CollectionTeam{ID: req.ID, OwnerID: actor, ConnectionID: req.ConnectionID, Name: strings.TrimSpace(req.Name)}
+
+		remove := req.Action == "deleteTeam"
+		if (remove && team.ID == 0) || (!remove && (team.Name == "" || len(team.Name) > 150)) {
+			return apperror.BadRequest(errCollection)
+		}
+
+		for _, member := range req.Members {
+			team.Members = append(team.Members, model.CollectionTeamMember{ConnectionID: team.ConnectionID, UserID: member})
+		}
+
+		if err := s.dashboardRepo.SaveCollectionTeam(ctx, team, remove); err != nil {
+			return apperror.BadRequest(errCollection)
+		}
+
+		return nil
 	case "save", "delete":
 		if !reports && !boards {
 			return apperror.Forbidden(errCollection)
@@ -79,4 +100,13 @@ func (s IDashboardServiceImpl) Organize(ctx context.Context, req dto.CollectionR
 	}
 
 	return nil
+}
+
+func (s IDashboardServiceImpl) CollectionTeams(ctx context.Context, connectionID uint) ([]model.CollectionTeam, error) {
+	conn, err := s.connectionRepo.Find(ctx, int32(connectionID))
+	if err != nil || conn.OwnerID != helper.CtxOwnerID(ctx) || (!helper.HasPermission(ctx, permission.BoardsReports) && !helper.HasPermission(ctx, permission.BoardsDashboards)) {
+		return nil, apperror.Forbidden(errCollection)
+	}
+
+	return s.dashboardRepo.CollectionTeams(ctx, connectionID)
 }

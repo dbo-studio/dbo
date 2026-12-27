@@ -191,6 +191,8 @@ type IQuestionRepo interface {
 
 type IDashboardRepo interface {
 	Collections(ctx context.Context, connectionID uint) ([]model.ReportCollection, error)
+	CollectionTeams(ctx context.Context, connectionID uint) ([]model.CollectionTeam, error)
+	SaveCollectionTeam(ctx context.Context, team model.CollectionTeam, remove bool) error
 	Organize(ctx context.Context, folder model.ReportCollection, action string, id uint) error
 	Visible(ctx context.Context, id uint) (*model.Dashboard, error)
 	List(ctx context.Context, connectionID uint) ([]model.Dashboard, error)

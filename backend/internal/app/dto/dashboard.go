@@ -8,6 +8,7 @@ import (
 )
 
 type CollectionRequest struct {
+	Members      []string          `json:"members"`
 	ConnectionID uint              `json:"connectionId"`
 	ID           uint              `json:"id"`
 	ParentID     uint              `json:"parentId"`
