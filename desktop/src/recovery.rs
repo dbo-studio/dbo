@@ -126,6 +126,10 @@ pub async fn sql_recovery(
 #[tauri::command]
 pub fn sql_dirty(dirty: bool) {
     DIRTY.store(dirty, Ordering::SeqCst);
+    // A page that was asked and then went away never answers, so the next quit asks again.
+    if !dirty {
+        ASKING.store(false, Ordering::SeqCst);
+    }
 }
 
 pub fn intercept(app: &AppHandle) -> bool {

@@ -98,6 +98,8 @@ export function monitorSql(): () => void {
   return () => {
     unsubscribe();
     clearInterval(timer);
+    // The quit prompt goes away with this page; the recovery copy brings unsaved SQL back.
+    void commands.sqlDirty(false);
   };
 }
 

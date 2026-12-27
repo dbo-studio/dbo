@@ -15,6 +15,7 @@ type Desktop = {
   files: Record<string, { text: string; mtimeMs: number; readOnly?: boolean }>;
   destination: string | null;
   writes: string[];
+  dirty: boolean;
 };
 declare global {
   interface Window {
@@ -32,6 +33,7 @@ async function mockDesktop(page: Page): Promise<void> {
       files: {},
       destination: null,
       writes: [],
+      dirty: false,
       action: (id) =>
         events.get("menu://action")?.forEach((n) =>
           callbacks.get(n)?.({
@@ -80,6 +82,11 @@ async function mockDesktop(page: Page): Promise<void> {
             }
             case "plugin:event|unlisten":
               events.get(String(args.event))?.delete(Number(args.eventId));
+              return;
+            case "sql_dirty":
+              desktop.dirty = Boolean(args.dirty);
+              // Outlives the page, like the flag in the native process.
+              sessionStorage.setItem("mock-dirty", String(desktop.dirty));
               return;
             case "sql_recovery":
               if (args.drafts)
@@ -173,6 +180,57 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
         await expect(file).toHaveAttribute("data-dirty", "true");
         await sqlEditor.typeQuery("SELECT 107;\n");
         await expect(file).toHaveAttribute("data-dirty", "false");
+      });
+      await test.step("A file changed on disk can be overwritten or reloaded", async () => {
+        const change = (text: string) =>
+          page.evaluate((next) => {
+            const entry = window.sqlTest.files["/reports/monthly.sql"];
+            window.sqlTest.files["/reports/monthly.sql"] = {
+              text: next,
+              mtimeMs: entry.mtimeMs + 10,
+            };
+          }, text);
+        const saved = () =>
+          page.evaluate(
+            () => window.sqlTest.files["/reports/monthly.sql"]?.text,
+          );
+
+        await sqlEditor.typeQuery("SELECT 501;");
+        await change("SELECT 999;");
+        await page.keyboard.press("Control+s");
+        await page.getByRole("button", { name: "Overwrite" }).click();
+        await expect(file).toHaveAttribute("data-dirty", "false");
+        expect(await saved()).toBe("SELECT 501;");
+
+        await sqlEditor.typeQuery("SELECT 502;");
+        await change("SELECT 888;");
+        await page.keyboard.press("Control+s");
+        await page.getByRole("button", { name: "Reload", exact: true }).click();
+        await expect(sqlEditor.editor).toContainText("888");
+        await expect(file).toHaveAttribute("data-dirty", "false");
+        expect(await saved()).toBe("SELECT 888;");
+      });
+      await test.step("Save As writes a changed or deleted file back to its own path", async () => {
+        for (const [query, state] of [
+          ["SELECT 503;", "changed"],
+          ["SELECT 504;", "deleted"],
+        ]) {
+          await sqlEditor.typeQuery(query);
+          await expect(file).toHaveAttribute("data-dirty", "true");
+          await page.evaluate((kind) => {
+            const path = "/reports/monthly.sql";
+            if (kind === "deleted") delete window.sqlTest.files[path];
+            else window.sqlTest.files[path].mtimeMs += 10;
+            window.sqlTest.destination = path;
+            window.sqlTest.action("saveSqlAs");
+          }, state);
+          await expect(file).toHaveAttribute("data-dirty", "false");
+          expect(
+            await page.evaluate(
+              () => window.sqlTest.files["/reports/monthly.sql"].text,
+            ),
+          ).toBe(query);
+        }
       });
       await test.step("Save, handle permission failure and rebind a copy", async () => {
         await sqlEditor.typeQuery("SELECT 308;");
@@ -272,6 +330,20 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
         await expect
           .poll(() => page.evaluate(() => localStorage.getItem("mock-drafts")))
           .toBe("[]");
+      });
+      await test.step("Quitting asks nothing while the workspace is not on screen", async () => {
+        await page.evaluate(() => window.sqlTest.action("newTab"));
+        await sqlEditor.typeQuery("SELECT 611;");
+        const dirty = () =>
+          page.evaluate(() => sessionStorage.getItem("mock-dirty"));
+        await expect.poll(dirty).toBe("true");
+        await page.route("**/api/config", (route) => route.abort());
+        await page.reload();
+        await expect.poll(dirty).toBe("false");
+        await page.unroute("**/api/config");
+        await page.reload();
+        await connectionPage.waitForReady();
+        await expect.poll(dirty).toBe("true");
       });
     } finally {
       removeSqliteDbFile(dbPath);

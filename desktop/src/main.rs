@@ -3,6 +3,7 @@
 mod menu;
 mod recovery;
 mod sql_files;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use sql_files::is_sql_file;
 #[cfg_attr(not(desktop), path = "tray_mobile.rs")]
 mod tray;
@@ -42,20 +43,15 @@ fn main() {
     let sidecar_stopping_for_cleanup = sidecar_stopping.clone();
     let sidecar_events_for_cleanup = sidecar_events.clone();
     // Files passed at launch (Windows/Linux argv); macOS delivers them via RunEvent::Opened.
-    let pending_open_files: PendingOpenFiles = Arc::new(Mutex::new(
-        env::args().skip(1).filter(|a| is_sql_file(a)).collect(),
-    ));
+    let pending_open_files: PendingOpenFiles = Arc::new(Mutex::new(sql_files::sql_args(
+        env::args(),
+        &env::current_dir().unwrap_or_default(),
+    )));
 
     let mut builder = tauri::Builder::default()
         // Must be registered first. Forwards files from a second launch to this instance.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            queue_open_files(
-                app,
-                argv.into_iter()
-                    .skip(1)
-                    .filter(|a| is_sql_file(a))
-                    .collect(),
-            );
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            queue_open_files(app, sql_files::sql_args(argv, cwd.as_ref()));
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();

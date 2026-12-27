@@ -128,6 +128,8 @@ export const useSetupDesktop = (): DesktopBootState => {
 };
 
 const setup = async (): Promise<void> => {
+  // Nothing here can answer the unsaved-SQL question yet, so quitting must not wait for one from an earlier page.
+  await commands.sqlDirty(false);
   disableDefaultContextMenu();
   setupTitleBar();
   await setupBackend();

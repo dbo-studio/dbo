@@ -71,6 +71,15 @@ pub struct SqlFile {
     text: String,
 }
 
+/// The SQL files among launch arguments. A terminal passes them relative to the folder it was in.
+pub fn sql_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<String> {
+    args.into_iter()
+        .skip(1)
+        .filter(|arg| is_sql_file(arg))
+        .map(|arg| cwd.join(arg).to_string_lossy().into_owned())
+        .collect()
+}
+
 pub fn is_sql_file(path: &str) -> bool {
     Path::new(path)
         .extension()
@@ -187,24 +196,11 @@ pub(crate) fn atomic_write(
     let parent = path.parent().ok_or(FileError::InvalidPath)?;
     let mut temp = NamedTempFile::new_in(parent)?;
     temp.write_all(bytes)?;
-    temp.flush()?;
+    // Without this a power cut after the rename can leave an empty file in place of the old one.
+    temp.as_file().sync_all()?;
     if let Some(mode) = before_replace()? {
         temp.as_file().set_permissions(mode)?;
-        if let Err(e) = temp.persist(path) {
-            // Network mounts can report EXDEV even for a sibling temp file.
-            #[cfg(unix)]
-            let cross_device = e.error.raw_os_error() == Some(18);
-            #[cfg(windows)]
-            let cross_device = e.error.raw_os_error() == Some(17);
-            if !cross_device {
-                return Err(e.error.into());
-            }
-            let mut copy = NamedTempFile::new_in(parent)?;
-            fs::copy(e.file.path(), copy.path())?;
-            copy.flush()?;
-            copy.persist(path)
-                .map_err(|err| FileError::from(err.error))?;
-        }
+        temp.persist(path).map_err(|e| FileError::from(e.error))?;
     } else {
         temp.persist_noclobber(path)
             .map_err(|e| FileError::from(e.error))?;
@@ -433,6 +429,32 @@ mod tests {
         assert_eq!(body, "initial");
         assert_eq!(read(&path).unwrap().text, "replacement");
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn launch_arguments_are_resolved_against_the_callers_folder() {
+        let cwd = tempdir().unwrap();
+        let absolute = cwd.path().join("other.sql").to_string_lossy().into_owned();
+        let args = ["dbo", "report.sql", "--minimized", "notes.txt", &absolute];
+        assert_eq!(
+            sql_args(args.map(String::from), cwd.path()),
+            [
+                cwd.path().join("report.sql").to_string_lossy().into_owned(),
+                absolute.clone()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_deleted_file_is_written_again_when_forced_or_expected_missing() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("gone.sql");
+        let missing = write(&path, "edit", Some(1), false, None, None);
+        assert_eq!(missing.err(), Some(FileError::NotFound));
+        write(&path, "edit", None, false, None, None).unwrap();
+        fs::remove_file(&path).unwrap();
+        write(&path, "forced", Some(1), true, None, None).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "forced");
     }
 
     #[test]

@@ -79,7 +79,8 @@ async function save(id: string, copy: boolean, force: boolean): Promise<boolean>
     writingPaths.add(destination);
     try {
       let expected = source?.mtimeMs;
-      if (path !== source?.path) {
+      // The picker already confirmed replacing the file, also when it is this tab's own.
+      if (copy || !source) {
         try {
           const stat = await commands.statSqlFile(path);
           expected = stat.mtimeMs;
@@ -114,6 +115,14 @@ async function save(id: string, copy: boolean, force: boolean): Promise<boolean>
           : error === 'ReadOnly'
             ? locales.sql_file_read_only
             : locales.sql_file_save_failed;
+    if (error === 'Changed' && !copy && source) {
+      toast.error(message, {
+        duration: 15000,
+        action: { label: locales.sql_file_overwrite, onClick: () => void saveSqlFile(id, false, true) },
+        cancel: { label: locales.sql_file_reload, onClick: () => void reloadSqlFile(id) }
+      });
+      return false;
+    }
     toast.error(message, {
       action: {
         label: locales.sql_file_save_as,
