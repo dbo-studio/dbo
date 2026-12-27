@@ -1,141 +1,14 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { getDbConfig } from "../../fixtures/dbConfigs";
 import { uniqueTestSuffix } from "../../fixtures/uniqueSuffix";
 import {
   ensureSqliteDbFile,
   removeSqliteDbFile,
 } from "../../helpers/objectFormSqliteLifecycle";
+import { mockDesktop } from "../../helpers/sqlDesktop";
 import { withConnectionCleanup } from "../../helpers/safeCleanup";
 import { ConnectionPage, SqlEditorPage } from "../../pages";
 
-// Exercise the real editor and workspace. Only Tauri's native IPC boundary is replaced.
-type Desktop = {
-  action: (id: string) => void;
-  selected: string[];
-  files: Record<string, { text: string; mtimeMs: number; readOnly?: boolean }>;
-  destination: string | null;
-  writes: string[];
-  dirty: boolean;
-};
-declare global {
-  interface Window {
-    sqlTest: Desktop;
-  }
-}
-
-async function mockDesktop(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const callbacks = new Map<number, (event: unknown) => void>();
-    const events = new Map<string, Set<number>>();
-    let next = 0;
-    const desktop: Desktop = {
-      selected: [],
-      files: {},
-      destination: null,
-      writes: [],
-      dirty: false,
-      action: (id) =>
-        events.get("menu://action")?.forEach((n) =>
-          callbacks.get(n)?.({
-            id: n,
-            event: "menu://action",
-            payload: { id },
-          }),
-        ),
-    };
-    window.sqlTest = desktop;
-    Object.assign(window, {
-      __TAURI_OS_PLUGIN_INTERNALS__: {
-        platform: "linux",
-        os_type: "linux",
-        arch: "x86_64",
-      },
-      __TAURI_EVENT_PLUGIN_INTERNALS__: {
-        unregisterListener: (name: string, id: number) =>
-          events.get(name)?.delete(id),
-      },
-      __TAURI_INTERNALS__: {
-        metadata: {
-          currentWindow: { label: "main" },
-          currentWebview: { label: "main" },
-        },
-        transformCallback: (callback: (event: unknown) => void) => {
-          callbacks.set(++next, callback);
-          return next;
-        },
-        unregisterCallback: (id: number) => callbacks.delete(id),
-        invoke: async (cmd: string, args: Record<string, unknown> = {}) => {
-          const path = String(args.path);
-          const entry = desktop.files[path];
-          switch (cmd) {
-            case "plugin:app|tauri_version":
-            case "plugin:app|version":
-              return "2.0.1";
-            case "plugin:os|platform":
-              return "linux";
-            case "plugin:event|listen": {
-              const name = String(args.event);
-              const ids = events.get(name) ?? new Set<number>();
-              ids.add(Number(args.handler));
-              events.set(name, ids);
-              return args.handler;
-            }
-            case "plugin:event|unlisten":
-              events.get(String(args.event))?.delete(Number(args.eventId));
-              return;
-            case "sql_dirty":
-              desktop.dirty = Boolean(args.dirty);
-              // Outlives the page, like the flag in the native process.
-              sessionStorage.setItem("mock-dirty", String(desktop.dirty));
-              return;
-            case "sql_recovery":
-              if (args.drafts)
-                localStorage.setItem(
-                  "mock-drafts",
-                  JSON.stringify(args.drafts),
-                );
-              return JSON.parse(localStorage.getItem("mock-drafts") ?? "[]");
-            case "get_backend_host":
-              return location.origin + "/api";
-            case "take_pending_open_files":
-            case "recent_sql_files":
-              return [];
-            case "choose_sql_files":
-              return desktop.selected;
-            case "choose_sql_destination":
-              return desktop.destination;
-            case "stat_sql_file":
-            case "read_sql_file":
-              if (!entry) throw "NotFound";
-              return {
-                path,
-                encoding: "utf-8-bom",
-                eol: "CRLF",
-                readOnly: false,
-                ...entry,
-              };
-            case "write_sql_file":
-              if (entry?.readOnly) throw "ReadOnly";
-              if (!args.force && entry?.mtimeMs !== args.expectedMtimeMs)
-                throw "Changed";
-              desktop.writes.push(path);
-              desktop.files[path] = {
-                text: String(args.text),
-                mtimeMs: (entry?.mtimeMs ?? 0) + 1,
-              };
-              return {
-                path,
-                mtimeMs: desktop.files[path].mtimeMs,
-                readOnly: false,
-              };
-            default:
-              return null;
-          }
-        },
-      },
-    });
-  });
-}
 test("SQL files focus the existing tab, track edits and persist bindings", async ({
   page,
 }, testInfo) => {
@@ -205,7 +78,10 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
         await sqlEditor.typeQuery("SELECT 502;");
         await change("SELECT 888;");
         await page.keyboard.press("Control+s");
-        await page.getByRole("button", { name: "Reload", exact: true }).click();
+        await page
+          .locator("[data-sonner-toast]")
+          .getByRole("button", { name: "Reload", exact: true })
+          .click();
         await expect(sqlEditor.editor).toContainText("888");
         await expect(file).toHaveAttribute("data-dirty", "false");
         expect(await saved()).toBe("SELECT 888;");

@@ -287,6 +287,9 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/report-filters.spec.ts`
 - `sqlite/safe-mode.spec.ts`
 - `sqlite/schema-apply-atomic.spec.ts`
+- `sqlite/sql-files-desktop.spec.ts`
+- `sqlite/sql-files-web.spec.ts`
+- `sqlite/sql-files.spec.ts`
 - `sqlite/subscription-auto-pause.spec.ts`
 - `sqlite/tree-keyboard.spec.ts`
 - `sqlite/tree-search.spec.ts`
