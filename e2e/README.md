@@ -173,7 +173,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Dashboard filters | `sqlite/boards-sidebar.spec.ts`, `sqlite/dashboard-share.spec.ts` | Map one value to different report parameters, retain unmapped defaults, transfer targets through duplication and JSON, and enforce public link settings. |
 | Relative dates and field selections | `*/report-filters.spec.ts`, `sqlite/boards-sidebar.spec.ts`, `sqlite/dashboard-share.spec.ts` | Bind multiple values and date ranges across five engines and restore applied values from dashboard and share URLs. |
 | Dashboard layout | `sqlite/dashboard-layout.spec.ts`, `sqlite/ai-boards.spec.ts`, `sqlite/chart-types.spec.ts`, `sqlite/boards-sidebar.spec.ts` | Move and resize cards across tabs, edit tab order and scope filters. Edit headings and notes, suppress unsafe Markdown on public links and round-trip JSON. |
-| Multiple sources | `sqlite/dashboard-sources.spec.ts` | Render two connections on a global dashboard and show source names |
+| Multiple sources | `*/dashboard-sources.spec.ts` | Pin a SQLite report alongside a report from SQLite, PostgreSQL, MySQL, SQL Server or ClickHouse and verify the filter values and execution use the selected source |
 | Collections | `sqlite/collections.spec.ts` | Nested folders, cycle and nonempty deletion checks, report and dashboard moves |
 | Visual query builder | `sqlite/report-builder.spec.ts` | Choose a view, follow foreign keys, bind filters, group dates by month, summarize, order, limit and reopen saved SQL. |
 | Dashboard clicks | `sqlite/dashboard-clicks.spec.ts` | Configure a bar and table to filter another card, reopen saved drill-through and reject nonexistent targets. |
