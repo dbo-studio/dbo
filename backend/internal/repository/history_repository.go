@@ -35,7 +35,7 @@ func (h IHistoryRepoImpl) Index(ctx context.Context, req *dto.HistoryListRequest
 	return &histories, nil
 }
 
-func (h IHistoryRepoImpl) Create(ctx context.Context, connectionID uint, query string, isSystem bool) error {
+func (h IHistoryRepoImpl) Create(ctx context.Context, connectionID uint, query, sourceFile string, isSystem bool) error {
 	return h.db.Session(&gorm.Session{
 		NewDB:                  true,
 		SkipHooks:              true,
@@ -44,6 +44,7 @@ func (h IHistoryRepoImpl) Create(ctx context.Context, connectionID uint, query s
 		OwnerID:      helper.CtxOwnerID(ctx),
 		ConnectionID: connectionID,
 		Query:        query,
+		SourceFile:   sourceFile,
 		IsSystem:     isSystem,
 	}).Error
 }

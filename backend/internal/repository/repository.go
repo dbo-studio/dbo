@@ -41,7 +41,7 @@ type IConnectionSharedSecretRepo interface {
 
 type IHistoryRepo interface {
 	Index(ctx context.Context, pagination *dto.HistoryListRequest) (*[]model.History, error)
-	Create(ctx context.Context, connectionID uint, query string, isSystem bool) error
+	Create(ctx context.Context, connectionID uint, query, sourceFile string, isSystem bool) error
 	DeleteAll(_ context.Context, connectionID uint) error
 }
 

@@ -61,6 +61,8 @@ type (
 		// TransactionTab is the editor tab whose open transaction the query runs in (see /query/transaction).
 		// Empty runs outside any transaction.
 		TransactionTab string `json:"transactionTab"`
+		// SourceFile is the path of the script the query was run from. It is only recorded in history.
+		SourceFile string `json:"sourceFile"`
 		// Args are bound to the placeholders in Query. They are never read from a request body.
 		Args []any `json:"-"`
 	}
@@ -212,6 +214,7 @@ func (req RawQueryRequest) Validate() error {
 		validation.Field(&req.Query, validation.Required),
 		validation.Field(&req.Limit, validation.Min(1), validation.Max(10000)),
 		validation.Field(&req.Page, validation.Min(1)),
+		validation.Field(&req.SourceFile, validation.Length(0, 4096)),
 		validation.Field(&req.BackgroundAfterSeconds, validation.Min(0), validation.Max(3600)),
 	)
 }
