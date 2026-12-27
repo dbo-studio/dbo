@@ -89,13 +89,6 @@ export default function SqlEditor({
       registerAiAction('ai-fix-selection', locales.ai_fix_selection, 'fix');
     }
 
-    editorInstance.onDidChangeModelContent(() => {
-      const currentValue = editorInstance.getValue();
-      if (onChange && currentValue !== (value?.toString() ?? '')) {
-        onChange(currentValue);
-      }
-    });
-
     editorInstance.onDidBlurEditorText(() => {
       const currentValue = editorInstance.getValue();
       if (currentValue !== (value?.toString() ?? '')) {

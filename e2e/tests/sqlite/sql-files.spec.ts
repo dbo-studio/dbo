@@ -222,6 +222,21 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
         await expect
           .poll(() => page.evaluate(() => localStorage.getItem("mock-drafts")))
           .toContain("409");
+        await page.evaluate(() => window.sqlTest.action("newTab"));
+        await expect(sqlEditor.editor).not.toContainText("409");
+        await sqlEditor.typeQuery("SELECT 512;");
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const drafts: { text: string }[] = JSON.parse(
+                localStorage.getItem("mock-drafts") ?? "[]",
+              );
+              return drafts.map((draft) => draft.text.trim()).sort();
+            }),
+          )
+          .toEqual(["SELECT 409;", "SELECT 512;"]);
+        await copy.click();
+        await expect(sqlEditor.editor).toContainText("409");
         await page.evaluate(async () => {
           for (const { name } of await indexedDB.databases()) {
             if (!name) continue;
@@ -251,6 +266,9 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
         await page.evaluate(() => window.sqlTest.action("closeTab"));
         await page.getByRole("button", { name: "Don’t Save" }).click();
         await expect(copy).toHaveCount(0);
+        await expect(sqlEditor.editor).toContainText("512");
+        await page.evaluate(() => window.sqlTest.action("closeTab"));
+        await page.getByRole("button", { name: "Don’t Save" }).click();
         await expect
           .poll(() => page.evaluate(() => localStorage.getItem("mock-drafts")))
           .toBe("[]");
