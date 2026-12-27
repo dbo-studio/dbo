@@ -18,8 +18,16 @@ type Dashboard struct {
 }
 
 // DashboardCard places a saved report on a board. Width is 1 (half) or 2 (full row).
+type CardClickAction struct {
+	Kind   string `json:"kind"`
+	Column string `json:"column"`
+	Param  string `json:"param"`
+	CardID uint   `json:"cardId,omitempty"`
+}
+
 type DashboardCard struct {
-	TabID       string `gorm:"column:tab_id;not null;default:main"`
+	ClickAction *CardClickAction `gorm:"serializer:json;type:text"`
+	TabID       string           `gorm:"column:tab_id;not null;default:main"`
 	X, Y, W, H  int
 	ID          uint     `gorm:"primaryKey,autoIncrement"`
 	DashboardID uint     `gorm:"index;not null"`

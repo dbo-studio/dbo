@@ -51,18 +51,20 @@ type (
 	}
 
 	DashboardCardUpdateRequest struct {
-		Content *string `json:"content,omitempty"`
-		Width   int     `json:"width"`
+		ClickAction *model.CardClickAction `json:"clickAction,omitempty"`
+		Content     *string                `json:"content,omitempty"`
+		Width       int                    `json:"width"`
 	}
 
 	DashboardCardResponse struct {
-		TabID   string `json:"tabId,omitempty"`
-		Kind    string `json:"kind,omitempty"`
-		Content string `json:"content,omitempty"`
-		X       int    `json:"x"`
-		Y       int    `json:"y"`
-		W       int    `json:"w"`
-		H       int    `json:"h"`
+		ClickAction *model.CardClickAction `json:"clickAction,omitempty"`
+		TabID       string                 `json:"tabId,omitempty"`
+		Kind        string                 `json:"kind,omitempty"`
+		Content     string                 `json:"content,omitempty"`
+		X           int                    `json:"x"`
+		Y           int                    `json:"y"`
+		W           int                    `json:"w"`
+		H           int                    `json:"h"`
 
 		ID       uint              `json:"id"`
 		Position int               `json:"position"`
@@ -112,6 +114,14 @@ func validateContent(content string) error {
 }
 
 func (req DashboardCardUpdateRequest) Validate() error {
+	if req.ClickAction != nil {
+		if req.Width != 0 || req.Content != nil {
+			return errors.New("only one card update is allowed")
+		}
+
+		return nil
+	}
+
 	if req.Content != nil {
 		return validateContent(*req.Content)
 	}

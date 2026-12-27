@@ -4,6 +4,7 @@ import type {
   DashboardShareListType,
   DashboardShareType,
   DashboardType,
+  CardClickAction,
   DashboardTab,
   BoardTextType,
   DashboardFilter,
@@ -44,6 +45,13 @@ export const pinToDashboard = async (
 
 export const addTextCard = async (id: number, text: BoardTextType & { tabId?: string }): Promise<DashboardType> =>
   (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, text)).data.data;
+
+export const setCardAction = async (
+  id: number,
+  cardId: number,
+  clickAction: CardClickAction | { kind: 'none' }
+): Promise<DashboardType> =>
+  (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { clickAction })).data.data;
 
 export const editTextCard = async (id: number, cardId: number, content: string): Promise<DashboardType> =>
   (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { content })).data.data;

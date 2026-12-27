@@ -12,10 +12,12 @@ const HIDDEN_COLUMNS = new Set(['dbo_index', 'editable']);
 /** A query result on the canvas, in a light table: read-only, with its SQL and a way into the editor. */
 export default function ResultGrid({
   result,
+  onPick,
   showQuery = true
 }: {
   result: QueryResult;
   showQuery?: boolean;
+  onPick?: (row: Record<string, unknown>) => void;
 }): JSX.Element {
   const columns = useMemo((): ColumnType[] => {
     const names = (result.columns ?? Object.keys(result.rows[0] ?? {})).filter((name) => !HIDDEN_COLUMNS.has(name));
@@ -46,7 +48,7 @@ export default function ResultGrid({
         />
       )}
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        <DataTable rows={rows} columns={columns} />
+        <DataTable onPick={onPick} rows={rows} columns={columns} />
       </Box>
     </Stack>
   );

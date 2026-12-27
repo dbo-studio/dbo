@@ -7,13 +7,14 @@ import type { JSX, ReactNode } from 'react';
 type DataTableProps = {
   rows: RowType[];
   columns: ColumnType[];
+  onPick?: (row: RowType) => void;
   loading?: boolean;
   /** Return a node to replace the default cell content, or undefined to keep it. */
   renderCell?: (row: RowType, column: string) => ReactNode;
 };
 
 /** Light read-only table in the data grid's look. Use DataGrid only when you need selection, editing or resizing. */
-export default function DataTable({ rows, columns, loading = false, renderCell }: DataTableProps): JSX.Element {
+export default function DataTable({ rows, columns, loading = false, renderCell, onPick }: DataTableProps): JSX.Element {
   const displayTimeZone = useSettingStore((state) => state.general.displayTimeZone || 'stored');
 
   return (
@@ -29,7 +30,20 @@ export default function DataTable({ rows, columns, loading = false, renderCell }
         </TableHead>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.dbo_index}>
+            <TableRow
+              key={row.dbo_index}
+              hover={!!onPick}
+              tabIndex={onPick ? 0 : undefined}
+              sx={{ cursor: onPick ? 'pointer' : undefined }}
+              onClick={onPick ? () => onPick(row) : undefined}
+              onKeyDown={
+                onPick
+                  ? (event) => {
+                      if (event.key === 'Enter') onPick(row);
+                    }
+                  : undefined
+              }
+            >
               {columns.map((column) => {
                 const custom = renderCell?.(row, column.name);
                 const value = row[column.name];

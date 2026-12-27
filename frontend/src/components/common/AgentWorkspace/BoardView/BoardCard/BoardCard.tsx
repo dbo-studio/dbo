@@ -12,9 +12,11 @@ import { toCsv } from '@/core/utils/csv';
 import { tools } from '@/core/utils';
 import locales from '@/locales';
 import { Box, CircularProgress, IconButton, Tooltip, Typography, useTheme } from '@mui/material';
+import { toast } from 'sonner';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toPng } from 'html-to-image';
-import { useRef, type JSX } from 'react';
+import CardActionDialog, { CardDetail } from './CardActionDialog';
+import { useState, useRef, type JSX } from 'react';
 import { useSetBoard } from '../useSetBoard';
 import { BoardCardHeadStyled, BoardCardRootStyled } from './BoardCard.styled';
 
@@ -25,6 +27,7 @@ export default function BoardCard({
   board,
   card,
   editing,
+  onFilter,
   definitions,
   filters,
   refreshMs
@@ -32,6 +35,7 @@ export default function BoardCard({
   board: DashboardType;
   card: ReportCardType;
   editing: boolean;
+  onFilter: (key: string, value: string) => void;
   definitions: DashboardFilter[];
   filters: Record<string, string>;
   refreshMs: number;
@@ -55,6 +59,43 @@ export default function BoardCard({
     refetchInterval: refreshMs || false
   });
   const columns = data ? (data.columns?.map((column) => column.name) ?? Object.keys(data.rows[0] ?? {})) : [];
+  const [configuring, setConfiguring] = useState(false);
+  const [detail, setDetail] = useState<{ target: ReportCardType; param: string; value: string }>();
+  const action = card.clickAction;
+  const pick = (row: Record<string, unknown>): void => {
+    if (!action || !row) return;
+    const raw = row[action.column];
+    if ((typeof raw !== 'string' && typeof raw !== 'number' && typeof raw !== 'boolean') || raw === '') {
+      toast.error(locales.dashboard_click_unavailable);
+      return;
+    }
+    const value = String(raw);
+    if (action.kind === 'filter') {
+      const filter = definitions.find(
+        (item) => item.name === action.param && (!item.tabId || item.tabId === card.tabId)
+      );
+      if (!filter) {
+        toast.error(locales.dashboard_click_unavailable);
+        return;
+      }
+      onFilter(
+        action.param,
+        filter.type === 'field' && value.startsWith('@in:') ? '@in:' + JSON.stringify([value]) : value
+      );
+      return;
+    }
+    const target = board.cards.find((item) => item.id === action.cardId);
+    if (
+      !target?.question ||
+      !canOpen ||
+      !questionParams(target.question.sql).some((item) => item.name === action.param)
+    ) {
+      toast.error(locales.dashboard_click_unavailable);
+      return;
+    }
+    setDetail({ target, param: action.param, value });
+  };
+
   const exportPng = async (): Promise<void> => {
     if (!chartRef.current) return;
     const link = document.createElement('a');
@@ -148,6 +189,15 @@ export default function BoardCard({
         </Tooltip>
         {editing && (
           <>
+            <Tooltip title={locales.dashboard_click}>
+              <IconButton
+                aria-label={locales.dashboard_click}
+                data-testid='board-click-editor'
+                onClick={() => setConfiguring(true)}
+              >
+                <CustomIcon type='settings' size='xs' />
+              </IconButton>
+            </Tooltip>
             <Tooltip title={card.width === 2 ? locales.ai_board_narrow : locales.ai_board_wide}>
               <IconButton onClick={() => resize()} data-testid='ai-board-card-resize'>
                 <CustomIcon type={card.width === 2 ? 'collapse' : 'expand'} size='xs' />
@@ -171,6 +221,24 @@ export default function BoardCard({
           </>
         )}
       </BoardCardHeadStyled>
+      {configuring && (
+        <CardActionDialog
+          board={board}
+          card={card}
+          definitions={definitions}
+          columns={columns}
+          onClose={() => setConfiguring(false)}
+        />
+      )}
+      {detail && (
+        <CardDetail
+          key={detail.target.id + ':' + detail.param + ':' + detail.value}
+          {...detail}
+          values={filters}
+          definitions={definitions}
+          onClose={() => setDetail(undefined)}
+        />
+      )}
       {missing.length > 0 ? (
         <Typography variant='caption' color='textSubdued' data-testid='ai-board-card-needs-filter'>
           {locales.dashboard_filter_needed.replace('{names}', missing.join(', '))}
@@ -181,7 +249,13 @@ export default function BoardCard({
         </Typography>
       ) : data ? (
         <Box ref={chartRef}>
-          <ChartView rows={data.rows} columns={columns} spec={card.question.chart} height={plotHeight(card.h)} />
+          <ChartView
+            onPick={!editing && action ? pick : undefined}
+            rows={data.rows}
+            columns={columns}
+            spec={card.question.chart}
+            height={plotHeight(card.h)}
+          />
         </Box>
       ) : (
         <CircularProgress aria-label={locales.loading} size={16} />

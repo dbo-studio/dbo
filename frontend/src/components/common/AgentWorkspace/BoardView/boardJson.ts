@@ -53,6 +53,14 @@ const boardFileSchema = v.object({
           y: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
           w: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(12))),
           h: v.optional(v.pipe(v.number(), v.integer(), v.minValue(2), v.maxValue(24))),
+          clickAction: v.optional(
+            v.object({
+              kind: v.picklist(['filter', 'detail']),
+              column: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
+              param: v.pipe(v.string(), v.regex(/^[A-Za-z_]\w{0,99}$/)),
+              card: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)))
+            })
+          ),
           question: v.object({
             name: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
             sql: v.pipe(v.string(), v.minLength(1), v.maxLength(20000)),
@@ -117,6 +125,14 @@ export function exportBoard(board: DashboardType): void {
         h,
         tabId,
         width,
+        clickAction: card.clickAction && {
+          kind: card.clickAction.kind,
+          column: card.clickAction.column,
+          param: card.clickAction.param,
+          card: card.clickAction.cardId
+            ? board.cards.findIndex((item) => item.id === card.clickAction?.cardId)
+            : undefined
+        },
         question: {
           name: question.name,
           sql: question.sql,
@@ -146,6 +162,13 @@ export async function importBoard(connectionId: number, text: string): Promise<D
     file.cards.some((card) => card.tabId && !tabIds.has(card.tabId))
   )
     throw new Error('Invalid dashboard tab');
+  for (const item of file.cards) {
+    if ('question' in item && item.clickAction?.kind === 'detail') {
+      const target = item.clickAction.card;
+      if (target === undefined || !file.cards[target] || !('question' in file.cards[target]))
+        throw new Error('Invalid detail report');
+    }
+  }
   const cells = file.cards.map(({ x, y, w, h }) => {
     if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
     if (x + w > 12) throw new Error('Invalid card layout');
@@ -179,10 +202,22 @@ export async function importBoard(connectionId: number, text: string): Promise<D
     bottom = Math.max(bottom, cell.y + cell.h);
   }
   if (layout.length || file.tabs) board = await api.dashboard.updateLayout(board.id, layout, file.tabs);
-  if (!file.filters) return board;
-  const filters = file.filters.map((filter) => ({
-    ...filter,
-    targets: filter.targets.map(({ card, param }) => ({ cardId: layout[card].id, param }))
-  }));
-  return api.dashboard.updateFilters(board.id, filters);
+  if (file.filters) {
+    const filters = file.filters.map((filter) => ({
+      ...filter,
+      targets: filter.targets.map(({ card, param }) => ({ cardId: layout[card].id, param }))
+    }));
+    board = await api.dashboard.updateFilters(board.id, filters);
+  }
+  for (const [index, item] of file.cards.entries()) {
+    if (!('question' in item) || !item.clickAction) continue;
+    const { card, kind, column, param } = item.clickAction;
+    board = await api.dashboard.setCardAction(board.id, layout[index].id, {
+      kind,
+      column,
+      param,
+      cardId: kind === 'detail' && card !== undefined ? layout[card].id : undefined
+    });
+  }
+  return board;
 }

@@ -21,6 +21,7 @@ import { ChartPlotFrame, ChartPlotRoot } from './ChartView.styled';
 import { useChartViewTheme } from './useChartViewTheme';
 
 type ChartViewProps = {
+  onPick?: (row: Record<string, unknown>) => void;
   rows: Record<string, unknown>[];
   columns: string[];
   spec: ChartSpec;
@@ -31,7 +32,7 @@ type ChartViewProps = {
  * The one chart component of the app (chat, reports, boards): Recharts behind the
  * theme's palette, axes, tooltip and legend, light and dark alike.
  */
-export default function ChartView({ rows: source, columns, spec, height = 220 }: ChartViewProps): JSX.Element {
+export default function ChartView({ rows: source, columns, spec, height = 220, onPick }: ChartViewProps): JSX.Element {
   // useId's colons are not safe inside an SVG url(#…) reference.
   const gradientId = `area${useId().replace(/[^\w-]/g, '')}`;
   const chartTheme = useChartViewTheme(gradientId, spec);
@@ -45,7 +46,7 @@ export default function ChartView({ rows: source, columns, spec, height = 220 }:
 
   const plottable = spec.y.some((column) => columns.includes(column) && numericColumns(rows, columns).includes(column));
   if (spec.type === 'table' || (spec.type !== 'number' && !plottable)) {
-    return <ChartTableFallback height={height} rows={rows} columns={columns} />;
+    return <ChartTableFallback onPick={onPick} height={height} rows={rows} columns={columns} />;
   }
 
   if (spec.type === 'number') {
@@ -70,7 +71,7 @@ export default function ChartView({ rows: source, columns, spec, height = 220 }:
     <ChartPlotRoot data-testid='ai-chart' data-type={spec.type}>
       <ChartPlotFrame $height={height}>
         <ResponsiveContainer width='100%' height='100%'>
-          <ChartRechartsPlot spec={spec} data={data} rows={rows} chartTheme={chartTheme} />
+          <ChartRechartsPlot onPick={onPick} spec={spec} data={data} rows={rows} chartTheme={chartTheme} />
         </ResponsiveContainer>
       </ChartPlotFrame>
       {cut && (

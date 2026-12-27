@@ -129,6 +129,6 @@ func (r DashboardRepoImpl) SaveFilters(ctx context.Context, dashboard *model.Das
 	return r.db.WithContext(ctx).Model(dashboard).Select("filters").Updates(dashboard).Error
 }
 
-func (r DashboardRepoImpl) UpdateCardContent(ctx context.Context, card *model.DashboardCard) error {
-	return r.db.WithContext(ctx).Model(card).Select("content").Updates(card).Error
+func (r DashboardRepoImpl) SaveCardConfig(ctx context.Context, card *model.DashboardCard) error {
+	return r.db.WithContext(ctx).Model(card).Select("content", "click_action").Updates(card).Error
 }

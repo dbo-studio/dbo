@@ -7,7 +7,9 @@ export type CardLayout = { tabId?: string; id: number; x: number; y: number; w: 
 export type BoardTextType = { kind: 'heading' | 'markdown'; content: string };
 export type TextCardType = CardLayout & BoardTextType & { width: 1 | 2; position: number; question?: never };
 export type DashboardCardType = TextCardType | ReportCardType;
+export type CardClickAction = { kind: 'filter' | 'detail'; column: string; param: string; cardId?: number };
 export type ReportCardType = CardLayout & {
+  clickAction?: CardClickAction;
   kind?: never;
   position: number;
   /** 1 is half the board, 2 the full row. */

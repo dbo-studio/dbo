@@ -169,6 +169,21 @@ func (s IDashboardServiceImpl) Duplicate(ctx context.Context, id uint) (*dto.Das
 		ids[card.ID] = next.ID
 	}
 
+	for i := range source.Cards {
+		card := &source.Cards[i]
+		if card.ClickAction == nil {
+			continue
+		}
+
+		action := *card.ClickAction
+		action.CardID = ids[action.CardID]
+
+		copiedCard := model.DashboardCard{ID: ids[card.ID], ClickAction: &action}
+		if err := s.dashboardRepo.SaveCardConfig(ctx, &copiedCard); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+	}
+
 	if source.Filters != nil {
 		copied.Filters = currentFilters(source)
 
@@ -262,6 +277,7 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 				return nil, apperror.NotFound(errCardNotFound)
 			}
 
+			card.ClickAction = source.ClickAction
 			card.X, card.W, card.H, card.Width = source.X, source.W, source.H, source.Width
 		}
 	}
@@ -322,6 +338,19 @@ func (s IDashboardServiceImpl) UpdateCard(ctx context.Context, id, cardID uint, 
 
 	for i := range dashboard.Cards {
 		if dashboard.Cards[i].ID == cardID {
+			if req.ClickAction != nil {
+				card := &dashboard.Cards[i]
+				if err := setCardAction(dashboard, card, req.ClickAction); err != nil {
+					return nil, apperror.BadRequest(err)
+				}
+
+				if err := s.dashboardRepo.SaveCardConfig(ctx, card); err != nil {
+					return nil, apperror.InternalServerError(err)
+				}
+
+				return s.reload(ctx, id)
+			}
+
 			if req.Content != nil {
 				card := &dashboard.Cards[i]
 				if card.Kind == "" {
@@ -329,7 +358,7 @@ func (s IDashboardServiceImpl) UpdateCard(ctx context.Context, id, cardID uint, 
 				}
 
 				card.Content = *req.Content
-				if err := s.dashboardRepo.UpdateCardContent(ctx, card); err != nil {
+				if err := s.dashboardRepo.SaveCardConfig(ctx, card); err != nil {
 					return nil, apperror.InternalServerError(err)
 				}
 
@@ -534,7 +563,7 @@ func toResponse(dashboard *model.Dashboard) dto.DashboardResponse {
 		Name:         dashboard.Name,
 		Filters:      currentFilters(dashboard),
 		Cards: lo.Map(dashboard.Cards, func(card model.DashboardCard, _ int) dto.DashboardCardResponse {
-			item := dto.DashboardCardResponse{
+			item := dto.DashboardCardResponse{ClickAction: card.ClickAction,
 				ID: card.ID,
 				X:  card.X, Y: card.Y, W: card.W, H: card.H, Position: card.Position,
 				Width: card.Width,

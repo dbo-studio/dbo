@@ -252,6 +252,10 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
                   board={board}
                   card={card}
                   editing={editing}
+                  onFilter={(name, value) => {
+                    setDraft((current) => ({ ...current, [name]: value }));
+                    apply({ ...applied, [name]: value });
+                  }}
                   definitions={definitions}
                   filters={filters}
                   refreshMs={refreshMs}
