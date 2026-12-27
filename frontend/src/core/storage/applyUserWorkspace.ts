@@ -1,3 +1,4 @@
+import { restoreSql } from '@/hooks/sqlRecovery';
 import { indexedDBService } from '@/core/indexedDB/indexedDB.service';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
@@ -45,6 +46,7 @@ const run = async (userId?: string): Promise<void> => {
   await switchPersist(useTabStore as unknown as PersistStore, 'tabs', userId);
   await switchPersist(useTreeStore as unknown as PersistStore, 'tree', userId);
   await switchPersist(useConnectionStore as unknown as PersistStore, 'connections', userId);
+  await restoreSql();
 };
 
 export const applyUserWorkspaceScope = async (userId?: string): Promise<void> => {

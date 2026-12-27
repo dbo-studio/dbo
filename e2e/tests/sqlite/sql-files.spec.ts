@@ -81,6 +81,13 @@ async function mockDesktop(page: Page): Promise<void> {
             case "plugin:event|unlisten":
               events.get(String(args.event))?.delete(Number(args.eventId));
               return;
+            case "sql_recovery":
+              if (args.drafts)
+                localStorage.setItem(
+                  "mock-drafts",
+                  JSON.stringify(args.drafts),
+                );
+              return JSON.parse(localStorage.getItem("mock-drafts") ?? "[]");
             case "get_backend_host":
               return location.origin + "/api";
             case "take_pending_open_files":
@@ -198,6 +205,55 @@ test("SQL files focus the existing tab, track edits and persist bindings", async
           page.locator("[data-tab-id]").filter({ hasText: "copy.sql" }),
         ).toHaveCount(1);
         await expect(sqlEditor.editor).toContainText("107");
+      });
+      await test.step("Cancel close and quit, restore a missing cached query and discard", async () => {
+        await sqlEditor.typeQuery("SELECT 409;");
+        const copy = page
+          .locator("[data-tab-id]")
+          .filter({ hasText: "copy.sql" });
+        await expect(copy).toHaveAttribute("data-dirty", "true");
+        for (const id of ["closeTab", "quitSql"]) {
+          await page.evaluate((action) => window.sqlTest.action(action), id);
+          await page
+            .getByRole("button", { name: "Cancel", exact: true })
+            .click();
+          await expect(sqlEditor.editor).toContainText("409");
+        }
+        await expect
+          .poll(() => page.evaluate(() => localStorage.getItem("mock-drafts")))
+          .toContain("409");
+        await page.evaluate(async () => {
+          for (const { name } of await indexedDB.databases()) {
+            if (!name) continue;
+            const req = indexedDB.open(name);
+            await new Promise<void>((resolve, reject) => {
+              req.onerror = () => reject(req.error);
+              req.onsuccess = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains("tabQueries")) {
+                  db.close();
+                  resolve();
+                  return;
+                }
+                const tx = db.transaction("tabQueries", "readwrite");
+                tx.objectStore("tabQueries").clear();
+                tx.oncomplete = () => {
+                  db.close();
+                  resolve();
+                };
+              };
+            });
+          }
+        });
+        await page.reload();
+        await connectionPage.waitForReady();
+        await expect(sqlEditor.editor).toContainText("409");
+        await page.evaluate(() => window.sqlTest.action("closeTab"));
+        await page.getByRole("button", { name: "Don’t Save" }).click();
+        await expect(copy).toHaveCount(0);
+        await expect
+          .poll(() => page.evaluate(() => localStorage.getItem("mock-drafts")))
+          .toBe("[]");
       });
     } finally {
       removeSqliteDbFile(dbPath);

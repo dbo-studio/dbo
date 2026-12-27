@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod menu;
+mod recovery;
 mod sql_files;
 use sql_files::is_sql_file;
 #[cfg_attr(not(desktop), path = "tray_mobile.rs")]
@@ -83,6 +84,9 @@ fn main() {
             sql_files::stat_sql_file,
             sql_files::choose_sql_files,
             sql_files::choose_sql_destination,
+            recovery::sql_recovery,
+            recovery::sql_dirty,
+            recovery::resolve_sql_exit,
             sql_files::recent_sql_files,
             set_window_toolbar,
             tray::set_keep_running,
@@ -157,6 +161,12 @@ fn main() {
             #[cfg(not(target_os = "macos"))]
             let _ = app;
 
+            if let RunEvent::ExitRequested { ref api, .. } = event {
+                if recovery::intercept(app) {
+                    api.prevent_exit();
+                    return;
+                }
+            }
             if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
                 cleanup_sidecar(
                     &sidecar_child_for_cleanup,
@@ -181,7 +191,9 @@ fn setup_close_to_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error
                 .authorize(paths.iter().cloned());
         }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            if tray::hide_instead_of_close(&window_for_events) {
+            if tray::hide_instead_of_close(&window_for_events)
+                || recovery::intercept(window_for_events.app_handle())
+            {
                 api.prevent_close();
             }
         }

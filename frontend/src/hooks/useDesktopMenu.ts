@@ -11,6 +11,7 @@ import { useTabStore } from '@/store/tabStore/tab.store';
 import { useTreeStore } from '@/store/treeStore/tree.store';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { monitorSql, quitSql } from './sqlRecovery';
 import { shortcuts } from '@/core/utils/shortcuts';
 import { commands } from '@/core/tauri';
 import { editorTabs, saveSqlFile, sqlTab } from '@/store/tabStore/sqlDocuments';
@@ -46,6 +47,7 @@ export const useDesktopMenu = () => {
       if (!event.repeat) void saveEditors(action);
     };
     const controller = new AbortController();
+    let stopMonitor: (() => void) | undefined;
     let unlisten: (() => void) | undefined;
 
     void (async () => {
@@ -53,6 +55,8 @@ export const useDesktopMenu = () => {
         return;
       }
 
+      if (controller.signal.aborted) return;
+      stopMonitor = monitorSql();
       window.addEventListener('keydown', onKey, { capture: true, signal: controller.signal });
       unlisten = await streams.menu.onAction((id) => {
         switch (id) {
@@ -64,6 +68,9 @@ export const useDesktopMenu = () => {
             break;
           case 'openSqlFile':
             void pickAndOpenSqlFile().catch(() => undefined);
+            break;
+          case 'quitSql':
+            void quitSql();
             break;
           case 'saveSql':
           case 'saveSqlAs':
@@ -124,6 +131,7 @@ export const useDesktopMenu = () => {
     })();
 
     return () => {
+      stopMonitor?.();
       controller.abort();
       unlisten?.();
     };

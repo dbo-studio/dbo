@@ -9,7 +9,7 @@ import { useRemoveTab } from './useRemoveTab';
 export const usePanelTabMenu = (tab: TabType): MenuType[] => {
   const selectedTabId = useTabStore((state) => state.selectedTabId);
   const getTabs = useTabStore((state) => state.getTabs);
-  const switchTab = useTabStore((state) => state.switchTab);
+
   const moveTabToPane = useTabStore((state) => state.moveTabToPane);
   const { handleRemoveTab } = useRemoveTab();
 
@@ -48,12 +48,11 @@ export const usePanelTabMenu = (tab: TabType): MenuType[] => {
           for (const t of getTabs()) {
             handleRemoveTab(t.id).catch(() => undefined);
           }
-          switchTab(null);
         },
         closeAfterAction: true
       }
     ],
-    [tab, selectedTabId, getTabs, handleRemoveTab, switchTab, moveTabToPane]
+    [tab, selectedTabId, getTabs, handleRemoveTab, moveTabToPane]
   );
 
   return menu;

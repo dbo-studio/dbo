@@ -7,6 +7,9 @@ export enum Command {
   statSqlFile = 'stat_sql_file',
   chooseSqlFiles = 'choose_sql_files',
   chooseSqlDestination = 'choose_sql_destination',
+  sqlRecovery = 'sql_recovery',
+  sqlDirty = 'sql_dirty',
+  resolveSqlExit = 'resolve_sql_exit',
   recentSqlFiles = 'recent_sql_files',
   setWindowToolbar = 'set_window_toolbar'
 }

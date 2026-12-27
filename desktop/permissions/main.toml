@@ -6,4 +6,4 @@ commands.allow = ["get_backend_host", "restart_backend", "take_pending_open_file
 [[permission]]
 identifier = "allow-sql-documents"
 description = "Open and save SQL documents approved by the main window's native file flows."
-commands.allow = ["read_sql_file", "write_sql_file", "stat_sql_file", "choose_sql_files", "choose_sql_destination", "recent_sql_files"]
+commands.allow = ["read_sql_file", "write_sql_file", "stat_sql_file", "choose_sql_files", "choose_sql_destination", "recent_sql_files", "sql_recovery", "sql_dirty", "resolve_sql_exit"]
