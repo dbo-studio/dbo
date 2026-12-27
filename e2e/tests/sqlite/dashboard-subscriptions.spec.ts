@@ -408,6 +408,146 @@ test.describe("Dashboard subscriptions", () => {
             ),
           ).toHaveLength(1);
         });
+        await test.step("Webhook images preserve the saved visualization, sort, limit and every selected series", async () => {
+          const query =
+            "WITH RECURSIVE seq(k) AS (VALUES(1) UNION ALL SELECT k+1 FROM seq WHERE k<16) SELECT k AS bucket, k%2 AS lane, k AS v, 17-k AS remaining, k*2 AS total,k*3 AS extra FROM seq";
+          const charts = [
+            {
+              type: "number",
+              format: "currency",
+              currency: "EUR",
+              decimals: 2,
+            },
+            { type: "trend" },
+            { type: "row" },
+            { type: "bar", stacked: true },
+            { type: "combo" },
+            { type: "area", stacked: true },
+            { type: "pie" },
+            { type: "funnel" },
+            { type: "gauge", goal: 20 },
+            { type: "scatter", size: "total" },
+            { type: "pivot", group: "lane" },
+            { type: "heatmap", group: "lane" },
+            { type: "line" },
+            { type: "line", limit: 12 },
+            { type: "line", sort: "y-desc" },
+            { type: "line", sort: "y-desc", limit: 1 },
+            { type: "line", sort: "y-desc", limit: 1, format: "percent" },
+            { type: "line", y: ["v", "remaining", "total"] },
+            { type: "pivot", group: "bucket" },
+          ];
+          const snapshots = (
+            await (
+              await page.request.post("/api/dashboards", {
+                data: { connectionId, name: "Snapshots " + suffix },
+              })
+            ).json()
+          ).data.id;
+          const endpoint = "/api/dashboards/" + snapshots;
+          try {
+            for (const [index, settings] of charts.entries()) {
+              const y = ["line", "area", "row", "combo", "bar"].includes(
+                settings.type,
+              )
+                ? ["v", "remaining", "total", "extra"]
+                : ["v"];
+              const saved = await page.request.post("/api/questions", {
+                data: {
+                  connectionId,
+                  name: "Snapshot " + index,
+                  sql: query,
+                  chart: { x: "bucket", y, ...settings },
+                },
+              });
+              await expect(saved).toBeOK();
+              await expect(
+                await page.request.post(endpoint + "/cards", {
+                  data: { questionId: (await saved.json()).data.id },
+                }),
+              ).toBeOK();
+            }
+            const schedule = await page.request.post(
+              endpoint + "/subscriptions",
+              {
+                data: {
+                  kind: "webhook",
+                  target: hookUrl,
+                  frequency: "daily",
+                  hour: 2,
+                  minute: 0,
+                  timezone: "UTC",
+                  enabled: false,
+                },
+              },
+            );
+            await expect(schedule).toBeOK();
+            const before = webhook.hooks.length;
+            const run = await page.request.post(
+              endpoint +
+                "/subscriptions/" +
+                (await schedule.json()).data.id +
+                "/run",
+            );
+            await expect(run).toBeOK();
+            expect((await run.json()).data.status).toBe("ok");
+            const sent = JSON.parse(webhook.hooks[before].body).cards as Array<{
+              pngBase64: string;
+              rows: { v: number }[];
+            }>;
+            expect(sent).toHaveLength(charts.length);
+            for (const card of sent) {
+              expect(card.rows).toHaveLength(16);
+              expect(card.rows[0].v).toBe(1);
+              expect(card.pngBase64).toMatch(/^iVBORw0KGgo/);
+            }
+            const images = sent.map((c) => c.pngBase64);
+            expect(new Set(images).size).toBe(images.length);
+            // Decode in the browser and inspect the chart area without comparing antialiased text or metadata.
+            const pixels = await page.evaluate(
+              async (pngs) =>
+                Promise.all(
+                  pngs.map(async (data) => {
+                    const img = new Image();
+                    img.src = "data:image/png;base64," + data;
+                    await img.decode();
+                    const canvas = document.createElement("canvas");
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext("2d")!;
+                    ctx.drawImage(img, 0, 0);
+                    const strip = ctx.getImageData(
+                      0,
+                      Math.floor(img.height / 2),
+                      img.width,
+                      1,
+                    ).data;
+                    const colors = new Set<number>();
+                    for (let i = 0; i < strip.length; i += 4)
+                      colors.add(
+                        (strip[i] << 16) | (strip[i + 1] << 8) | strip[i + 2],
+                      );
+                    ctx.clearRect(0, 0, img.width, 51);
+                    return {
+                      colors: colors.size,
+                      width: img.width,
+                      png: canvas.toDataURL(),
+                    };
+                  }),
+                ),
+              images,
+            );
+            expect(new Set(pixels.map((snapshot) => snapshot.png)).size).toBe(
+              charts.length,
+            );
+            expect(pixels.at(-1)!.width).toBeGreaterThan(pixels[10].width);
+            expect(pixels[0].colors).toBe(1);
+            expect(pixels[6].colors).toBeGreaterThan(2);
+            expect(pixels[8].colors).toBeGreaterThan(1);
+          } finally {
+            await page.request.delete(endpoint);
+          }
+        });
         await test.step("Deleting the dashboard removes its schedules", async () => {
           await page.request.delete(`/api/dashboards/${board}`);
           expect(
