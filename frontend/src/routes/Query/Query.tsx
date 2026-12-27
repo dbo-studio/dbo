@@ -54,10 +54,11 @@ export default function Query(): JSX.Element {
 
   const [value, setValue] = useState(() => getQuery(selectedTab?.id));
   const [mobileView, setMobileView] = useState<QueryMobileView>('editor');
-  const [prevTabId, setPrevTabId] = useState(selectedTab?.id);
-
-  if (selectedTab?.id !== prevTabId) {
-    setPrevTabId(selectedTab?.id);
+  // A disk reload can replace the document without changing tabs.
+  const documentKey = String(selectedTab?.id) + ':' + (selectedTab?.textRevision ?? 0);
+  const [previousDocument, setPreviousDocument] = useState(documentKey);
+  if (previousDocument !== documentKey) {
+    setPreviousDocument(documentKey);
     setValue(getQuery(selectedTab?.id));
     setMobileView('editor');
   }
@@ -222,7 +223,7 @@ export default function Query(): JSX.Element {
         onAiExplain={handleAiExplain}
         databases={autocomplete?.databases ?? []}
         schemas={autocomplete?.schemas ?? []}
-        onFormat={(): void => setValue(getQuery())}
+        onFormat={(): void => setValue(getQuery(selectedTab?.id))}
       />
       {showMobileTabs && (
         <Tabs className='MuiTabs-flat' value={mobileView} onChange={handleMobileViewChange} variant='fullWidth'>

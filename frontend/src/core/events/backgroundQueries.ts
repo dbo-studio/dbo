@@ -28,7 +28,7 @@ export async function storeQueryResult(tabId: string, kind: 'run' | 'raw', res: 
     indexedDBService.saveRows(tabId, res.data),
     indexedDBService.saveColumns(tabId, res.columns, gridMeta)
   ]);
-  if (res.query) useTabStore.getState().updateQuery(res.query, tabId);
+  if (kind !== 'raw' && res.query) useTabStore.getState().updateQuery(res.query, tabId);
 }
 
 /**

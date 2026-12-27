@@ -10,6 +10,8 @@ import {
   PanelTabNameStyled
 } from '@/components/common/Panels/PanelTabs/PanelTabItem/PanelTabItem.styled.ts';
 import { parseObjectNodeId } from '@/core/db';
+import locales from '@/locales';
+import { isSqlEditor } from '@/core/sqlFiles/binding';
 import { TabMode } from '@/core/enums';
 import { shortcuts } from '@/core/utils';
 import { useContextMenu, useShortcut } from '@/hooks';
@@ -60,6 +62,7 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
       )
   );
   const location = hasNameClash && tab.mode === TabMode.Data ? parseObjectNodeId(tab.nodeId) : undefined;
+  const editor = isSqlEditor(tab) ? tab : undefined;
   const qualifier = location ? [location.database, location.schema].filter(Boolean).join('.') : '';
   const label = qualifier ? `${tab.name} (${qualifier})` : tab.name;
 
@@ -108,6 +111,8 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
         compact={isSettings}
         data-testid={`workspace-tab-${toTestIdSlug(tab.name)}`}
         data-tab-id={tab.id}
+        data-dirty={!!editor?.dirty}
+        aria-label={editor ? label + (editor.dirty ? ' · ' + locales.sql_file_unsaved : '') : undefined}
         onContextMenu={overlay ? undefined : handleContextMenu}
         onClick={overlay ? undefined : handleTabClick}
       >
@@ -119,8 +124,18 @@ export default function PanelTabItem({ tab, overlay = false }: { tab: TabType; o
               color='currentColor'
             />
           </PanelTabIconStyled>
-          <Tooltip title={label} placement={'bottom'}>
-            <PanelTabNameStyled component={'span'} variant='subtitle2'>
+          {editor?.file?.readOnly && <CustomIcon type='lock' size='xs' />}
+          {editor?.dirty && (
+            <span aria-hidden='true' data-testid='sql-dirty'>
+              ●
+            </span>
+          )}
+          <Tooltip title={editor?.file?.path ?? label} placement={'bottom'}>
+            <PanelTabNameStyled
+              component={'span'}
+              variant='subtitle2'
+              sx={{ fontStyle: editor && !editor.file ? 'italic' : 'normal' }}
+            >
               {label}
             </PanelTabNameStyled>
           </Tooltip>

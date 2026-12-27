@@ -299,7 +299,9 @@ export const createDataQuerySlice: StateCreator<
         }
 
         const res = answer;
-        if (res.query) {
+        // A result may contain just the executed selection. Never replace the SQL buffer with it.
+        const target = useTabStore.getState().tabs.find((item) => item.id === selectedTabId);
+        if (res.query && target?.mode !== TabMode.Query) {
           useTabStore.getState().updateQuery(res.query, selectedTabId);
         }
 

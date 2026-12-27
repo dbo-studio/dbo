@@ -5,7 +5,7 @@ import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useResponsiveSidebar, useShortcut } from '@/hooks';
 import { focusAssistant, useAiBridge } from '@/hooks/useAiBridge';
 import { useDesktopMenu } from '@/hooks/useDesktopMenu';
-import { useDesktopOpenFiles } from '@/hooks/useDesktopOpenFiles';
+import { useSqlFiles } from '@/hooks/useSqlFiles';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { useCommandPaletteStore } from '@/store/commandPalette/commandPalette.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
@@ -35,7 +35,7 @@ export default function Layout(): JSX.Element {
 
   useResponsiveSidebar();
   useDesktopMenu();
-  useDesktopOpenFiles();
+  useSqlFiles();
 
   useShortcut(shortcuts.openAssistant, () => {
     const selectedTab = useTabStore.getState().selectedTab();

@@ -11,7 +11,7 @@ import { useTabStore } from '@/store/tabStore/tab.store';
 import { useTreeStore } from '@/store/treeStore/tree.store';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { pickAndOpenSqlFile } from './useDesktopOpenFiles';
+import { pickAndOpenSqlFile } from './useSqlFiles';
 
 /**
  * Bridges native app-menu clicks to existing React/store actions.
