@@ -2,6 +2,7 @@ import { plotHeight } from '../BoardGrid';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { useCanReports } from '@/hooks/useFeaturePermissions';
 import { useSettingStore } from '@/store/settingStore/setting.store';
+import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import api from '@/api';
 import { cardFilters } from '../boardFilters';
 import type { ReportCardType, DashboardType, DashboardFilter } from '@/api/dashboard/types';
@@ -41,12 +42,15 @@ export default function BoardCard({
   refreshMs: number;
 }): JSX.Element {
   const theme = useTheme();
-  const canOpen = useCanReports();
+  const canOpen = useCanReports() && board.connectionId === card.question.connectionId;
   const openReport = (): void => {
     useTabStore.getState().addQuestionTab({ id: card.question.id, name: card.question.name });
     useSettingStore.getState().updateUI({ agentWorkspaceOpen: false });
   };
   const chartRef = useRef<HTMLDivElement>(null);
+  const sourceName = useConnectionStore(
+    (state) => state.connections?.find((c) => Number(c.id) === card.question.connectionId)?.name
+  );
   const setBoard = useSetBoard(board.connectionId);
   const { params, required } = cardFilters(card, definitions, filters);
   const missing = required.length ? required : missingParams(questionParams(card.question.sql), params);
@@ -155,6 +159,9 @@ export default function BoardCard({
           }}
         >
           {card.question.name}
+        </Typography>
+        <Typography variant='caption' color='textSubdued' data-testid='card-connection' noWrap>
+          {sourceName ?? card.question.connectionId}
         </Typography>
         {isFetching && <CircularProgress aria-label={locales.loading} size={12} />}
         {data && !editing && (

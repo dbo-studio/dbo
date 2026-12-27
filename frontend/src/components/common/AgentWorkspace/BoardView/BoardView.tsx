@@ -64,6 +64,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
         name: filter.name,
         type: filter.type,
         field: source?.param.field,
+        connectionId: question?.connectionId,
         scope: { database: question?.database, schema: question?.schema },
         required: filter.required
       };
@@ -230,7 +231,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
                 value={shown[param.name] ?? ''}
                 onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
                 onCommit={(value) => apply({ ...applied, [param.name]: value })}
-                connectionId={board.connectionId}
+                connectionId={param.connectionId ?? board.connectionId}
                 scope={param.scope}
               />
             ))}

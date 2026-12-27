@@ -60,6 +60,10 @@ func NewDashboardService(
 }
 
 func (s IDashboardServiceImpl) requireConnection(ctx context.Context, connectionID uint) error {
+	if connectionID == 0 {
+		return nil
+	}
+
 	if _, err := s.connectionRepo.Find(ctx, int32(connectionID)); err != nil {
 		return apperror.NotFound(apperror.ErrConnectionNotFound)
 	}
@@ -265,8 +269,12 @@ func (s IDashboardServiceImpl) Pin(ctx context.Context, id uint, req *dto.Dashbo
 			card.H = 2
 		}
 	} else {
+		if err := helper.RequirePermission(ctx, permission.BoardsReports); err != nil {
+			return nil, err
+		}
+
 		question, err := s.questionRepo.Find(ctx, req.QuestionID)
-		if err != nil || question.OwnerID != dashboard.OwnerID || question.ConnectionID != dashboard.ConnectionID {
+		if err != nil || question.OwnerID != dashboard.OwnerID || s.requireConnection(ctx, question.ConnectionID) != nil {
 			return nil, apperror.NotFound(errQuestionNotFound)
 		}
 

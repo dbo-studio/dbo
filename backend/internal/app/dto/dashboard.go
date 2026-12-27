@@ -100,7 +100,7 @@ func (req DashboardListRequest) Validate() error {
 
 func (req DashboardCreateRequest) Validate() error {
 	return validation.ValidateStruct(&req,
-		validation.Field(&req.ConnectionID, validation.Required, validation.Min(1)),
+		validation.Field(&req.ConnectionID, validation.Min(0)),
 		validation.Field(&req.Name, validation.Required, validation.Length(1, 255)),
 	)
 }

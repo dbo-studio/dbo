@@ -29,7 +29,7 @@ func (r DashboardRepoImpl) List(ctx context.Context, connectionID uint) ([]model
 		return nil, err
 	}
 
-	err = r.withCards(visible(r.db.WithContext(ctx), actor, roles)).Where("connection_id = ?", connectionID).
+	err = r.withCards(visible(r.db.WithContext(ctx), actor, roles)).Where("(connection_id = ? OR connection_id IS NULL)", connectionID).
 		Order("id").
 		Find(&dashboards).Error
 	if err != nil {
@@ -38,7 +38,7 @@ func (r DashboardRepoImpl) List(ctx context.Context, connectionID uint) ([]model
 
 	result := dashboards[:0]
 	for i := range dashboards {
-		if markBoard(&dashboards[i], actor, roles) {
+		if markBoard(r.db.WithContext(ctx), &dashboards[i], actor, roles) {
 			result = append(result, dashboards[i])
 		}
 	}
@@ -75,7 +75,12 @@ func (r DashboardRepoImpl) FindByName(ctx context.Context, connectionID uint, na
 func (r DashboardRepoImpl) Create(ctx context.Context, dashboard *model.Dashboard) error {
 	dashboard.OwnerID = helper.CtxOwnerID(ctx)
 
-	return r.db.WithContext(ctx).Create(dashboard).Error
+	db := r.db.WithContext(ctx)
+	if dashboard.ConnectionID == 0 {
+		db = db.Omit("ConnectionID")
+	}
+
+	return db.Create(dashboard).Error
 }
 
 func (r DashboardRepoImpl) Rename(ctx context.Context, dashboard *model.Dashboard) error {

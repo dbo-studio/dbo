@@ -72,7 +72,7 @@ func markReport(q *model.Question, actor string, roles map[uint]string) bool {
 	return !q.Shared || roles[q.CollectionID] != ""
 }
 
-func markBoard(b *model.Dashboard, actor string, roles map[uint]string) bool {
+func markBoard(db *gorm.DB, b *model.Dashboard, actor string, roles map[uint]string) bool {
 	b.Shared = b.OwnerID != actor
 
 	b.ReadOnly = b.Shared && roles[b.CollectionID] != "edit"
@@ -82,7 +82,22 @@ func markBoard(b *model.Dashboard, actor string, roles map[uint]string) bool {
 
 	for i := range b.Cards {
 		c := &b.Cards[i]
-		if c.QuestionID != 0 && !markReport(&c.Question, actor, roles) {
+		if c.QuestionID == 0 {
+			continue
+		}
+
+		sourceRoles := roles
+
+		if c.Question.ConnectionID != b.ConnectionID && b.Shared {
+			var err error
+
+			sourceRoles, err = collectionRoles(db, c.Question.ConnectionID, actor)
+			if err != nil {
+				return false
+			}
+		}
+
+		if !markReport(&c.Question, actor, sourceRoles) {
 			return false
 		}
 	}
@@ -127,7 +142,7 @@ func (r DashboardRepoImpl) Visible(ctx context.Context, id uint) (*model.Dashboa
 		return nil, err
 	}
 
-	if !markBoard(&b, actor, roles) {
+	if !markBoard(db, &b, actor, roles) {
 		return nil, gorm.ErrRecordNotFound
 	}
 

@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-// Dashboard is a named board of saved reports on one connection.
+// Dashboard is a named board of saved reports with an optional home connection.
 type Dashboard struct {
 	CollectionID  uint
 	ReadOnly      bool                    `gorm:"-"`
@@ -11,7 +11,7 @@ type Dashboard struct {
 	Filters       []DashboardFilter       `gorm:"serializer:json;type:text"`
 	ID            uint                    `gorm:"primaryKey,autoIncrement"`
 	OwnerID       string                  `gorm:"index;not null;default:''"`
-	ConnectionID  uint                    `gorm:"index;not null"`
+	ConnectionID  uint                    `gorm:"index"`
 	Name          string                  `gorm:"not null"`
 	Cards         []DashboardCard         `gorm:"foreignKey:DashboardID;constraint:OnDelete:CASCADE"`
 	Shares        []DashboardShare        `gorm:"foreignKey:DashboardID;constraint:OnDelete:CASCADE"`
