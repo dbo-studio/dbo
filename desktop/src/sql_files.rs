@@ -10,14 +10,18 @@ use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 use tempfile::NamedTempFile;
 
-const MAX_BYTES: u64 = 50 * 1024 * 1024;
-const BOM: &str = "\u{feff}";
+const MAX_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_RECENT: usize = 50;
+const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
+const BOM_LE: &[u8] = &[0xff, 0xfe];
+const BOM_BE: &[u8] = &[0xfe, 0xff];
 
 #[derive(Debug, Serialize, PartialEq)]
 pub enum FileError {
     ReadOnly,
     NotFound,
     Changed,
+    Exists,
     TooLarge,
     NotUtf8,
     InvalidPath,
@@ -49,6 +53,13 @@ pub enum Encoding {
     Utf8,
     #[serde(rename = "utf-8-bom")]
     Bom,
+    #[serde(rename = "utf-16le")]
+    Utf16Le,
+    #[serde(rename = "utf-16be")]
+    Utf16Be,
+    /// Decoded from a guessed legacy encoding, so it is never written back.
+    #[serde(rename = "other")]
+    Other,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Copy, Clone)]
@@ -67,8 +78,90 @@ pub struct SqlFile {
     #[serde(flatten)]
     stat: FileStat,
     encoding: Encoding,
+    /// Name of the guessed encoding when `encoding` is `Other`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detected: Option<&'static str>,
     eol: Eol,
     text: String,
+}
+
+/// Turns file bytes into text. Only encodings that can be written back unchanged are editable.
+fn decode(bytes: Vec<u8>) -> (String, Encoding, Option<&'static str>) {
+    if let Some(body) = bytes.strip_prefix(BOM) {
+        if let Ok(text) = std::str::from_utf8(body) {
+            return (text.to_owned(), Encoding::Bom, None);
+        }
+    }
+    for (mark, codec, encoding) in [
+        (BOM_LE, encoding_rs::UTF_16LE, Encoding::Utf16Le),
+        (BOM_BE, encoding_rs::UTF_16BE, Encoding::Utf16Be),
+    ] {
+        if let Some(body) = bytes.strip_prefix(mark) {
+            if let Some(text) = codec.decode_without_bom_handling_and_without_replacement(body) {
+                return (text.into_owned(), encoding, None);
+            }
+        }
+    }
+    let codec = match utf16_without_mark(&bytes) {
+        Some(codec) => codec,
+        None => match String::from_utf8(bytes) {
+            Ok(text) => return (text, Encoding::Utf8, None),
+            Err(e) => {
+                let bytes = e.into_bytes();
+                let mut detector =
+                    chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
+                detector.feed(&bytes, true);
+                let codec = detector.guess(None, chardetng::Utf8Detection::Deny);
+                return guessed(codec, &bytes);
+            }
+        },
+    };
+    guessed(codec, &bytes)
+}
+
+fn guessed(
+    codec: &'static encoding_rs::Encoding,
+    bytes: &[u8],
+) -> (String, Encoding, Option<&'static str>) {
+    let (text, _) = codec.decode_without_bom_handling(bytes);
+    (text.into_owned(), Encoding::Other, Some(codec.name()))
+}
+
+/// UTF-16 saved without a mark is valid UTF-8 full of NULs: Latin text has one in every other byte.
+fn utf16_without_mark(bytes: &[u8]) -> Option<&'static encoding_rs::Encoding> {
+    let sample = &bytes[..bytes.len().min(4096)];
+    let nuls = |offset: usize| {
+        sample
+            .iter()
+            .skip(offset)
+            .step_by(2)
+            .filter(|b| **b == 0)
+            .count()
+    };
+    let many = sample.len() / 5;
+    if many == 0 {
+        return None;
+    }
+    match (nuls(0) > many, nuls(1) > many) {
+        (false, true) => Some(encoding_rs::UTF_16LE),
+        (true, false) => Some(encoding_rs::UTF_16BE),
+        _ => None,
+    }
+}
+
+fn encode(text: &str, encoding: Encoding) -> Result<Vec<u8>, FileError> {
+    let units = |mark: &[u8], bytes: fn(u16) -> [u8; 2]| {
+        let mut data = mark.to_vec();
+        data.extend(text.encode_utf16().flat_map(bytes));
+        data
+    };
+    Ok(match encoding {
+        Encoding::Utf8 => text.as_bytes().to_vec(),
+        Encoding::Bom => [BOM, text.as_bytes()].concat(),
+        Encoding::Utf16Le => units(BOM_LE, u16::to_le_bytes),
+        Encoding::Utf16Be => units(BOM_BE, u16::to_be_bytes),
+        Encoding::Other => return Err(FileError::NotUtf8),
+    })
 }
 
 /// The SQL files among launch arguments. A terminal passes them relative to the folder it was in.
@@ -86,7 +179,7 @@ pub fn is_sql_file(path: &str) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
 }
 
-fn sql_path(path: &Path) -> Result<PathBuf, FileError> {
+pub(crate) fn sql_path(path: &Path) -> Result<PathBuf, FileError> {
     if !path.is_absolute() || !path.to_str().is_some_and(is_sql_file) {
         return Err(FileError::InvalidPath);
     }
@@ -128,26 +221,14 @@ fn metadata(path: &Path) -> Result<FileStat, FileError> {
 
 fn read(path: &Path) -> Result<SqlFile, FileError> {
     let stat = metadata(path)?;
-    let mut text = String::new();
+    let mut bytes = Vec::new();
     File::open(path)?
         .take(MAX_BYTES + 1)
-        .read_to_string(&mut text)
-        .map_err(|err| {
-            if err.kind() == io::ErrorKind::InvalidData {
-                FileError::NotUtf8
-            } else {
-                err.into()
-            }
-        })?;
-    if text.len() as u64 > MAX_BYTES {
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_BYTES {
         return Err(FileError::TooLarge);
     }
-    let encoding = if text.starts_with(BOM) {
-        text.drain(..BOM.len());
-        Encoding::Bom
-    } else {
-        Encoding::Utf8
-    };
+    let (text, encoding, detected) = decode(bytes);
     let eol = if text.contains("\r\n") {
         Eol::Crlf
     } else if text.contains('\r') {
@@ -161,6 +242,7 @@ fn read(path: &Path) -> Result<SqlFile, FileError> {
     Ok(SqlFile {
         stat,
         encoding,
+        detected,
         eol,
         text,
     })
@@ -229,68 +311,148 @@ fn write(
         .or_else(|| previous.as_ref().map(|v| v.eol))
         .unwrap_or(Eol::Lf);
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-    let mut data = match eol {
+    let text = match eol {
         Eol::Lf => normalized,
         Eol::Crlf => normalized.replace('\n', "\r\n"),
         Eol::Cr => normalized.replace('\n', "\r"),
     };
-    if encoding == Encoding::Bom {
-        data.insert_str(0, BOM)
-    }
+    let data = encode(&text, encoding)?;
     if data.len() as u64 > MAX_BYTES {
         return Err(FileError::TooLarge);
     }
-    atomic_write(path, data.as_bytes(), || check(path, expected, force))?;
+    atomic_write(path, &data, || check(path, expected, force))?;
     metadata(path)
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct RecentFile {
+    pub path: PathBuf,
+    pub pinned: bool,
+}
+
+fn load_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
+    fs::read(path)
+        .ok()
+        .and_then(|data| serde_json::from_slice(&data).ok())
+        .unwrap_or_default()
+}
+
+fn store_json(path: &Path, value: &impl Serialize) {
+    if let (Ok(data), Some(dir)) = (serde_json::to_vec(value), path.parent()) {
+        let _ = fs::create_dir_all(dir);
+        let _ = atomic_write(path, &data, || {
+            Ok(fs::metadata(path).ok().map(|v| v.permissions()))
+        });
+    }
 }
 
 // The webview cannot register arbitrary paths. Only native dialogs, drops and
 // launch events add grants. Retain them across launches for restored tabs.
+// Recent files are a separate list, so clearing it never cuts off an open tab.
 pub struct SqlFiles {
-    recent: Mutex<Vec<PathBuf>>,
-    data: PathBuf,
+    grants: Mutex<Vec<PathBuf>>,
+    recent: Mutex<Vec<RecentFile>>,
+    pub(crate) roots: Mutex<Vec<PathBuf>>,
+    dir: PathBuf,
     writes: Mutex<()>,
 }
 
 impl SqlFiles {
     pub fn load(dir: PathBuf) -> Self {
-        let data = dir.join("sql-paths.json");
-        let recent = fs::read(&data)
-            .ok()
-            .and_then(|data| serde_json::from_slice(&data).ok())
-            .unwrap_or_default();
         Self {
-            recent: Mutex::new(recent),
-            data,
+            grants: Mutex::new(load_json(&dir.join("sql-paths.json"))),
+            recent: Mutex::new(load_json(&dir.join("recent_files.json"))),
+            roots: Mutex::new(load_json(&dir.join("script_folders.json"))),
+            dir,
             writes: Mutex::new(()),
         }
     }
 
     pub fn authorize(&self, paths: impl IntoIterator<Item = PathBuf>) {
-        if let Ok(mut recent) = self.recent.lock() {
+        if let Ok(mut grants) = self.grants.lock() {
             for path in paths {
                 if let Ok(checked) = sql_path(&path) {
-                    recent.retain(|entry| entry != &checked);
-                    recent.insert(0, checked);
+                    grants.retain(|entry| entry != &checked);
+                    grants.insert(0, checked);
                 }
             }
-            if let Ok(data) = serde_json::to_vec(&*recent) {
-                let _ = fs::create_dir_all(self.data.parent().unwrap());
-                let _ = atomic_write(&self.data, &data, || {
-                    Ok(fs::metadata(&self.data).ok().map(|v| v.permissions()))
-                });
-            }
+            store_json(&self.dir.join("sql-paths.json"), &*grants);
         }
     }
 
-    fn approved(&self, path: &str) -> Result<PathBuf, FileError> {
+    pub(crate) fn update_roots(&self, change: impl FnOnce(&mut Vec<PathBuf>)) -> Vec<PathBuf> {
+        let Ok(mut roots) = self.roots.lock() else {
+            return vec![];
+        };
+        change(&mut roots);
+        store_json(&self.dir.join("script_folders.json"), &*roots);
+        roots.clone()
+    }
+
+    fn update_recent(&self, change: impl FnOnce(&mut Vec<RecentFile>)) {
+        if let Ok(mut recent) = self.recent.lock() {
+            change(&mut recent);
+            store_json(&self.dir.join("recent_files.json"), &*recent);
+        }
+    }
+
+    /// Pinned files first, then the most recently used.
+    pub fn recent(&self) -> Vec<RecentFile> {
+        let mut list = self.recent.lock().map(|v| v.clone()).unwrap_or_default();
+        list.sort_by_key(|entry| !entry.pinned);
+        list
+    }
+
+    fn remember(&self, path: PathBuf) {
+        // Keeps the file open to its tab after its scripts folder is removed from the panel.
+        self.authorize([path.clone()]);
+        self.update_recent(|recent| {
+            let pinned = recent.iter().any(|v| v.path == path && v.pinned);
+            recent.retain(|v| v.path != path);
+            recent.insert(0, RecentFile { path, pinned });
+            while recent.len() > MAX_RECENT {
+                let last = recent.iter().rposition(|v| !v.pinned);
+                recent.remove(last.unwrap_or(MAX_RECENT));
+            }
+        });
+    }
+
+    /// A renamed file keeps its access and its place among the recent files.
+    pub(crate) fn renamed(&self, from: &Path, to: &Path) {
+        if self
+            .grants
+            .lock()
+            .is_ok_and(|v| v.iter().any(|p| p == from))
+        {
+            self.authorize([to.to_owned()]);
+        }
+        self.update_recent(|recent| {
+            for entry in recent.iter_mut().filter(|v| v.path == from) {
+                entry.path = to.to_owned();
+            }
+        });
+    }
+
+    /// The canonical path, when it is inside a folder the user added. Symlinks that leave it are refused.
+    pub(crate) fn in_roots(&self, path: &Path) -> Result<PathBuf, FileError> {
+        let target = path.canonicalize()?;
+        let roots = self.roots.lock().map_err(|_| FileError::Io)?;
+        if roots.iter().any(|root| target.starts_with(root)) {
+            Ok(target)
+        } else {
+            Err(FileError::InvalidPath)
+        }
+    }
+
+    pub(crate) fn approved(&self, path: &str) -> Result<PathBuf, FileError> {
         let target = sql_path(Path::new(path))?;
-        if !self
-            .recent
+        let granted = self
+            .grants
             .lock()
             .map_err(|_| FileError::Io)?
-            .contains(&target)
-        {
+            .contains(&target);
+        let roots = self.roots.lock().map_err(|_| FileError::Io)?;
+        if !granted && !roots.iter().any(|root| target.starts_with(root)) {
             return Err(FileError::InvalidPath);
         }
         Ok(target)
@@ -379,7 +541,7 @@ pub async fn choose_sql_destination(
         .add_filter("SQL", &["sql"])
         .set_file_name(filename);
     if let Some(dir) = files
-        .recent
+        .grants
         .lock()
         .map_err(|_| FileError::Io)?
         .first()
@@ -400,12 +562,47 @@ pub async fn choose_sql_destination(
 }
 
 #[tauri::command]
-pub fn recent_sql_files(files: State<'_, std::sync::Arc<SqlFiles>>) -> Vec<PathBuf> {
-    files
-        .recent
-        .lock()
-        .map(|recent| recent.iter().take(20).cloned().collect())
-        .unwrap_or_default()
+pub fn recent_sql_files(files: State<'_, std::sync::Arc<SqlFiles>>) -> Vec<RecentFile> {
+    files.recent()
+}
+
+/// Puts an opened or saved file at the top of the recent files.
+#[tauri::command]
+pub async fn remember_sql_file(
+    app: AppHandle,
+    files: State<'_, std::sync::Arc<SqlFiles>>,
+    path: String,
+) -> Result<(), FileError> {
+    files.remember(files.approved(&path)?);
+    crate::menu::refresh_recent(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn pin_recent_sql_file(
+    app: AppHandle,
+    files: State<'_, std::sync::Arc<SqlFiles>>,
+    path: PathBuf,
+    pinned: bool,
+) -> Result<Vec<RecentFile>, FileError> {
+    files.update_recent(|recent| {
+        for entry in recent.iter_mut().filter(|v| v.path == path) {
+            entry.pinned = pinned;
+        }
+    });
+    crate::menu::refresh_recent(&app);
+    Ok(files.recent())
+}
+
+/// Clears the list but keeps pinned files.
+#[tauri::command]
+pub async fn clear_recent_sql_files(
+    app: AppHandle,
+    files: State<'_, std::sync::Arc<SqlFiles>>,
+) -> Result<Vec<RecentFile>, FileError> {
+    files.update_recent(|recent| recent.retain(|v| v.pinned));
+    crate::menu::refresh_recent(&app);
+    Ok(files.recent())
 }
 
 #[cfg(test)]
@@ -487,7 +684,9 @@ mod tests {
         let path = dir.path().join("sample.sql");
         assert_eq!(read(&path).err(), Some(FileError::NotFound));
         fs::write(&path, [0xff]).unwrap();
-        assert_eq!(read(&path).err(), Some(FileError::NotUtf8));
+        assert_eq!(read(&path).unwrap().encoding, Encoding::Other);
+        let legacy = write(&path, "x", None, true, Some(Encoding::Other), None);
+        assert_eq!(legacy.err(), Some(FileError::NotUtf8));
         let mode = fs::metadata(&path).unwrap().permissions();
         let mut locked = mode.clone();
         locked.set_readonly(true);
@@ -509,6 +708,75 @@ mod tests {
             sql_path(&path.with_extension("txt")).err(),
             Some(FileError::InvalidPath)
         );
+    }
+
+    #[test]
+    fn utf16_is_saved_back_in_its_own_encoding_and_line_endings() {
+        let dir = tempdir().unwrap();
+        for (encoding, bytes) in [
+            (Encoding::Utf16Le, u16::to_le_bytes as fn(u16) -> [u8; 2]),
+            (Encoding::Utf16Be, u16::to_be_bytes),
+        ] {
+            let raw = |text: &str| -> Vec<u8> { text.encode_utf16().flat_map(bytes).collect() };
+            let path = dir.path().join("wide.sql");
+            fs::write(&path, raw("\u{feff}select 'سلام 😀';\r\n")).unwrap();
+            let file = read(&path).unwrap();
+            assert_eq!((file.encoding, file.eol), (encoding, Eol::Crlf));
+            assert_eq!(file.text, "select 'سلام 😀';\r\n");
+            let time = Some(file.stat.mtime_ms);
+            write(
+                &path,
+                "select 'é';\n",
+                time,
+                false,
+                Some(encoding),
+                Some(file.eol),
+            )
+            .unwrap();
+            assert_eq!(fs::read(&path).unwrap(), raw("\u{feff}select 'é';\r\n"));
+
+            // Without the mark it is only a guess, so it opens read-only.
+            fs::write(&path, raw("select 1 from table_name;")).unwrap();
+            let file = read(&path).unwrap();
+            assert_eq!(file.encoding, Encoding::Other);
+            assert_eq!(file.text, "select 1 from table_name;");
+        }
+    }
+
+    #[test]
+    fn a_legacy_encoding_is_guessed() {
+        let (bytes, ..) = encoding_rs::WINDOWS_1256.encode("-- گزارش فروش ماهانه مشتریان شرکت");
+        let (text, encoding, detected) = decode(bytes.into_owned());
+        assert_eq!(
+            (encoding, detected),
+            (Encoding::Other, Some("windows-1256"))
+        );
+        assert!(text.contains("گزارش"));
+    }
+
+    #[test]
+    fn recent_files_are_unique_capped_and_keep_pins_and_grants() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let files = SqlFiles::load(root.join("data"));
+        for i in 0..60 {
+            let path = root.join(format!("{i}.sql"));
+            fs::write(&path, "").unwrap();
+            files.remember(path);
+            if i == 0 {
+                files.update_recent(|v| v[0].pinned = true);
+            }
+        }
+        files.remember(root.join("30.sql"));
+        let recent = SqlFiles::load(root.join("data")).recent();
+        assert_eq!(recent.len(), MAX_RECENT);
+        assert_eq!(recent[0].path, root.join("0.sql"));
+        assert_eq!(recent[1].path, root.join("30.sql"));
+        files.update_recent(|v| v.retain(|v| v.pinned));
+        assert_eq!(files.recent().len(), 1);
+        assert!(files
+            .approved(root.join("59.sql").to_str().unwrap())
+            .is_ok());
     }
 
     #[cfg(unix)]

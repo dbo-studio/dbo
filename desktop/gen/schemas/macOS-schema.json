@@ -2379,6 +2379,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Browse and manage SQL files inside folders the user added with the native folder picker.",
+          "type": "string",
+          "const": "allow-script-folders",
+          "markdownDescription": "Browse and manage SQL files inside folders the user added with the native folder picker."
+        },
+        {
           "description": "Control the existing local desktop shell.",
           "type": "string",
           "const": "allow-shell-controls",
