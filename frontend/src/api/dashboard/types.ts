@@ -98,7 +98,10 @@ export type SubscriptionKind = 'email' | 'webhook';
 export type SubscriptionFrequency = 'hourly' | 'daily' | 'weekly';
 
 /** A schedule that sends a board's snapshot by email or to a webhook. */
+export type ReportAlert = { cardId: number; operator: string; column: string; threshold: number; cooldown: number };
 export type SubscriptionType = {
+  alert?: ReportAlert;
+  lastFiredAt?: string;
   id: number;
   kind: SubscriptionKind;
   target: string;
@@ -112,7 +115,7 @@ export type SubscriptionType = {
   enabled: boolean;
   nextRunAt: string;
   lastRunAt: string | null;
-  lastStatus: '' | 'ok' | 'failed';
+  lastStatus: '' | 'ok' | 'failed' | 'skipped';
   lastError: string;
   consecutiveFailures: number;
 };
@@ -124,6 +127,7 @@ export type SubscriptionListType = {
 };
 
 export type SubscriptionRequestType = {
+  alert?: ReportAlert;
   kind: SubscriptionKind;
   target: string;
   /** Webhook signing secret: absent keeps it, empty removes it. */
@@ -140,7 +144,7 @@ export type SubscriptionRunType = {
   id: number;
   startedAt: string;
   finishedAt: string;
-  status: 'ok' | 'failed';
+  status: 'ok' | 'failed' | 'skipped';
   error: string;
   reports: number;
   manual: boolean;

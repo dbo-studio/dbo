@@ -21,6 +21,7 @@ export default function Row({ boardId, sub }: { boardId: number; sub: Subscripti
     onSuccess: async (run) => {
       await refresh();
       if (run.status === 'ok') toast.success(locales.schedule_sent);
+      else if (run.status === 'skipped') toast.info('Condition not met or cooling down');
       else toast.error(run.error);
     },
     onError: failed
@@ -30,6 +31,7 @@ export default function Row({ boardId, sub }: { boardId: number; sub: Subscripti
       api.dashboard.updateSubscription(boardId, sub.id, {
         kind: sub.kind,
         target: sub.target,
+        alert: sub.alert,
         frequency: sub.frequency,
         hour: sub.hour,
         minute: sub.minute,
@@ -59,6 +61,7 @@ export default function Row({ boardId, sub }: { boardId: number; sub: Subscripti
       <ScheduleRowHeadStyled>
         <Chip label={sub.kind === 'email' ? locales.schedule_email : locales.schedule_webhook} />
         <Typography variant='body2' noWrap sx={{ flex: 1, minWidth: 120 }}>
+          {sub.alert && 'Alert · '}
           {sub.target}
         </Typography>
         <Chip

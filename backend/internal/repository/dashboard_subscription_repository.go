@@ -76,7 +76,7 @@ func (r DashboardSubscriptionRepoImpl) SetNextRun(ctx context.Context, id uint, 
 
 func (r DashboardSubscriptionRepoImpl) SaveResult(ctx context.Context, sub *model.DashboardSubscription) error {
 	return r.db.WithContext(ctx).Model(sub).
-		Select("last_run_at", "last_status", "last_error", "consecutive_failures", "enabled").
+		Select("last_fired_at", "last_run_at", "last_status", "last_error", "consecutive_failures", "enabled").
 		Updates(sub).Error
 }
 
