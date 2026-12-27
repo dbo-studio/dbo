@@ -10,7 +10,9 @@ import FieldInput from '@/components/base/FieldInput/FieldInput';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import CodeEditor from '@/components/base/CodeEditor/CodeEditor';
 import SqlEditor from '@/components/base/SqlEditor/SqlEditor';
-import { isNoSQLType } from '@/core/db/connectionAliases';
+import VisualQuery from './VisualQuery';
+import type { BuiltReport } from './compileReport';
+import { connectionDriver, isNoSQLType } from '@/core/db/connectionAliases';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import ChartView from '@/components/common/ChartView/ChartView';
@@ -18,7 +20,7 @@ import type { ChartReport } from '@/components/common/AiChatPanel/utils/chartRep
 import { useSaveReport } from '@/components/common/AiChatPanel/hooks/useSaveReport';
 import PinReportButton from '../PinReportButton/PinReportButton';
 import ParamInput from '../ParamInput/ParamInput';
-import { CHART_TYPES, numericColumns, questionParams } from '@/core/charts/chartSpec';
+import { autoChart, CHART_TYPES, numericColumns, questionParams } from '@/core/charts/chartSpec';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
@@ -43,7 +45,11 @@ export default function ReportEditor({
   const can = useCan();
   const connectionId = useConnectionStore((state) => state.currentConnectionId);
   // A MongoDB or Redis report is a JSON pipeline or command: no SQL editor. Its {{filters}} still take values.
-  const noSql = isNoSQLType(useCurrentConnection()?.type);
+  const engine = useCurrentConnection()?.type;
+  const dialect = connectionDriver(engine);
+  const noSql = isNoSQLType(engine);
+  const [building, setBuilding] = useState(false);
+
   const [edited, setEdited] = useState<ChartReport>(report);
   const [height, setHeight] = useState(() =>
     Math.min(480, Math.max(50, Number(localStorage.getItem(HEIGHT_KEY)) || 160))
@@ -57,6 +63,7 @@ export default function ReportEditor({
   const [shownId, setShownId] = useState(report.id);
   if (shownId !== report.id) {
     setElapsed(undefined);
+    setBuilding(false);
     setShownId(report.id);
     setEdited(report);
     setSql(report.sql);
@@ -83,21 +90,28 @@ export default function ReportEditor({
     isPending,
     error
   } = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (built?: BuiltReport) => {
+      const query = built ?? { sql, params };
       const { database, schema } = scope ?? useAiStore.getState().context;
       runControllerRef.current = new AbortController();
       const start = performance.now();
       const result = await api.question.previewQuestion(
-        { connectionId: Number(connectionId), sql, params, database, schema },
+        { connectionId: Number(connectionId), ...query, database, schema },
         runControllerRef.current.signal
       );
-      return { result, duration: Math.round(performance.now() - start), id: report.id };
+      return { result, built, query, duration: Math.round(performance.now() - start), id: report.id };
     },
-    onSuccess: ({ result, duration, id }) => {
+    onSuccess: ({ result, duration, id, built, query }) => {
       if (id !== report.id) return;
       setElapsed(duration);
       const columns = result.columns?.map((column) => column.name) ?? Object.keys(result.rows[0] ?? {});
-      setEdited((current) => ({ ...current, sql, rows: result.rows, columns }));
+      setEdited((current) => ({
+        ...current,
+        sql: query.sql,
+        rows: result.rows,
+        columns,
+        spec: built ? autoChart(result.rows, columns) : current.spec
+      }));
     }
   });
 
@@ -170,6 +184,11 @@ export default function ReportEditor({
           />
         </Box>
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          {!!dialect && !noSql && (
+            <Button data-testid='report-build' disabled={isPending} onClick={() => setBuilding(true)}>
+              {locales.report_visual}
+            </Button>
+          )}
           <Button
             variant='contained'
             disabled={isPending || !sql.trim()}
@@ -201,6 +220,25 @@ export default function ReportEditor({
           )}
         </Stack>
       </ToolbarStyled>
+      {building && !!connectionId && dialect && dialect !== 'redis' && dialect !== 'mongodb' && (
+        <VisualQuery
+          engine={dialect}
+          connectionId={Number(connectionId)}
+          database={database}
+          schema={schema}
+          meta={autocomplete ?? EMPTY_AUTOCOMPLETE}
+          onClose={() => setBuilding(false)}
+          onApply={(built) => {
+            setSql(built.sql);
+            setParams(built.params);
+            setEdited((current) => ({ ...current, sql: built.sql, params: built.params, rows: [], columns: [] }));
+            setElapsed(undefined);
+            setView('chart');
+            setBuilding(false);
+            run(built);
+          }}
+        />
+      )}
       <ResizableYBox
         direction='ttb'
         height={height}
