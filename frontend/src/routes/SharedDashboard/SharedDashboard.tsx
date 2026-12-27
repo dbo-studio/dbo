@@ -105,7 +105,8 @@ export default function SharedDashboard({ token }: { token: string }): JSX.Eleme
               onChange={(value) => setDraft((current) => ({ ...current, [filter.name]: value }))}
               onCommit={(value) => apply({ ...applied, [filter.name]: value })}
               connectionId={0}
-              lookup={false}
+              lookup={!!filter.lookup}
+              publicValues={filter.lookup ? { token, password } : undefined}
             />
           ))}
         </Stack>

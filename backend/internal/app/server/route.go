@@ -241,6 +241,7 @@ func (r *Server) routing() {
 			return c.IP() + c.Path()
 		},
 	}))
+	public.Post("/dashboards/:token/values", r.handlers.DashboardShare.Values)
 	public.Post("/dashboards/:token", r.handlers.DashboardShare.View)
 
 	api.Get("/subscriptions/smtp", r.handlers.DashboardSubscription.GetSMTP)

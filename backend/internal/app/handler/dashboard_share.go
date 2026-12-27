@@ -91,3 +91,17 @@ func (h DashboardShareHandler) View(c fiber.Ctx) error {
 
 	return h.send(c, view, err)
 }
+
+func (h DashboardShareHandler) Values(c fiber.Ctx) error {
+	var req struct {
+		Password string `json:"password"`
+		Name     string `json:"name"`
+	}
+	if err := c.Bind().Body(&req); err != nil {
+		return h.send(c, nil, apperror.BadRequest(err))
+	}
+
+	values, err := h.shareService.Values(c, c.Params("token"), req.Password, req.Name, c.IP())
+
+	return h.send(c, values, err)
+}

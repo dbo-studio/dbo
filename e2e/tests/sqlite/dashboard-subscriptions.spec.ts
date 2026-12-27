@@ -68,7 +68,7 @@ test.describe("Dashboard subscriptions", () => {
                   connectionId,
                   name,
                   sql,
-                  chart: { type: "table", y: [] },
+                  chart: { type: "bar", x: "label", y: ["v"] },
                 },
               })
             ).json()
@@ -187,7 +187,9 @@ test.describe("Dashboard subscriptions", () => {
           expect(mail.raw).toContain("Subject:");
 
           const files = attachments(mail.raw);
-          expect(Object.keys(files)).toHaveLength(1);
+          expect(Object.keys(files)).toHaveLength(2);
+          expect(mail.raw).toContain("image/png");
+          expect(Object.values(files)[1]).toContain("PNG");
           const [name, csv] = Object.entries(files)[0];
           expect(name).toMatch(/^Totals_.*\.csv$/);
           // A comma stays inside its quotes; a cell that looks like a formula is kept as text.
@@ -229,11 +231,13 @@ test.describe("Dashboard subscriptions", () => {
             dashboard: { name: string };
             cards: Array<{
               name: string;
+              pngBase64?: string;
               rows?: Array<Record<string, unknown>>;
               error?: string;
             }>;
           };
           expect(payload.dashboard.name).toBe(boardName);
+          expect(payload.cards[0].pngBase64).toMatch(/^iVBORw0KGgo/);
           expect(payload.cards[0].rows).toEqual([
             { label: "a,b", v: 7 },
             { label: "=SUM(1)", v: 8 },
@@ -393,6 +397,16 @@ test.describe("Dashboard subscriptions", () => {
           }
           expect(webhook.hooks).toHaveLength(before + 1);
           expect(JSON.parse(webhook.hooks[before].body).cards).toHaveLength(1);
+          const inbox = (
+            await (await page.request.get("/api/notifications")).json()
+          ).data.items;
+          expect(
+            inbox.filter(
+              (item: { kind: string; body: string }) =>
+                item.kind === "report_alert" &&
+                item.body.includes("Dashboard " + board + " "),
+            ),
+          ).toHaveLength(1);
         });
         await test.step("Deleting the dashboard removes its schedules", async () => {
           await page.request.delete(`/api/dashboards/${board}`);

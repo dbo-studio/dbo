@@ -9,6 +9,9 @@ import (
 
 type (
 	DashboardShareCreateRequest struct {
+		AllowValues bool              `json:"allowValues"`
+		Embed       bool              `json:"embed"`
+		Locked      map[string]string `json:"locked"`
 		// ExpiresAt is empty for a link that never expires.
 		ExpiresAt *time.Time `json:"expiresAt"`
 		// Password is empty for a link anyone can open.
@@ -38,6 +41,7 @@ type (
 	}
 
 	DashboardShareResponse struct {
+		AllowValues  bool       `json:"allowValues"`
 		ID           uint       `json:"id"`
 		CreatedAt    time.Time  `json:"createdAt"`
 		ExpiresAt    *time.Time `json:"expiresAt"`
@@ -86,6 +90,7 @@ type (
 
 	// PublicFilter is a filter a viewer may set: its name and type, and the value the page starts from.
 	PublicFilter struct {
+		Lookup   bool   `json:"lookup,omitempty"`
 		TabID    string `json:"tabId,omitempty"`
 		Required bool   `json:"required,omitempty"`
 		Name     string `json:"name"`

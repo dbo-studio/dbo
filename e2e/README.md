@@ -102,7 +102,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Security account password | `shared/auth-security-settings.spec.ts`      | `npm run test:auth`: change login password from Settings → Security |
 | TOTP 2FA                 | `shared/auth-totp.spec.ts`                    | `npm run test:auth`: enable TOTP, login with OTP, admin disable 2FA |
 | Administration users     | `shared/auth-admin-users.spec.ts`             | `npm run test:auth`: users table + permissions toggles, 2FA column, create member, reset password dialog (Enter submit), disable, share connections |
-| Shared connections       | `shared/auth-shared-connections.spec.ts`      | `npm run test:auth`: two users share catalog (sqlite) + admin shares table; member sees the connection in the same list (no Personal/Shared groups); member sees AI settings but not Administration; per-user AI providers; password vault modes when sample Postgres is reachable; per-user saved/history/chats + instance-admin APIs; theme persist scoped by user |
+| Shared connections       | `shared/auth-shared-connections.spec.ts`      | `npm run test:auth`: two users share catalog (sqlite) + admin shares table; member sees the connection in the same list (no Personal/Shared groups); member sees AI settings but not Administration; per-user AI providers; password vault modes when sample Postgres is reachable; per-user saved/history/chats + instance-admin APIs; theme persist scoped by user  · collection grants, per-user overrides and denial |
 | Crash screen             | `shared/crash-screen.spec.ts`                 | render crash UI; Reload clears local persist, keeps connections |
 | Onboarding               | `shared/onboarding.spec.ts`                   | SQL and NoSQL logos load on welcome; skip/connect account, privacy, theme, reopen tour |
 | Connections              | `shared\|mysql\|sqlite/connections.spec.ts`   | create/edit/dup/reorder/refresh/menu/ping via shared suite |
@@ -178,7 +178,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Visual query builder | `sqlite/report-builder.spec.ts` | Choose a view, follow foreign keys, bind filters, group dates by month, summarize, order, limit and reopen saved SQL. |
 | Dashboard clicks | `sqlite/dashboard-clicks.spec.ts` | Configure a bar and table to filter another card, reopen saved drill-through and reject nonexistent targets. |
 | Boards sidebar           | `sqlite/boards-sidebar.spec.ts`               | Boards tab: new/rename/duplicate/delete dashboard, new/save/delete report, `{{filters}}`, CSV/PNG/JSON export + import |
-| Dashboard share / schedule | `sqlite/dashboard-share.spec.ts`, `sqlite/dashboard-subscriptions.spec.ts`, `*/dashboard-sharing.spec.ts` | UI share modal + API share/webhook suite (`defineDashboardSharingTests`) |
+| Dashboard share / schedule | `sqlite/dashboard-share.spec.ts`, `sqlite/dashboard-subscriptions.spec.ts`, `*/dashboard-sharing.spec.ts` | UI share modal + API share/webhook suite (`defineDashboardSharingTests`)  · authorized public field values, signed embeds, PNG attachments and webhook snapshots, report alert history and cooldown |
 | Background jobs | `*/background-jobs.spec.ts`, `sqlite/background-queries.spec.ts` | Slow query → job, cancel, export isolation |
 | Database diagram (ERD)   | `shared/database-diagram.spec.ts`             | PG/MySQL/SQLite: open ERD, FK edges, related highlight, PNG export, Source DBML |
 

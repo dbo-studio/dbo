@@ -29,6 +29,7 @@ type ParamInputProps = {
   scope?: { database?: string; schema?: string };
   /** Fetch a field filter's values for a dropdown. Off where there is no session to ask with. */
   lookup?: boolean;
+  publicValues?: { token: string; password: string };
 };
 
 /** One {{filter}} of a report, drawn for its type: text, number, date, true/false, a low..high range, or a column's values. */
@@ -39,13 +40,20 @@ export default function ParamInput({
   onCommit,
   connectionId,
   scope,
+  publicValues,
   lookup = true
 }: ParamInputProps): JSX.Element {
   const testId = `param-${param.name}`;
   const { data: fieldValues } = useQuery({
-    queryKey: ['question-field-values', connectionId, scope, param.field],
-    queryFn: () => api.question.getFieldValues({ connectionId, field: param.field as string, ...scope }),
-    enabled: lookup && param.type === 'field' && !!param.field
+    queryKey: publicValues
+      ? ['shared-values', publicValues.token, param.name]
+      : ['question-field-values', connectionId, scope, param.field],
+    gcTime: publicValues ? 0 : undefined,
+    queryFn: () =>
+      publicValues
+        ? api.dashboard.sharedValues(publicValues.token, publicValues.password, param.name)
+        : api.question.getFieldValues({ connectionId, field: param.field as string, ...scope }),
+    enabled: lookup && param.type === 'field' && (!!publicValues || !!param.field)
   });
 
   const pick = (options: SelectInputOption[], emptylabel: string): JSX.Element => (

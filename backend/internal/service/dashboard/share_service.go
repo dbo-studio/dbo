@@ -47,6 +47,7 @@ var (
 )
 
 type IShareService interface {
+	Values(ctx context.Context, token, password, name, ip string) ([]string, error)
 	List(ctx context.Context, dashboardID uint) (*dto.DashboardShareListResponse, error)
 	// Create makes a link; the response carries the token, the only time it is shown.
 	Create(ctx context.Context, dashboardID uint, req *dto.DashboardShareCreateRequest) (*dto.DashboardShareResponse, error)
@@ -70,6 +71,7 @@ type IShareServiceImpl struct {
 	shareRepo       repository.IDashboardShareRepo
 	dashboardRepo   repository.IDashboardRepo
 	questionService serviceQuestion.IQuestionService
+	signingKey      []byte
 	cfg             *config.Config
 	logger          logger.Logger
 
@@ -82,10 +84,11 @@ func NewShareService(
 	dashboardRepo repository.IDashboardRepo,
 	questionService serviceQuestion.IQuestionService,
 	cfg *config.Config,
+	cipherKey []byte,
 	logger logger.Logger,
 ) IShareService {
 	return &IShareServiceImpl{
-		shareRepo:       shareRepo,
+		signingKey: embedKey(cipherKey), shareRepo: shareRepo,
 		dashboardRepo:   dashboardRepo,
 		questionService: questionService,
 		cfg:             cfg,
@@ -106,12 +109,12 @@ func hashToken(token string) string {
 
 func toShareResponse(share *model.DashboardShare) dto.DashboardShareResponse {
 	return dto.DashboardShareResponse{
-		ID:           share.ID,
-		CreatedAt:    lo.FromPtr(share.CreatedAt),
-		ExpiresAt:    share.ExpiresAt,
-		Revoked:      share.RevokedAt != nil,
-		HasPassword:  share.PasswordHash != "",
-		AllowFilters: share.AllowFilters,
+		ID:          share.ID,
+		CreatedAt:   lo.FromPtr(share.CreatedAt),
+		ExpiresAt:   share.ExpiresAt,
+		Revoked:     share.RevokedAt != nil,
+		HasPassword: share.PasswordHash != "",
+		AllowValues: share.AllowValues, AllowFilters: share.AllowFilters,
 		ViewCount:    share.ViewCount,
 		LastViewedAt: share.LastViewedAt,
 	}
@@ -181,7 +184,8 @@ func (s *IShareServiceImpl) Create(ctx context.Context, dashboardID uint, req *d
 		return nil, apperror.BadRequest(errShareUnavailable)
 	}
 
-	if _, err := s.requireBoard(ctx, dashboardID); err != nil {
+	board, err := s.requireBoard(ctx, dashboardID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -191,6 +195,12 @@ func (s *IShareServiceImpl) Create(ctx context.Context, dashboardID uint, req *d
 	}
 
 	token := base64.RawURLEncoding.EncodeToString(raw)
+	if req.Embed {
+		token, err = s.signEmbed(board, req, token)
+		if err != nil {
+			return nil, apperror.BadRequest(err)
+		}
+	}
 
 	passwordHash, err := hashPassword(req.Password)
 	if err != nil {
@@ -203,7 +213,7 @@ func (s *IShareServiceImpl) Create(ctx context.Context, dashboardID uint, req *d
 		TokenHash:    hashToken(token),
 		PasswordHash: passwordHash,
 		ExpiresAt:    req.ExpiresAt,
-		AllowFilters: req.AllowFilters,
+		AllowValues:  req.AllowValues && req.AllowFilters && !req.Embed, AllowFilters: req.AllowFilters && !req.Embed,
 	}
 	if err := s.shareRepo.Create(ctx, share); err != nil {
 		return nil, apperror.InternalServerError(err)
@@ -330,7 +340,7 @@ func shareAuthError(err error, message string) error {
 	return &apperror.AppError{Code: http.StatusUnauthorized, Message: message, Err: err}
 }
 
-func (s *IShareServiceImpl) View(ctx context.Context, token, password string, params map[string]string, ip string) (*dto.PublicDashboardResponse, error) {
+func (s *IShareServiceImpl) authorize(ctx context.Context, token, password, ip string) (*model.DashboardShare, error) {
 	if !s.available() || token == "" {
 		return nil, apperror.NotFound(errShareNotFound)
 	}
@@ -356,10 +366,32 @@ func (s *IShareServiceImpl) View(ctx context.Context, token, password string, pa
 		}
 	}
 
+	return share, nil
+}
+
+func (s *IShareServiceImpl) View(ctx context.Context, token, password string, params map[string]string, ip string) (*dto.PublicDashboardResponse, error) {
+	share, err := s.authorize(ctx, token, password, ip)
+	if err != nil {
+		return nil, err
+	}
+
 	// A viewer's values count only where the link allows them, and only a few, so a link is not a way to
 	// make the database work on arbitrary input.
 	if !share.AllowFilters || len(params) > maxViewerParams {
 		params = nil
+	}
+
+	scope := ""
+
+	if strings.Contains(token, ".") {
+		claims, ok := s.verifyEmbed(token)
+		if !ok || claims.Board != share.DashboardID {
+			return nil, apperror.NotFound(errShareNotFound)
+		}
+
+		scope = claims.Scope
+		params = claims.Locked
+		share.AllowFilters = false
 	}
 
 	for name, value := range params {
@@ -384,7 +416,7 @@ func (s *IShareServiceImpl) View(ctx context.Context, token, password string, pa
 		return hit.view, nil
 	}
 
-	view, err := s.build(ctx, share, params)
+	view, err := s.build(ctx, share, params, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -417,11 +449,15 @@ func (s *IShareServiceImpl) evictExpired() {
 
 // build runs the dashboard's reports as the link's owner. Each report uses its saved filter values, and where the
 // link allows it the viewer's value for a filter of the same name.
-func (s *IShareServiceImpl) build(ctx context.Context, share *model.DashboardShare, params map[string]string) (*dto.PublicDashboardResponse, error) {
+func (s *IShareServiceImpl) build(ctx context.Context, share *model.DashboardShare, params map[string]string, scope string) (*dto.PublicDashboardResponse, error) {
 	ownerCtx := helper.CtxWithOwnerID(ctx, share.OwnerID)
 
 	dashboard, err := s.dashboardRepo.Find(ownerCtx, share.DashboardID)
 	if err != nil {
+		return nil, apperror.NotFound(errShareNotFound)
+	}
+
+	if scope != "" && scopeDigest(dashboard) != scope {
 		return nil, apperror.NotFound(errShareNotFound)
 	}
 
@@ -435,6 +471,12 @@ func (s *IShareServiceImpl) build(ctx context.Context, share *model.DashboardSha
 
 	if share.AllowFilters {
 		view.Filters = sharedFilters(dashboard, params)
+		if share.AllowValues {
+			for i := range view.Filters {
+				filter := &view.Filters[i]
+				filter.Lookup = filter.Type == "field" && fieldSource(dashboard, filter.Name) != nil
+			}
+		}
 	}
 
 	return view, nil

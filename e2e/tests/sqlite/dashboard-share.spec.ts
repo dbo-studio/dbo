@@ -282,6 +282,20 @@ test.describe("Dashboard share links", () => {
           ]);
         });
 
+        await test.step("Signed embeds lock the dashboard values, expire and can be revoked", async () => {
+          const signed = await makeLink({
+            embed: true,
+            expiresAt: new Date(Date.now() + 600000).toISOString(),
+            locked: { units: "11" },
+          });
+          expect(signed.token.split(".")).toHaveLength(3);
+          const response = await view(signed.token, { params: { units: "200" } });
+          expect(response.body.data.filters).toEqual([]);
+          expect(response.body.data.cards[0].result.rows[0].doubled).toBe(22);
+          expect((await view(signed.token + "x")).status).toBe(404);
+          await page.request.delete(`/api/dashboards/${board}/shares/${signed.id}`);
+          expect((await view(signed.token)).status).toBe(404);
+        });
         await test.step("Every visit is in the link's log, with how it went", async () => {
           const locked = await makeLink({ password: "pw-1234" });
           await view(locked.token);
@@ -296,6 +310,60 @@ test.describe("Dashboard share links", () => {
           expect(visits[0].ip).not.toBe("");
         });
 
+        await test.step("Only explicitly exposed field names resolve for a password holder", async () => {
+          for (const query of [
+            "CREATE TABLE regions(name TEXT)",
+            "INSERT INTO regions VALUES ('East'),('East'),('West')",
+          ]) {
+            await expect(await page.request.post("/api/query/raw", { data: { connectionId, query } })).toBeOK();
+          }
+          const q = await page.request.post("/api/questions", {
+            data: {
+              connectionId,
+              name: "Object types",
+              sql: "SELECT count(*) AS n FROM regions WHERE {{object:field=regions.name}}",
+              chart: { type: "number", y: ["n"] },
+            },
+          });
+          await expect(q).toBeOK();
+          const bid = (
+            await (await page.request.post("/api/dashboards", { data: { connectionId, name: "Dropdowns" } })).json()
+          ).data.id;
+          await expect(
+            await page.request.post(`/api/dashboards/${bid}/cards`, { data: { questionId: (await q.json()).data.id } }),
+          ).toBeOK();
+          const make = async (allowFilters: boolean, allowValues: boolean) =>
+            (
+              await (
+                await page.request.post(`/api/dashboards/${bid}/shares`, {
+                  data: { allowFilters, allowValues, password: "viewer" },
+                })
+              ).json()
+            ).data;
+          const lookup = async (token: string, name = "object", password = "viewer") =>
+            visitor.request.post(`/api/public/dashboards/${token}/values`, {
+              data: { name, password, field: "users.email" },
+            });
+          for (const link of [await make(false, true), await make(true, false)])
+            expect((await lookup(link.token)).status()).toBe(404);
+          const link = await make(true, true);
+          expect((await lookup(link.token, "object", "bad")).status()).toBe(401);
+          expect((await lookup(link.token, "users.email")).status()).toBe(404);
+          const values = await lookup(link.token);
+          await expect(values).toBeOK();
+          expect((await values.json()).data).toEqual(["East", "West"]);
+          expect((await view(link.token, { password: "viewer" })).body.data.filters[0].lookup).toBe(true);
+          const publicPage = await visitor.newPage();
+          await publicPage.goto("/share/" + link.token);
+          await publicPage.getByTestId("shared-password-input").fill("viewer");
+          await publicPage.getByTestId("shared-password-submit").click();
+          await publicPage.getByTestId("param-object").getByRole("combobox").click();
+          await publicPage.getByRole("option", { name: "West", exact: true }).click();
+          await expect(publicPage.getByTestId("shared-card").getByTestId("ai-chart")).toContainText("1");
+          await publicPage.close();
+          await page.request.delete(`/api/dashboards/${bid}/shares/${link.id}`);
+          expect((await lookup(link.token)).status()).toBe(404);
+        });
         await page.reload();
         await tree.waitForTreeLoad();
 

@@ -137,3 +137,7 @@ export const getSmtpSettings = async (): Promise<SmtpSettingsType> =>
 
 export const saveSmtpSettings = async (data: SmtpRequestType): Promise<SmtpSettingsType> =>
   (await api.put<{ data: SmtpSettingsType }>('/subscriptions/smtp', data)).data.data;
+
+export const sharedValues = async (token: string, password: string, name: string): Promise<string[]> =>
+  (await api.post<{ data: string[] }>(`/public/dashboards/${encodeURIComponent(token)}/values`, { password, name }))
+    .data.data;

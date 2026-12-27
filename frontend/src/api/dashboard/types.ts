@@ -61,7 +61,14 @@ export type DashboardShareListType = {
   items: DashboardShareType[];
 };
 
-export type CreateShareRequestType = { expiresAt?: string; password?: string; allowFilters?: boolean };
+export type CreateShareRequestType = {
+  allowValues?: boolean;
+  embed?: boolean;
+  locked?: Record<string, string>;
+  expiresAt?: string;
+  password?: string;
+  allowFilters?: boolean;
+};
 
 export type ShareVisitType = { viewedAt: string; outcome: 'ok' | 'password_required' | 'wrong_password'; ip: string };
 
@@ -84,7 +91,14 @@ export type PublicCardType = CardLayout &
   };
 
 /** A filter a viewer of a shared page may set. */
-export type PublicFilterType = { tabId?: string; required?: boolean; name: string; type: string; value: string };
+export type PublicFilterType = {
+  lookup?: boolean;
+  tabId?: string;
+  required?: boolean;
+  name: string;
+  type: string;
+  value: string;
+};
 
 export type PublicDashboardType = {
   tabs: DashboardTab[];
