@@ -1,3 +1,4 @@
+import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { BoardTabs, useBoardTab } from './BoardTabs';
 import TabEditor from './TabEditor';
 import { useDashboardParams } from './useDashboardParams';
@@ -42,6 +43,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const setBoard = useSetBoard(board.connectionId);
   const [textKind, setTextKind] = useState<'heading' | 'markdown'>();
   const [editing, setEditing] = useState(false);
+  const connections = useConnectionStore((state) => state.connections);
   const can = useCan();
   const [sharing, setSharing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
@@ -57,14 +59,21 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
   const filterParams = definitions
     .filter((filter) => !filter.tabId || filter.tabId === active)
     .map((filter) => {
-      const target = filter.targets[0];
-      const source = targets.find((item) => item.target.cardId === target.cardId && item.param.name === target.param);
+      const target =
+        filter.targets.find((candidate) =>
+          targets.some(
+            (item) => item.target.cardId === candidate.cardId && item.param.name === candidate.param && item.param.field
+          )
+        ) ?? filter.targets[0];
+      const source =
+        target && targets.find((item) => item.target.cardId === target.cardId && item.param.name === target.param);
       const question = source?.card.question;
       return {
         name: filter.name,
         type: filter.type,
         field: source?.param.field,
         connectionId: question?.connectionId,
+        sourceName: connections?.find((conn) => Number(conn.id) === question?.connectionId)?.name,
         scope: { database: question?.database, schema: question?.schema },
         required: filter.required
       };
@@ -225,15 +234,21 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
         {filterParams.length > 0 && (
           <BoardFiltersStyled data-testid='dashboard-filters'>
             {filterParams.map((param) => (
-              <ParamInput
-                key={param.name}
-                param={param}
-                value={shown[param.name] ?? ''}
-                onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
-                onCommit={(value) => apply({ ...applied, [param.name]: value })}
-                connectionId={param.connectionId ?? board.connectionId}
-                scope={param.scope}
-              />
+              <Stack key={param.name} spacing={0.25}>
+                {param.field && (
+                  <Typography variant='caption' color='textSubdued' data-testid='filter-connection' noWrap>
+                    {param.sourceName ?? param.connectionId}
+                  </Typography>
+                )}
+                <ParamInput
+                  param={param}
+                  value={shown[param.name] ?? ''}
+                  onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
+                  onCommit={(value) => apply({ ...applied, [param.name]: value })}
+                  connectionId={param.connectionId ?? board.connectionId}
+                  scope={param.scope}
+                />
+              </Stack>
             ))}
           </BoardFiltersStyled>
         )}

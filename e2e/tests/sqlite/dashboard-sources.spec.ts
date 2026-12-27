@@ -77,13 +77,23 @@ test("combine reports from two independent sources", async ({
             await (await page.request.get("/api/connections")).json()
           ).data.find((c: { name: string }) => c.name === other).id;
           expect(second).not.toEqual(connectionId);
+          for (const query of [
+            "CREATE TABLE sales(region TEXT,amount INTEGER)",
+            "INSERT INTO sales VALUES ('West',42),('East',17)",
+          ]) {
+            await expect(
+              await page.request.post("/api/query/raw", {
+                data: { connectionId: second, query },
+              }),
+            ).toBeOK();
+          }
           const report = (
             await (
               await page.request.post("/api/questions", {
                 data: {
                   connectionId: second,
                   name: "Second total",
-                  sql: "SELECT 42 AS v",
+                  sql: "SELECT sum(amount) AS v FROM sales WHERE {{region:field=sales.region}}",
                   chart: settings,
                 },
               })
@@ -122,6 +132,12 @@ test("combine reports from two independent sources", async ({
           await expect(page.getByTestId("ai-board-card-updated")).toHaveCount(
             2,
           );
+          await expect(page.getByTestId("filter-connection")).toHaveText(other);
+          await page.getByTestId("param-region").getByRole("combobox").click();
+          await page.getByRole("option", { name: "West", exact: true }).click();
+          await expect(
+            page.getByTestId("ai-board-card").nth(1).getByTestId("ai-chart"),
+          ).toContainText("42");
         });
       } finally {
         removeSqliteDbFile(otherFile);
