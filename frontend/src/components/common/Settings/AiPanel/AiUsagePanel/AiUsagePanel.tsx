@@ -163,10 +163,7 @@ export default function AiUsagePanel(): JSX.Element {
           <Skeleton variant='rounded' height={220} />
         </Box>
       ) : !hasUsage || !data || !summary ? (
-        <UsageCardStyled
-          sx={{ alignItems: 'center', textAlign: 'center', py: 5, gap: 1 }}
-          data-testid='ai-usage-empty'
-        >
+        <UsageCardStyled sx={{ alignItems: 'center', textAlign: 'center', py: 5, gap: 1 }} data-testid='ai-usage-empty'>
           <Box
             sx={{
               width: 40,
@@ -437,10 +434,7 @@ export default function AiUsagePanel(): JSX.Element {
                           {row.model}
                         </Typography>
                         {row.effort ? (
-                          <Chip
-                            label={effortLabel(row.effort)}
-                            sx={{ height: 18, fontSize: variables.fontSize.xs }}
-                          />
+                          <Chip label={effortLabel(row.effort)} sx={{ height: 18, fontSize: variables.fontSize.xs }} />
                         ) : null}
                         {row.kind !== 'chat' ? (
                           <Chip

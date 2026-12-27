@@ -9,7 +9,10 @@ export function providerStatus(provider: AiProviderType): { label: string; tone:
   }
 
   if (isProviderReady(provider)) {
-    return { label: isLocalAgent(provider.type) ? locales.ai_agent_installed : locales.ai_status_ready, tone: 'neutral' };
+    return {
+      label: isLocalAgent(provider.type) ? locales.ai_agent_installed : locales.ai_status_ready,
+      tone: 'neutral'
+    };
   }
 
   if (isLocalAgent(provider.type)) {
