@@ -4,7 +4,6 @@ import locales from '@/locales';
 import { isDatabasePath, useOpenDatabaseFile } from '@/hooks/useOpenDatabaseFile';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
-import { open } from '@tauri-apps/plugin-dialog';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
@@ -26,7 +25,7 @@ const flushWaiting = (): void => {
 const openSqlPaths = async (paths: string[]): Promise<void> => {
   for (const path of paths) {
     try {
-      waitingForConnection.push(await commands.readSqlFile(path));
+      waitingForConnection.push((await commands.readSqlFile(path)).text);
       if (useConnectionStore.getState().currentConnectionId) {
         flushWaiting();
       } else {
@@ -39,10 +38,7 @@ const openSqlPaths = async (paths: string[]): Promise<void> => {
 };
 
 export const pickAndOpenSqlFile = async (): Promise<void> => {
-  const selected = await open({
-    multiple: true,
-    filters: [{ name: 'SQL', extensions: ['sql'] }]
-  });
+  const selected = await commands.chooseSqlFiles();
   if (selected) {
     await openSqlPaths(selected);
   }
