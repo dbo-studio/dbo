@@ -122,7 +122,8 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Database import wizard   | `sqlite/database-import-wizard.spec.ts`       | tree Import on the SQLite connection: zip table mapping, skip a file, review estimate |
 | Streaming import         | `sqlite/import-stream.spec.ts`                | 1M-row CSV preview estimate, import, and export complete |
 | Export scopes            | `pg\|mysql\|sqlite/export-scope.spec.ts`      | tables/schema/database export, FK-ordered schema dump, zip bundle, 150-row (uncapped) export, invalid combinations |
-| Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; PostgreSQL overwrite, rollback and restore drill; SQLite round trip, safety backup, Safe Mode block |
+| Tree cache | `mssql/host-sql.spec.ts`, `clickhouse/host-sql.spec.ts` | Sibling expansion preserves cached tables until an explicit root refresh |
+| Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; PostgreSQL/MySQL overwrite with row comparison and seeded restore drill, PostgreSQL rollback; SQLite round trip, safety backup, Safe Mode block |
 | Backup tab (UI)          | `pg\|mysql\|sqlite/backup-ui.spec.ts`         | connection menu → Backup page: progress, history with restore and delete, tools section, typed-name restore confirm, cancel queues nothing, database node opens the tab on that database |
 | Backup schedules         | `pg\|mysql\|sqlite/backup-schedule.spec.ts`   | create/validate, run now, retention keeps newest N, pause/edit, delete keeps backups |
 | Backup schedules (UI)    | `pg\|mysql\|sqlite/backup-console.spec.ts`    | header → Backup tab → Schedules: 5-step job wizard, run now, last result, per-job runs, pause/delete |
