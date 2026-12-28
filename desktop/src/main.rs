@@ -97,7 +97,7 @@ fn main() {
     }
 
     builder
-        .setup(|app| {
+        .setup(move |app| {
             setup_macos_toolbar(app)?;
             menu::setup_menu(app)?;
             tray::setup(app)?;

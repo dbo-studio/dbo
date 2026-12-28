@@ -71,12 +71,17 @@ func (i ITreeServiceImpl) Tree(ctx context.Context, req *dto.TreeListRequest) (*
 		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
 	}
 
-	err = i.cache.DeleteByPrefix(ctx, cache.OwnerConnectionPrefix(helper.CtxOwnerID(ctx), connection.ID))
-	if err != nil {
-		return nil, apperror.InternalServerError(err)
+	key := cache.TreeKey(helper.CtxOwnerID(ctx), connection.ID, req.ParentID)
+	// Only an explicit root refresh invalidates the entire connection.
+	if req.ParentID == "" && req.FromCache != nil && !*req.FromCache {
+		err = i.cache.DeleteByPrefix(ctx, cache.OwnerConnectionPrefix(helper.CtxOwnerID(ctx), connection.ID))
+		if err == nil {
+			err = i.cache.DeleteByPrefix(ctx, cache.ConnectionPrefix(connection.ID))
+		}
+	} else {
+		err = i.cache.Delete(ctx, key)
 	}
 
-	err = i.cache.DeleteByPrefix(ctx, cache.ConnectionPrefix(connection.ID))
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
@@ -91,7 +96,7 @@ func (i ITreeServiceImpl) Tree(ctx context.Context, req *dto.TreeListRequest) (*
 		return nil, apperror.InternalServerError(err)
 	}
 
-	err = i.cache.Set(ctx, cache.TreeKey(helper.CtxOwnerID(ctx), uint(req.ConnectionID), req.ParentID), tree, lo.ToPtr(time.Minute*30))
+	err = i.cache.Set(ctx, key, tree, lo.ToPtr(time.Minute*30))
 	if err != nil {
 		return nil, err
 	}
