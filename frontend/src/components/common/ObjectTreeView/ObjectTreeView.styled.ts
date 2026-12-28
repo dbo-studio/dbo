@@ -41,6 +41,29 @@ export const TreeSearchStatusStyled = styled(Box)(({ theme }) => ({
   fontSize: variables.fontSize.xs
 }));
 
+/** Sits left of the search field's clear button. */
+export const TreeIndexingStyled = styled(Box)({
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  right: 36,
+  display: 'flex',
+  alignItems: 'center'
+});
+
+const appear = keyframes`
+  from { visibility: hidden; }
+  to { visibility: visible; }
+`;
+
+/** Appears late, so a refresh that ends quickly never flashes it. */
+export const TreeSpinnerStyled = styled('span')({
+  display: 'flex',
+  flexShrink: 0,
+  marginLeft: 4,
+  animation: `${appear} 1ms 200ms both`
+});
+
 export const TreeEmptyStyled = styled(Box)(({ theme }) => ({
   padding: theme.spacing(1, 2),
   color: theme.palette.text.subdued,

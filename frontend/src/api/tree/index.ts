@@ -8,6 +8,7 @@ import type {
   SaveObjectRequestType,
   TabRequestType,
   TabResponseType,
+  TreeIndexRequestType,
   TreeRequestType,
   TreeResponseType,
   TreeSearchRequestType,
@@ -21,6 +22,7 @@ const seg = (nodeId: string): string => nodeId.replaceAll('/', '%2F');
 const endpoints = {
   getTree: (): string => '/tree',
   search: (): string => '/tree/search',
+  index: (): string => '/tree/index',
   getTabs: (nodeId: string, action: string): string => `/tree/${seg(nodeId)}/tabs/${action}`,
   getObject: (nodeId: string, action: string, tabId: string): string =>
     `/tree/${seg(nodeId)}/tabs/${action}/fields/${tabId}/object`,
@@ -44,6 +46,11 @@ export const searchTree = async (params: TreeSearchRequestType): Promise<TreeSea
       params
     })
   ).data.data;
+};
+
+/** Reads every object name of the connection again in the background. */
+export const indexTree = async (params: TreeIndexRequestType): Promise<void> => {
+  await api.post(endpoints.index(), params);
 };
 
 export const getTabs = async (params: TabRequestType): Promise<TabResponseType> => {

@@ -19,6 +19,14 @@ export type TreeSearchRequestType = {
   connectionId: number;
   query: string;
   limit?: number;
+  /** Skip the index and search the database server itself. */
+  server?: boolean;
+};
+
+export type TreeIndexRequestType = {
+  connectionId: number;
+  /** Also allow indexing a production connection from here on. */
+  optIn?: boolean;
 };
 
 export type TreeSearchResultType = {
@@ -30,6 +38,10 @@ export type TreeSearchResultType = {
 export type TreeSearchResponseType = {
   results: TreeSearchResultType[];
   truncated: boolean;
+  /** Answered from the stored object names rather than from the server. */
+  indexed: boolean;
+  /** Some of the connection is missing from the stored names. */
+  partial: boolean;
 };
 
 export type TabRequestType = {

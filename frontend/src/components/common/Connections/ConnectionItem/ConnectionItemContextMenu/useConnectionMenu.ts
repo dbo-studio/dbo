@@ -64,6 +64,7 @@ export function useConnectionMenu(connection: ConnectionType | undefined): MenuT
   };
 
   const clearConnectionLocalState = (connectionId: string | number): void => {
+    useTreeStore.getState().cancelLoads(Number(connectionId));
     clearFocusedNodeIdForConnection(connectionId);
     clearEditorContextForConnection(connectionId);
   };
