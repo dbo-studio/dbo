@@ -6,7 +6,7 @@ export const PaletteBoxStyled = styled(Box)(({ theme }) => ({
   top: '12vh',
   left: '50%',
   transform: 'translateX(-50%)',
-  width: 'min(560px, calc(100vw - 32px))',
+  width: 'min(680px, calc(100vw - 16px))',
   maxHeight: '60vh',
   display: 'flex',
   flexDirection: 'column',
@@ -87,4 +87,12 @@ export const PaletteItemStyled = styled(Box, {
   background: active ? theme.palette.action.selected : 'transparent',
   color: theme.palette.text.primary,
   svg: { color: 'inherit', flexShrink: 0 }
+}));
+
+export const PaletteTabsStyled = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  gap: theme.spacing(0.5),
+  padding: theme.spacing(0.75, 1),
+  overflowX: 'auto',
+  borderBottom: `1px solid ${theme.palette.divider}`
 }));

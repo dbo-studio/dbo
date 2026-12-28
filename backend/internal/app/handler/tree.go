@@ -78,6 +78,21 @@ func (h *TreeHandler) Index(c fiber.Ctx) error {
 	return response.SuccessBuilder().Send(c)
 }
 
+func (h *TreeHandler) Catalog(c fiber.Ctx) error {
+	id := fiber.Params[int32](c, "id")
+	if id <= 0 {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(apperror.ErrConnectionNotFound)).Send(c)
+	}
+
+	result, err := h.treeService.Catalog(c, id, fiber.Query[int64](c, "version"))
+	if err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().WithData(result).Send(c)
+}
+
 func (h *TreeHandler) Tabs(c fiber.Ctx) error {
 	req := &dto.ObjectTabsRequest{
 		ConnectionID: fiber.Query[int32](c, "connectionId"),

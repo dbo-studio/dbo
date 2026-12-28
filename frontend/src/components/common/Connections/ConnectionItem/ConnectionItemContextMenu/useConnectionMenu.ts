@@ -1,3 +1,4 @@
+import { forgetCatalog } from '@/core/search/catalog';
 import api from '@/api';
 import type { MenuType } from '@/components/base/ContextMenu/types';
 import { resumePasswordPromptForConnection, suppressPasswordPromptForConnection } from '@/core/api';
@@ -77,6 +78,7 @@ export function useConnectionMenu(connection: ConnectionType | undefined): MenuT
       });
 
       clearConnectionLocalState(connection.id);
+      void forgetCatalog(Number(connection.id));
       resetTabs();
       toast.success(locales.connection_delete_success);
       return;

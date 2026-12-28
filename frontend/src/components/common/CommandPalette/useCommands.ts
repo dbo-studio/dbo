@@ -12,7 +12,7 @@ import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 
 export type Command = {
   id: string;
@@ -30,20 +30,12 @@ const toggleSidebar = (side: 'showLeft' | 'showRight'): void => {
   useSettingStore.getState().updateUI({ sidebar: { ...sidebar, [side]: !sidebar[side] } });
 };
 
-/** Everything the palette can run, filtered by the query. Objects come from the server's tree search. */
-export function useCommands(query: string): Command[] {
+/** Everything the palette can run: actions, backup schedules and other connections. */
+export function useCommands(): Command[] {
   const connection = useCurrentConnection();
   const connections = useConnectionStore((s) => s.connections) ?? EMPTY_CONNECTIONS;
   const { switchConnection } = useSwitchConnection();
   const { data: schedules = [] } = useQuery({ queryKey: ['backup-schedules'], queryFn: api.backup.schedules });
-  const q = useDeferredValue(query.trim());
-
-  const { data: objects } = useQuery({
-    queryKey: ['command-objects', connection?.id, q],
-    queryFn: () => api.tree.searchTree({ connectionId: connection?.id as number, query: q, limit: 8 }),
-    enabled: !!connection && q.length >= 2,
-    staleTime: 15_000
-  });
 
   return useMemo(() => {
     const actions: Command[] = [
@@ -160,24 +152,6 @@ export function useCommands(query: string): Command[] {
         run: () => void switchConnection(c)
       }));
 
-    const objectCommands: Command[] = (objects?.results ?? []).map((r) => ({
-      id: `object-${r.node.id}`,
-      group: locales.command_group_objects,
-      label: r.node.name,
-      hint: r.path.map((p) => p.name).join(' › '),
-      icon: 'sheet',
-      run: () => {
-        // Same dispatch as the sidebar: NoSQL collections are table nodes whose action is browse, not a SQL data tab.
-        if (r.node.action?.params?.path === 'browse') useTabStore.getState().addBrowseTab(r.node.name, r.node.id);
-        else if (r.node.type === 'table' || r.node.type === 'view')
-          useTabStore.getState().addDataTab(r.node.name, r.node.id, r.node.type === 'table');
-      }
-    }));
-
-    const needle = q.toLowerCase();
-    const match = (c: Command): boolean => !needle || `${c.label} ${c.hint ?? ''}`.toLowerCase().includes(needle);
-    const staticMatches = [...actions, ...schedulesCommands, ...connectionCommands].filter(match);
-
-    return [...objectCommands, ...staticMatches].filter((c) => c.id !== 'editor' || !!connection);
-  }, [q, schedules, connections, connection, objects, switchConnection]);
+    return [...actions, ...schedulesCommands, ...connectionCommands].filter((c) => c.id !== 'editor' || !!connection);
+  }, [schedules, connections, connection, switchConnection]);
 }
