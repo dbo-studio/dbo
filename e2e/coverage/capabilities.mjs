@@ -34,6 +34,7 @@ export const REQUIRED = {
   defineQueryStatusBarTests: SQL,
   defineReportFilterTests: SQL,
   defineSafeModeTests: SQL,
+  defineTreeSearchTests: SQL,
 };
 
 export const EXEMPT = {

@@ -137,6 +137,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Grid time zone           | `pg/grid-time-zone.spec.ts`                   | datetimes that carry an offset paint in UTC / Asia/Tehran; editing keeps the stored value |
 | Data grid FK autocomplete| `shared/data-grid-fk-autocomplete.spec.ts`    | PG+MySQL+SQLite single-col pick/paste; SQLite composite fill; NOT NULL hides NULL |
 | Saved / history          | `shared/saved-history.spec.ts`                | history, save, run, copy on PG + MySQL                  |
+| Object tree search and refresh | `sqlite/{tree-search,tree-refresh}.spec.ts`, `pg\|mysql\|sqlite\|mssql\|clickhouse/tree-search-index.spec.ts` | names indexed after connecting and after DDL, word-part search, search the server, re-index; a refresh keeps folders, scroll and rows, drops stale answers, survives a failed folder |
 | Command palette          | `sqlite/command-palette.spec.ts`              | Alt+K open/toggle/Escape, filter + empty state, arrows + Enter, New editor, Open settings, object search opens data tab |
 | Mobile tab switcher      | `sqlite/mobile-tab-switcher.spec.ts`          | phone shell: tabs sheet lists tabs = badge, select closes sheet, close another tab |
 | Settings / theme         | `shared/settings-theme.spec.ts`               | theme persistence, settings tab + mode icon, search, Security password   |
