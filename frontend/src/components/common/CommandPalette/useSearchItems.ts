@@ -39,10 +39,7 @@ export function useSearchItems(query: string, tab: SearchTab): { items: SearchIt
   const text = useDeferredValue(query);
   const parsed = useMemo(() => parseQuery(text), [text]);
   const [more, setMore] = useState({ text: '', objects: 0, columns: 0, queries: 0 });
-  const extra = useMemo(
-    () => (more.text === text ? more : { text, objects: 0, columns: 0, queries: 0 }),
-    [more, text]
-  );
+  const extra = useMemo(() => (more.text === text ? more : { text, objects: 0, columns: 0, queries: 0 }), [more, text]);
 
   const target = parsed.connection
     ? connections?.find((c) => c.name.toLowerCase().includes(parsed.connection as string))
