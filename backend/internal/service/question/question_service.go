@@ -290,7 +290,7 @@ func (s IQuestionServiceImpl) guardQuery(ctx context.Context, connectionID int32
 		return nil
 	}
 
-	if _, err := serviceDbtools.GuardReadOnlySQL(text); err != nil {
+	if _, err := serviceDbtools.GuardReadOnlySQLFor(conn.ConnectionType, text); err != nil {
 		return apperror.BadRequest(err)
 	}
 

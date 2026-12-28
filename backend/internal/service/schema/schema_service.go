@@ -2,7 +2,9 @@ package serviceSchema
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/database"
@@ -12,6 +14,7 @@ import (
 	serviceSafemode "github.com/dbo-studio/dbo/internal/service/safemode"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/cache"
+	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/samber/lo"
 )
@@ -121,6 +124,46 @@ func (s *ISchemaServiceImpl) PreviewWrite(ctx context.Context, req *dto.WritePre
 	return previews[0], nil
 }
 
+// countWrites tells how many rows each statement would touch without running any of them.
+func countWrites(ctx context.Context, repo contract.DatabaseRepository, syntax sqlguard.Syntax, req *dto.WritePreviewRequest, statements []string) ([]int64, error) {
+	affected := make([]int64, len(statements))
+
+	for i, statement := range statements {
+		target, ok := sqlguard.ParseWriteTarget(syntax, statement)
+		if ok && target.Rows > 0 {
+			affected[i] = int64(target.Rows)
+			continue
+		}
+
+		if !ok || target.CountQuery() == "" {
+			return nil, apperror.BadRequest(errors.New("this statement can only be previewed by running it, which Safe Mode on this connection does not allow; " +
+				"unlock the connection (lock icon in the header), or write it as a plain INSERT … VALUES, UPDATE or DELETE on one table"))
+		}
+
+		result, err := readRows(ctx, repo, req, target.CountQuery(), 1)
+		if err != nil {
+			return nil, apperror.DriverError(err)
+		}
+
+		if len(result.Data) == 1 {
+			affected[i] = countOf(result.Data[0]["n"])
+		}
+	}
+
+	return affected, nil
+}
+
+// countOf reads a COUNT(*): drivers give it as an integer of some size, a pointer to one, or text.
+func countOf(value any) int64 {
+	if pointer, ok := value.(*any); ok && pointer != nil {
+		value = *pointer
+	}
+
+	n, _ := strconv.ParseInt(fmt.Sprint(value), 10, 64)
+
+	return n
+}
+
 // PreviewWrites counts the rows of several data changes run in order, as one
 // batch that is rolled back, and samples the rows each would touch now.
 func (s *ISchemaServiceImpl) PreviewWrites(ctx context.Context, req *dto.WritePreviewRequest, sqls []string) ([]*dto.WritePreviewResponse, error) {
@@ -145,7 +188,19 @@ func (s *ISchemaServiceImpl) PreviewWrites(ctx context.Context, req *dto.WritePr
 		return nil, err
 	}
 
-	affected, err := repo.PreviewWrite(ctx, statements, req.Database, req.Schema)
+	syntax := contract.SyntaxOf(connection.ConnectionType)
+
+	// A preview runs the statements and rolls them back: locks, triggers and sequences are real. Where a write needs
+	// the user first (Safe Mode, a locked production connection), the rows are only counted.
+	policy := s.unlockStore.WithUnlock(ctx, helper.CtxOwnerID(ctx), connection.ID, serviceSafemode.FromConnection(connection))
+
+	var affected []int64
+	if locked := serviceSafemode.Enforce(policy, sqlguard.ClassWriteDML, false); locked != nil {
+		affected, err = countWrites(ctx, repo, syntax, req, statements)
+	} else {
+		affected, err = repo.PreviewWrite(ctx, statements, req.Database, req.Schema)
+	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -155,9 +210,10 @@ func (s *ISchemaServiceImpl) PreviewWrites(ctx context.Context, req *dto.WritePr
 	for i, statement := range statements {
 		response := &dto.WritePreviewResponse{SQL: statement, AffectedRows: affected[i], Columns: []string{}, Rows: []map[string]any{}}
 
-		if query, ok := sqlguard.SampleQuery(statement, sampleRows); ok {
+		if target, ok := sqlguard.ParseWriteTarget(syntax, statement); ok && target.Kind != "INSERT" {
+			query := target.SampleQuery(syntax, sampleRows)
 			// The sample is a courtesy: when it cannot be read the count still stands.
-			if sample, err := repo.RunRawQuery(ctx, &contract.RawQueryRequest{ConnectionID: req.ConnectionID, Query: query, Database: req.Database, Schema: req.Schema}); err == nil && sample != nil {
+			if sample, err := repo.RunRawQuery(ctx, &contract.RawQueryRequest{ConnectionID: req.ConnectionID, Query: query, Database: req.Database, Schema: req.Schema, Limit: lo.ToPtr(sampleRows), ReadOnly: true}); err == nil && sample != nil {
 				response.Rows = sample.Data
 				response.SampleQuery = query
 				response.Columns = lo.Map(sample.Columns, func(column contract.Column, _ int) string { return column.Name })

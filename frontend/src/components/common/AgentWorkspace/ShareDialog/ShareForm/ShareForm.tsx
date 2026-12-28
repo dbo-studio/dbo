@@ -147,7 +147,8 @@ export default function ShareForm({ board, onClose }: { board: DashboardType; on
             {embed ? (
               <>
                 <Typography variant='caption'>
-                  Choose an expiry. Locked values are visible to viewers. Empty fields use saved defaults.
+                  Choose an expiry. Locked values are visible to viewers. Empty fields use saved defaults. Other sites
+                  can show the iframe only if the server lists them in APP_EMBED_ORIGINS.
                 </Typography>
                 {boardFilters(board).map((filter) => (
                   <TextField

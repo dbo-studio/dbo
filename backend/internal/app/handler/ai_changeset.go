@@ -109,13 +109,13 @@ func (h AiChangesetHandler) PreviewOp(c fiber.Ctx) error {
 }
 
 func (h AiChangesetHandler) Preview(c fiber.Ctx) error {
-	queries, err := h.aiChangesetService.Preview(c, fiber.Params[uint](c, "id"), fiber.Params[uint](c, "changesetId"))
+	preview, err := h.aiChangesetService.Preview(c, fiber.Params[uint](c, "id"), fiber.Params[uint](c, "changesetId"))
 	if err != nil {
 		h.logger.Error(err.Error())
 		return response.ErrorBuilder().FromError(err).Send(c)
 	}
 
-	return response.SuccessBuilder().WithData(dto.SchemaChangePreviewResponse{Queries: queries}).Send(c)
+	return response.SuccessBuilder().WithData(preview).Send(c)
 }
 
 func (h AiChangesetHandler) Propose(c fiber.Ctx) error {
@@ -137,6 +137,10 @@ func (h AiChangesetHandler) Apply(c fiber.Ctx) error {
 	req := new(dto.AiChangesetApplyRequest)
 	if err := c.Bind().Body(req); err != nil {
 		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	if err := req.Validate(); err != nil {
+		return response.ErrorBuilder().FromError(apperror.Validation(err)).Send(c)
 	}
 
 	result, err := h.aiChangesetService.Apply(c, fiber.Params[uint](c, "id"), fiber.Params[uint](c, "changesetId"), req)

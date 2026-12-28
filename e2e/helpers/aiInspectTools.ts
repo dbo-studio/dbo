@@ -17,6 +17,28 @@ const scanWord: Partial<Record<DbEngine, RegExp>> = {
   clickhouse: /ReadFromMergeTree|Expression/,
 };
 
+/** Statements that look like a read, or start like one, but change data or reach outside the database. */
+const hiddenWrites: Partial<Record<DbEngine, (table: string) => string[]>> = {
+  postgresql: (table) => [
+    `WITH d AS (DELETE FROM ${table} RETURNING id) SELECT * FROM d`,
+    `EXPLAIN ANALYZE DELETE FROM ${table}`,
+    "SELECT pg_read_file('/etc/hostname')",
+  ],
+  mysql: (table) => [
+    `/*!50000 DELETE FROM ${table} */`,
+    `WITH x AS (SELECT 1) DELETE FROM ${table}`,
+    "SELECT 1 INTO OUTFILE '/tmp/dbo-e2e'",
+  ],
+  sqlite: (table) => [`WITH x AS (SELECT 1) DELETE FROM ${table}`],
+  clickhouse: () => [
+    "SELECT * FROM url('http://127.0.0.1:1/', 'CSV', 'a String')",
+  ],
+  mssql: (table) => [
+    `SELECT 1 DELETE FROM ${table}`,
+    `WITH d AS (SELECT * FROM ${table}) DELETE FROM d`,
+  ],
+};
+
 type ToolStep = { type: string; content?: string };
 type Stats = {
   rows: number;
@@ -134,6 +156,15 @@ export async function checkInspectTools(
       });
       expect(refused.type).toBe("tool_error");
       expect(refused.content).toContain("only SELECT");
+
+      // table_stats below still finds all four rows.
+      for (const sql of [
+        `SELECT 1; DELETE FROM ${table}`,
+        ...(hiddenWrites[engine]?.(table) ?? []),
+      ]) {
+        const step = await callTool("execute_sql", { sql });
+        expect(step.type, sql).toBe("tool_error");
+      }
 
       const measured = await callTool("table_stats", { table });
       expect(measured.type, measured.content).toBe("tool_result");

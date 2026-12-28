@@ -9,6 +9,7 @@ import (
 
 	"github.com/dbo-studio/dbo/internal/database"
 	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
+	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/goccy/go-json"
 	"github.com/openai/openai-go/v2"
 	"github.com/openai/openai-go/v2/shared"
@@ -192,13 +193,15 @@ func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompleti
 	return tools
 }
 
-func (r *Registry) nosqlRepo(ctx context.Context, connectionID int32) (databaseContract.NoSQLRepository, error) {
+func (r *Registry) nosqlRepo(ctx context.Context, connectionID int32) (databaseContract.NoSQLRepository, *model.Connection, error) {
 	conn, err := r.connectionRepo.Find(ctx, connectionID)
 	if err != nil {
-		return nil, fmt.Errorf("connection not found: %w", err)
+		return nil, nil, fmt.Errorf("connection not found: %w", err)
 	}
 
-	return database.NewNoSQLRepository(ctx, conn, r.cm)
+	repo, err := database.NewNoSQLRepository(ctx, conn, r.cm)
+
+	return repo, conn, err
 }
 
 func argString(args map[string]any, key string) string {
@@ -216,9 +219,16 @@ func (r *Registry) executeNoSQL(ctx context.Context, name string, args map[strin
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 
-	repo, err := r.nosqlRepo(ctx, toolCtx.ConnectionID)
+	repo, conn, err := r.nosqlRepo(ctx, toolCtx.ConnectionID)
 	if err != nil {
 		return "", true, err
+	}
+
+	// Names and structure stay open, as list_tables and describe_table do on SQL.
+	if name != ToolListContainers && name != ToolDescribeContainer {
+		if err := r.EnforceRead(ctx, conn); err != nil {
+			return "", true, err
+		}
 	}
 
 	var out string

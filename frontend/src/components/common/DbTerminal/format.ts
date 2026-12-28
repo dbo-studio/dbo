@@ -4,6 +4,8 @@ import locales from '@/locales';
 export const ESC = '\u001b[';
 export const red = (s: string): string => `${ESC}31m${s}${ESC}0m`;
 export const green = (s: string): string => `${ESC}32m${s}${ESC}0m`;
+export const yellow = (s: string): string => `${ESC}33m${s}${ESC}0m`;
+export const magenta = (s: string): string => `${ESC}35m${s}${ESC}0m`;
 export const cyan = (s: string): string => `${ESC}36m${s}${ESC}0m`;
 export const dim = (s: string): string => `${ESC}2m${s}${ESC}0m`;
 export const bold = (s: string): string => `${ESC}1m${s}${ESC}0m`;
@@ -14,8 +16,9 @@ export const bold = (s: string): string => `${ESC}1m${s}${ESC}0m`;
  * written; only the escape codes this file adds itself reach the terminal.
  */
 export function sanitize(s: string): string {
+  // Bidi controls would let a value reorder the text around it.
   // eslint-disable-next-line no-control-regex
-  return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '�');
+  return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '�');
 }
 
 const CELL_MAX = 60;

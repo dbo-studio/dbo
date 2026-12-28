@@ -170,6 +170,8 @@ type IAiChatRepo interface {
 	Create(ctx context.Context, dto *dto.AiChatCreateRequest) (*model.AiChat, error)
 	Delete(ctx context.Context, chat *model.AiChat) error
 	AddMessage(ctx context.Context, m *model.AiChatMessage) error
+	// MessagesBefore returns the newest messages older than id, in chat order.
+	MessagesBefore(ctx context.Context, chatID, id uint, count int) ([]model.AiChatMessage, error)
 }
 
 type IAiChangesetRepo interface {

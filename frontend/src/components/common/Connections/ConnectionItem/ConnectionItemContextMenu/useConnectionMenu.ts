@@ -4,7 +4,7 @@ import { resumePasswordPromptForConnection, suppressPasswordPromptForConnection 
 import { canCreateConnection, PERM } from '@/core/auth/permissions';
 import { useCan } from '@/hooks/useFeaturePermissions';
 import { useSwitchConnection } from '@/hooks/useSwitchConnection';
-import { getConnectionAlias, supportsBackup } from '@/core/db/connectionAliases';
+import { getConnectionAlias, isMongoDriver, supportsBackup } from '@/core/db/connectionAliases';
 import locales from '@/locales';
 import { useAuthStore } from '@/store/authStore/auth.store';
 import { openBackup } from '@/core/backup/openBackup';
@@ -193,7 +193,9 @@ export function useConnectionMenu(connection: ConnectionType | undefined): MenuT
                 await switchConnection(connection);
                 if (Number(useConnectionStore.getState().currentConnectionId) === connection.id) {
                   const title = connection.type === 'sqlite' ? locales.server_database_info : locales.nosql_tool_server;
-                  useTabStore.getState().addToolTab('server', title);
+                  // MongoDB has a page per panel (the tree's Server group) instead of one tabbed tool.
+                  if (isMongoDriver(connection.type)) useTabStore.getState().addToolTab('server-status', title);
+                  else useTabStore.getState().addToolTab('server', title);
                 }
               };
               void open();

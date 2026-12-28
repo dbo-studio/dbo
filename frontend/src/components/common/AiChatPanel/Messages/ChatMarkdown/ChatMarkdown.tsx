@@ -10,6 +10,11 @@ import type { AiMessageType } from '@/types';
 import type { ChatMarkdownProps } from '../../types';
 import CodeMessage from '../CodeMessage/CodeMessage';
 
+/*
+ * Images stay hidden in answers: the browser loads one without a click, so text in the database could make the model
+ * send data out in an image URL.
+ */
+
 /** Fenced code in markdown gets the same actions (insert / open tab / run / copy) as code blocks. */
 const renderCodeBlock = (code: string, language: string): JSX.Element => (
   <CodeMessage
@@ -48,7 +53,9 @@ const renderSegments = (text: string, theme: Theme): JSX.Element[] => {
 
     return (
       <Typography key={key} component='div' variant='body2' dir='auto' sx={messageMarkdownSx(theme)}>
-        <AppMarkdown renderCodeBlock={renderCodeBlock}>{segment.content}</AppMarkdown>
+        <AppMarkdown hideImages renderCodeBlock={renderCodeBlock}>
+          {segment.content}
+        </AppMarkdown>
       </Typography>
     );
   });
@@ -107,7 +114,9 @@ export default function ChatMarkdown({
               ...(showCursor ? inlineCaretSx(theme.palette.primary.main) : undefined)
             }}
           >
-            <AppMarkdown renderCodeBlock={renderCodeBlock}>{pending}</AppMarkdown>
+            <AppMarkdown hideImages renderCodeBlock={renderCodeBlock}>
+              {pending}
+            </AppMarkdown>
           </Typography>
         ))}
       {showCursor && (!pending || hasOpenFence) && <StreamingCursorStyled />}

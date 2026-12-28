@@ -3,6 +3,8 @@ package databaseContract
 import (
 	"os"
 	"slices"
+
+	"github.com/dbo-studio/dbo/pkg/sqlguard"
 )
 
 const (
@@ -132,5 +134,21 @@ func TreeIcon(connectionType string) string {
 		}
 
 		return connectionType
+	}
+}
+
+// SyntaxOf returns how the engine's lexer reads a statement, for the read-only guard.
+func SyntaxOf(connectionType string) sqlguard.Syntax {
+	switch {
+	case IsMysqlFamily(connectionType):
+		return sqlguard.SyntaxMySQL
+	case connectionType == Sqlite:
+		return sqlguard.SyntaxSQLite
+	case connectionType == SQLServer:
+		return sqlguard.SyntaxSQLServer
+	case connectionType == ClickHouse:
+		return sqlguard.SyntaxClickHouse
+	default:
+		return sqlguard.SyntaxPostgres
 	}
 }

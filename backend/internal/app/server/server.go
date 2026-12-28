@@ -109,7 +109,13 @@ func (r *Server) Start(gracefulCtx context.Context, isLocal bool, port string) e
 
 	r.app.Use(func(c fiber.Ctx) error {
 		c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
-		c.Set(fiber.HeaderXFrameOptions, "SAMEORIGIN")
+		// Only signed embeds, whose token has dots, may be framed by the listed sites.
+		if token, ok := strings.CutPrefix(c.Path(), "/share/"); ok && strings.Contains(token, ".") && len(r.cfg.App.EmbedOrigins) > 0 {
+			c.Set(fiber.HeaderContentSecurityPolicy, "frame-ancestors 'self' "+strings.Join(r.cfg.App.EmbedOrigins, " "))
+		} else {
+			c.Set(fiber.HeaderXFrameOptions, "SAMEORIGIN")
+		}
+
 		c.Set(fiber.HeaderReferrerPolicy, "no-referrer")
 
 		return c.Next()

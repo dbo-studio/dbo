@@ -117,6 +117,7 @@ func (r *Server) routing() {
 	nosql.Get("/tools/pubsub/stream", r.handlers.NoSQL.PubSubStream)
 
 	api.Post("/cli/run", clearBody, r.handlers.CLI.Run)
+	api.Post("/cli/cancel", clearBody, r.handlers.CLI.Cancel)
 
 	query := api.Group("query")
 	query.Post("/run", clearBody, r.handlers.QueryHandler.Run)
@@ -173,9 +174,9 @@ func (r *Server) routing() {
 
 	safeMode := api.Group("safe-mode")
 	safeMode.Get("/password", r.handlers.SafeMode.Status)
-	safeMode.Post("/password", r.handlers.SafeMode.SetPassword)
-	safeMode.Patch("/password", r.handlers.SafeMode.ChangePassword)
-	safeMode.Post("/verify", r.handlers.SafeMode.Verify)
+	safeMode.Post("/password", authLimit, r.handlers.SafeMode.SetPassword)
+	safeMode.Patch("/password", authLimit, r.handlers.SafeMode.ChangePassword)
+	safeMode.Post("/verify", authLimit, r.handlers.SafeMode.Verify)
 
 	connection := api.Group("connections")
 	connection.Get("/", r.handlers.Connection.Connections)
@@ -189,7 +190,7 @@ func (r *Server) routing() {
 	connection.Patch("/:id/password-share", r.handlers.Connection.UpdatePasswordShare)
 	connection.Patch("/:id", r.handlers.Connection.Update)
 	connection.Post("/:id/credentials", r.handlers.Connection.SetCredentials)
-	connection.Post("/:id/safe-mode/unlock", r.handlers.Connection.UnlockSafeMode)
+	connection.Post("/:id/safe-mode/unlock", authLimit, r.handlers.Connection.UnlockSafeMode)
 	connection.Post("/:id/safe-mode/lock", r.handlers.Connection.LockSafeMode)
 	connection.Delete("/:id", r.handlers.Connection.Delete)
 

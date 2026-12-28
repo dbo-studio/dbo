@@ -1,61 +1,25 @@
-import ModalFooter from '@/components/base/Modal/ModalFooter/ModalFooter';
 import api from '@/api';
-import type { AdminConnectionCatalogItemType, AdminConnectionShareType } from '@/api/connection/types';
-import FieldInput from '@/components/base/FieldInput/FieldInput';
+import type { AdminUserType } from '@/api/adminUsers/types';
 import Modal from '@/components/base/Modal/Modal';
+import Search from '@/components/base/Search/Search';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import locales from '@/locales';
-import type { ConnectionType } from '@/types';
-import { Box, Button, Checkbox, Chip, CircularProgress, FormControlLabel, Typography } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type JSX, useMemo, useState } from 'react';
+import { type JSX, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  AdministrationModalContainerStyled,
-  AdministrationModalContentStyled
-} from '../AdminUserRow/AdminUserRow.styled';
-import {
-  ShareModalPickerPanelStyled,
-  ShareModalSectionPanelStyled,
-  ShareModalSectionStyled,
-  ShareModalToolbarActionsStyled,
-  ShareModalToolbarStyled
-} from './AdminShareConnectionsModal.styled';
+import { shareRoleOptions } from '../adminRoleOptions';
+import { useAdminShares } from '../hooks/useAdminShares';
+import { ShareModalPickerPanelStyled } from './AdminShareConnectionsModal.styled';
 import ShareConnectionPickerRow from './ShareConnectionPickerRow';
 
-const roleOptions: SelectInputOption[] = [
-  { label: locales.share_role_viewer, value: 'viewer' },
-  { label: locales.share_role_editor, value: 'editor' }
-];
+type Props = { user: AdminUserType; onClose: () => void };
 
-function catalogToConnection(item: AdminConnectionCatalogItemType): ConnectionType {
-  return {
-    id: item.id,
-    name: item.name,
-    type: item.type,
-    icon: item.type,
-    info: item.ownerEmail,
-    isActive: false,
-    isOpen: false,
-    options: {}
-  };
-}
-
-export type AdminShareConnectionsModalProps = {
-  open: boolean;
-  userId: string;
-  userEmail: string;
-  onClose: () => void;
-};
-
-export default function AdminShareConnectionsModal({
-  open,
-  userId,
-  userEmail,
-  onClose
-}: AdminShareConnectionsModalProps): JSX.Element {
+/** Picks connections to share with one user. */
+export default function AdminShareConnectionsModal({ user, onClose }: Props): JSX.Element {
   const queryClient = useQueryClient();
+  const { shares, isLoading: sharesLoading, invalidate } = useAdminShares();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [role, setRole] = useState('viewer');
   const [passwordShared, setPasswordShared] = useState(false);
@@ -63,285 +27,150 @@ export default function AdminShareConnectionsModal({
 
   const { data: catalog = [], isLoading: connectionsLoading } = useQuery({
     queryKey: ['admin-connections'],
-    queryFn: api.connection.listAdminConnections,
-    enabled: open
+    queryFn: api.connection.listAdminConnections
   });
-
-  const { data: adminShares = [], isLoading: sharesLoading } = useQuery({
-    queryKey: ['admin-shares'],
-    queryFn: api.connection.listAdminShares,
-    enabled: open
-  });
-
-  const isLoading = connectionsLoading || sharesLoading;
-
-  const connections = useMemo(() => catalog.map(catalogToConnection), [catalog]);
-
-  const passwordSharedByConnection = useMemo(() => {
-    const map = new Map<number, boolean>();
-    for (const group of adminShares) {
-      map.set(group.connectionId, group.passwordShared);
-    }
-    return map;
-  }, [adminShares]);
-
-  const existingByConnection = useMemo(() => {
-    const map = new Map<number, AdminConnectionShareType['members'][number]>();
-    for (const group of adminShares) {
-      const member = group.members.find((m) => m.userId === userId);
-      if (member) {
-        map.set(group.connectionId, member);
-      }
-    }
-    return map;
-  }, [adminShares, userId]);
-
-  const existingConnections = useMemo(() => {
-    return Array.from(existingByConnection.entries())
-      .map(([connectionId, member]) => {
-        const connection = connections.find((c) => Number(c.id) === connectionId);
-        return connection ? { connection, member } : null;
-      })
-      .filter((item): item is { connection: ConnectionType; member: AdminConnectionShareType['members'][number] } =>
-        Boolean(item)
-      );
-  }, [connections, existingByConnection]);
-
-  const grantableConnections = useMemo(() => {
-    const normalized = search.trim().toLowerCase();
-    return connections.filter((c) => {
-      if (existingByConnection.has(Number(c.id))) {
-        return false;
-      }
-      if (!normalized) {
-        return true;
-      }
-      return c.name.toLowerCase().includes(normalized) || (c.info ?? '').toLowerCase().includes(normalized);
-    });
-  }, [connections, existingByConnection, search]);
-
-  const showSearch = connections.filter((c) => !existingByConnection.has(Number(c.id))).length > 5;
-
-  const invalidate = async (): Promise<void> => {
-    await queryClient.invalidateQueries({ queryKey: ['admin-shares'] });
-    await queryClient.invalidateQueries({ queryKey: ['admin-connections'] });
-    await queryClient.invalidateQueries({ queryKey: ['connections'] });
-  };
 
   const createMutation = useMutation({
     mutationFn: async (connectionIds: number[]) => {
       for (const connectionId of connectionIds) {
-        await api.connection.createShare(connectionId, {
-          userId,
-          role,
-          passwordShared
-        });
+        await api.connection.createShare(connectionId, { userId: user.id, role, passwordShared });
+        // Shared ones leave the list, so a retry after an error starts from the one that failed.
+        setSelectedIds((prev) => prev.filter((id) => id !== connectionId));
       }
     },
-    onSuccess: async () => {
+    onSuccess: () => {
       toast.success(locales.share_success);
-      setSelectedIds([]);
-      setPasswordShared(false);
-      setSearch('');
-      await invalidate();
+      onClose();
     },
-    onError: () => toast.error(locales.share_failed)
+    onError: () => toast.error(locales.share_failed),
+    onSettled: async () => {
+      await invalidate();
+      await queryClient.invalidateQueries({ queryKey: ['admin-connections'] });
+    }
   });
 
-  const revokeMutation = useMutation({
-    mutationFn: (connectionId: number) => api.connection.deleteShare(connectionId, userId),
-    onSuccess: async () => {
-      toast.success(locales.share_revoked);
-      await invalidate();
-    },
-    onError: () => toast.error(locales.share_failed)
-  });
+  const sharedIds = new Set(
+    shares.filter((share) => share.members.some((m) => m.userId === user.id)).map((share) => share.connectionId)
+  );
+  // The server refuses to share a connection with its owner.
+  const grantable = catalog.filter((c) => c.ownerId !== user.id && !sharedIds.has(c.id));
+  const query = search.trim().toLowerCase();
+  const visible = grantable.filter(
+    (c) => c.name.toLowerCase().includes(query) || c.ownerEmail.toLowerCase().includes(query)
+  );
+  const pending = createMutation.isPending;
 
-  const updateRoleMutation = useMutation({
-    mutationFn: ({ connectionId, nextRole }: { connectionId: number; nextRole: string }) =>
-      api.connection.updateShare(connectionId, userId, { role: nextRole }),
-    onSuccess: async () => {
-      toast.success(locales.admin_user_updated);
-      await invalidate();
-    },
-    onError: () => toast.error(locales.share_failed)
-  });
-
-  const pending = createMutation.isPending || revokeMutation.isPending || updateRoleMutation.isPending;
-
-  const toggleConnection = (connectionId: number, checked: boolean): void => {
-    setSelectedIds((prev) => (checked ? [...prev, connectionId] : prev.filter((id) => id !== connectionId)));
-  };
-
-  const selectAllGrantable = (): void => {
-    setSelectedIds(grantableConnections.map((c) => Number(c.id)));
-  };
-
-  const clearSelection = (): void => {
-    setSelectedIds([]);
-  };
-
-  const handleClose = (): void => {
-    setSelectedIds([]);
-    setRole('viewer');
-    setPasswordShared(false);
-    setSearch('');
-    onClose();
-  };
-
-  const selectedCountLabel = locales.admin_share_selected_count.replace('{n}', String(selectedIds.length));
+  const emptyText =
+    connectionsLoading || sharesLoading
+      ? locales.loading
+      : catalog.length === 0
+        ? locales.admin_share_no_connections
+        : grantable.length === 0
+          ? locales.admin_share_all_granted
+          : locales.admin_share_no_match;
 
   return (
-    <Modal open={open} title={locales.admin_share_connections} onClose={handleClose}>
-      <AdministrationModalContainerStyled data-testid='admin-share-connections-modal'>
-        <AdministrationModalContentStyled>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Chip label={userEmail} variant='outlined' sx={{ alignSelf: 'flex-start' }} />
-            <Typography color='textText' variant='caption'>
-              {locales.admin_share_connections_hint}
-            </Typography>
-          </Box>
-
-          <ShareModalSectionStyled>
-            <Typography variant='subtitle2' color='textTitle'>
-              {locales.admin_share_existing}
-            </Typography>
-            <ShareModalSectionPanelStyled data-testid='admin-share-existing-panel'>
-              {isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress aria-label={locales.loading} size={20} />
-                </Box>
-              ) : existingConnections.length === 0 ? (
-                <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
-                  {locales.admin_share_user_empty}
-                </Typography>
-              ) : (
-                existingConnections.map(({ connection, member }) => (
-                  <ShareConnectionPickerRow
-                    key={connection.id}
-                    connection={connection}
-                    mode='existing'
-                    role={member.role}
-                    passwordShared={passwordSharedByConnection.get(Number(connection.id))}
-                    pending={pending}
-                    onRoleChange={(connectionId, nextRole): void => {
-                      void updateRoleMutation.mutateAsync({ connectionId, nextRole });
-                    }}
-                    onRevoke={(connectionId): void => {
-                      void revokeMutation.mutateAsync(connectionId);
-                    }}
-                  />
-                ))
-              )}
-            </ShareModalSectionPanelStyled>
-          </ShareModalSectionStyled>
-
-          <ShareModalSectionStyled>
-            <Typography variant='subtitle2' color='textTitle'>
-              {locales.admin_share_add}
-            </Typography>
-
-            <ShareModalToolbarStyled>
-              <SelectInput
-                label={locales.share_role}
-                value={role}
-                options={roleOptions}
-                testId='admin-share-role'
-                onChange={(option): void => {
-                  const next = (option as SelectInputOption | null)?.value;
-                  if (typeof next === 'string') {
-                    setRole(next);
-                  }
-                }}
-              />
-              <Typography variant='caption' color='textText'>
-                {locales.admin_share_role_hint}
-              </Typography>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    data-testid='admin-share-password'
-                    checked={passwordShared}
-                    onChange={(e): void => setPasswordShared(e.target.checked)}
-                    size='small'
-                  />
-                }
-                label={locales.share_password}
-              />
-              {passwordShared ? (
-                <Typography color='warning.main' variant='caption'>
-                  {locales.share_password_warning}
-                </Typography>
-              ) : null}
-              {showSearch ? (
-                <FieldInput
-                  label={locales.search}
-                  value={search}
-                  fullWidth
-                  inputProps={{ 'data-testid': 'admin-share-search' }}
-                  onChange={(e): void => setSearch(e.target.value)}
-                />
-              ) : null}
-              {grantableConnections.length > 0 ? (
-                <ShareModalToolbarActionsStyled>
-                  <Button disabled={pending} onClick={selectAllGrantable}>
-                    {locales.admin_share_select_all}
-                  </Button>
-                  <Button disabled={pending || selectedIds.length === 0} onClick={clearSelection}>
-                    {locales.admin_share_clear_selection}
-                  </Button>
-                </ShareModalToolbarActionsStyled>
-              ) : null}
-            </ShareModalToolbarStyled>
-
-            <ShareModalPickerPanelStyled data-testid='admin-share-picker-panel'>
-              {isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress aria-label={locales.loading} size={20} />
-                </Box>
-              ) : connections.length === 0 ? (
-                <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
-                  {locales.admin_share_no_connections}
-                </Typography>
-              ) : grantableConnections.length === 0 ? (
-                <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
-                  {locales.admin_share_all_granted}
-                </Typography>
-              ) : (
-                grantableConnections.map((connection) => (
-                  <ShareConnectionPickerRow
-                    key={connection.id}
-                    connection={connection}
-                    mode='pick'
-                    checked={selectedIds.includes(Number(connection.id))}
-                    pending={pending}
-                    onToggle={toggleConnection}
-                  />
-                ))
-              )}
-            </ShareModalPickerPanelStyled>
-          </ShareModalSectionStyled>
-        </AdministrationModalContentStyled>
-
-        <ModalFooter>
+    <Modal
+      open
+      compact
+      size='md'
+      title={locales.admin_share_connections}
+      onClose={onClose}
+      footer={
+        <>
           {selectedIds.length > 0 ? (
             <Typography variant='caption' color='textText' sx={{ mr: 'auto' }}>
-              {selectedCountLabel}
+              {locales.admin_share_selected_count.replace('{n}', String(selectedIds.length))}
             </Typography>
           ) : null}
-          <Button onClick={handleClose}>{locales.cancel}</Button>
+          <Button onClick={onClose}>{locales.cancel}</Button>
           <Button
             variant='contained'
             disabled={selectedIds.length === 0 || pending}
             data-testid='admin-share-submit'
-            onClick={(): void => {
-              void createMutation.mutateAsync(selectedIds);
-            }}
+            onClick={(): void => createMutation.mutate(selectedIds)}
           >
             {locales.admin_share_grant}
           </Button>
-        </ModalFooter>
-      </AdministrationModalContainerStyled>
+        </>
+      }
+    >
+      <Stack spacing={1.5} data-testid='admin-share-connections-modal'>
+        <Typography color='textText' variant='caption'>
+          {locales.admin_share_connections_hint.replace('{email}', user.email)}
+        </Typography>
+
+        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Search value={search} onChange={setSearch} />
+          </Box>
+          {selectedIds.length > 0 ? (
+            <Button disabled={pending} onClick={(): void => setSelectedIds([])}>
+              {locales.admin_share_clear_selection}
+            </Button>
+          ) : (
+            <Button
+              disabled={pending || visible.length === 0}
+              onClick={(): void => setSelectedIds(visible.map((c) => c.id))}
+            >
+              {locales.admin_share_select_all}
+            </Button>
+          )}
+        </Stack>
+
+        <ShareModalPickerPanelStyled data-testid='admin-share-picker-panel'>
+          {visible.length === 0 ? (
+            <Typography color='textText' variant='body2' sx={{ p: 1.5 }}>
+              {emptyText}
+            </Typography>
+          ) : (
+            visible.map((connection) => (
+              <ShareConnectionPickerRow
+                key={connection.id}
+                connection={connection}
+                checked={selectedIds.includes(connection.id)}
+                disabled={pending}
+                onToggle={(checked): void =>
+                  setSelectedIds((prev) =>
+                    checked ? [...prev, connection.id] : prev.filter((id) => id !== connection.id)
+                  )
+                }
+              />
+            ))
+          )}
+        </ShareModalPickerPanelStyled>
+
+        <SelectInput
+          label={locales.share_role}
+          value={role}
+          options={shareRoleOptions}
+          testId='admin-share-role'
+          onChange={(option): void => {
+            const next = (option as SelectInputOption | null)?.value;
+            if (typeof next === 'string') {
+              setRole(next);
+            }
+          }}
+        />
+        <Box>
+          <FormControlLabel
+            control={
+              <Checkbox
+                data-testid='admin-share-password'
+                checked={passwordShared}
+                onChange={(e): void => setPasswordShared(e.target.checked)}
+                size='small'
+              />
+            }
+            label={locales.share_password}
+          />
+          {passwordShared ? (
+            <Typography color='warning.main' variant='caption' component='p'>
+              {locales.share_password_warning}
+            </Typography>
+          ) : null}
+        </Box>
+      </Stack>
     </Modal>
   );
 }

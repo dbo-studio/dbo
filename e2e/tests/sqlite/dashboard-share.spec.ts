@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
 import { getDbConfig } from "../../fixtures/dbConfigs";
 import { uniqueTestSuffix } from "../../fixtures/uniqueSuffix";
@@ -293,6 +295,34 @@ test.describe("Dashboard share links", () => {
           expect(response.body.data.filters).toEqual([]);
           expect(response.body.data.cards[0].result.rows[0].doubled).toBe(22);
           expect((await view(signed.token + "x")).status).toBe(404);
+
+          await test.step("Only a site in APP_EMBED_ORIGINS can frame it, and an ordinary link never", async () => {
+            // The API serves these pages with their real headers; the Vite dev server does not.
+            const api = new URL(process.env.PLAYWRIGHT_API_URL as string).origin;
+            const site = http.createServer((req, res) => {
+              res.setHeader("Content-Type", "text/html");
+              res.end(`<iframe src="${api}/share/${req.url?.slice(1)}"></iframe>`);
+            });
+            await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+            const port = (site.address() as AddressInfo).port;
+            const host = await visitor.newPage();
+            const framed = async (name: string, token: string, url: string): Promise<void> => {
+              await host.goto(`http://${name}.localhost:${port}/${token}`);
+              await expect.poll(() => host.frames()[1]?.url()).toBe(url);
+            };
+            const blocked = "chrome-error://chromewebdata/";
+            try {
+              await framed("embed", signed.token, `${api}/share/${signed.token}`);
+              await framed("other", signed.token, blocked);
+              await framed("embed", open.token, blocked);
+              const app = await visitor.request.get(`${api}/`);
+              expect(app.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+            } finally {
+              await host.close();
+              site.close();
+            }
+          });
+
           await page.request.delete(`/api/dashboards/${board}/shares/${signed.id}`);
           expect((await view(signed.token)).status).toBe(404);
         });

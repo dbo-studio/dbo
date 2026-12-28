@@ -75,6 +75,7 @@ func (r SafeModePasswordSetRequest) Validate() error {
 func (r SafeModePasswordVerifyRequest) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Password, validation.Required, validation.Length(1, 72)),
+		validation.Field(&r.ConnectionID, validation.NilOrNotEmpty, validation.Min(int32(1))),
 	)
 }
 
