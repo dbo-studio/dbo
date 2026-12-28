@@ -12,6 +12,7 @@ import (
 	serviceAiProvider "github.com/dbo-studio/dbo/internal/service/ai_provider"
 	serviceAuth "github.com/dbo-studio/dbo/internal/service/auth"
 	serviceBackup "github.com/dbo-studio/dbo/internal/service/backup"
+	serviceCatalog "github.com/dbo-studio/dbo/internal/service/catalog"
 	serviceCLI "github.com/dbo-studio/dbo/internal/service/cli"
 	serviceConfig "github.com/dbo-studio/dbo/internal/service/config"
 	serviceConnection "github.com/dbo-studio/dbo/internal/service/connection"
@@ -111,15 +112,16 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 		deps.Config,
 		deps.Logger,
 	)
-	schemaService := serviceSchema.NewSchemaService(repo.ConnectionRepo, cm, deps.Cache)
+	catalogService := serviceCatalog.NewCatalogService(repo.CatalogRepo, repo.ConnectionRepo, cm, deps.Cache, eventHub, deps.Logger)
+	schemaService := serviceSchema.NewSchemaService(repo.ConnectionRepo, cm, deps.Cache, catalogService)
 	nosqlService := serviceNoSQL.NewService(repo.ConnectionRepo, cm, deps.Cache, jobManager, repo.NoSQLRecycleRepo)
 	aiChangesetService := serviceAiChangeset.NewAiChangesetService(repo.AiChangesetRepo, repo.AiAuditRepo, repo.AiChatRepo, repo.ConnectionRepo, schemaService, nosqlService, deps.Logger)
 	adminUsersService := serviceAdminUsers.NewAdminUsersService(repo.UserRepo, repo.WebSessionRepo)
 
-	queryService := serviceQuery.NewQueryService(repo.ConnectionRepo, repo.HistoryRepo, cm, deps.Cache, jobManager)
+	queryService := serviceQuery.NewQueryService(repo.ConnectionRepo, repo.HistoryRepo, cm, deps.Cache, jobManager, catalogService)
 
 	return &Service{
-		ConnectionService:            serviceConnection.NewConnectionService(repo.ConnectionRepo, repo.ConnectionShareRepo, repo.UserRepo, cm, ss, safeModePasswordService, deps.Cache, deps.Logger),
+		ConnectionService:            serviceConnection.NewConnectionService(repo.ConnectionRepo, repo.ConnectionShareRepo, repo.UserRepo, cm, ss, safeModePasswordService, deps.Cache, deps.Logger, catalogService),
 		HistoryService:               serviceHistory.NewHistoryService(repo.HistoryRepo, repo.ConnectionRepo),
 		SavedQueryService:            serviceSavedQuery.NewSavedQueryService(repo.SavedQueryRepo, repo.ConnectionRepo),
 		QuestionService:              questionService,
@@ -128,7 +130,7 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 		EventHub:                     eventHub,
 		NotificationService:          notificationService,
 		DashboardSubscriptionService: dashboardSubscriptionService,
-		TreeService:                  serviceTree.NewTreeService(repo.ConnectionRepo, cm, deps.Cache),
+		TreeService:                  serviceTree.NewTreeService(repo.ConnectionRepo, cm, deps.Cache, catalogService),
 		NoSQLService:                 nosqlService,
 		CLIService:                   serviceCLI.NewService(repo.ConnectionRepo, queryService, nosqlService, deps.Logger),
 		QueryService:                 queryService,

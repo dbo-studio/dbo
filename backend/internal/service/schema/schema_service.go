@@ -9,6 +9,7 @@ import (
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
 	"github.com/dbo-studio/dbo/internal/repository"
+	serviceCatalog "github.com/dbo-studio/dbo/internal/service/catalog"
 	serviceSafemode "github.com/dbo-studio/dbo/internal/service/safemode"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/cache"
@@ -38,14 +39,16 @@ type ISchemaServiceImpl struct {
 	cm             *databaseConnection.ConnectionManager
 	cache          cache.Cache
 	unlockStore    *serviceSafemode.UnlockStore
+	catalog        serviceCatalog.ICatalogService
 }
 
-func NewSchemaService(cr repository.IConnectionRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache) ISchemaService {
+func NewSchemaService(cr repository.IConnectionRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache, catalog serviceCatalog.ICatalogService) ISchemaService {
 	return &ISchemaServiceImpl{
 		connectionRepo: cr,
 		cm:             cm,
 		cache:          appCache,
 		unlockStore:    serviceSafemode.NewUnlockStore(appCache),
+		catalog:        catalog,
 	}
 }
 

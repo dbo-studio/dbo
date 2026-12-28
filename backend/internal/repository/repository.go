@@ -238,6 +238,14 @@ type INotificationRepo interface {
 	Delete(ctx context.Context, ownerID string, id uint) error
 }
 
+// ICatalogRepo stores the object names of each connection, separately for every owner.
+type ICatalogRepo interface {
+	Load(ctx context.Context, ownerID string, connectionID uint) (*model.CatalogState, []model.CatalogLevel, error)
+	// Save writes the state and replaces or deletes only the given levels, all in one transaction.
+	Save(ctx context.Context, state *model.CatalogState, upserts []model.CatalogLevel, deletes []string) error
+	DeleteByConnection(ctx context.Context, connectionID uint) error
+}
+
 type IAiAuditRepo interface {
 	Create(ctx context.Context, entry *model.AiAuditEntry) error
 	List(ctx context.Context, req *dto.AiAuditListRequest) ([]model.AiAuditEntry, error)
@@ -270,6 +278,7 @@ type Repository struct {
 	SafeModePasswordRepo       ISafeModePasswordRepo
 	NoSQLRecycleRepo           INoSQLRecycleRepo
 	TotpLoginChallengeRepo     ITotpLoginChallengeRepo
+	CatalogRepo                ICatalogRepo
 }
 
 func NewRepository(db *gorm.DB, aiCipherKey []byte) *Repository {
@@ -300,5 +309,6 @@ func NewRepository(db *gorm.DB, aiCipherKey []byte) *Repository {
 		SafeModePasswordRepo:       NewSafeModePasswordRepo(db),
 		NoSQLRecycleRepo:           NewNoSQLRecycleRepo(db),
 		TotpLoginChallengeRepo:     NewTotpLoginChallengeRepo(db),
+		CatalogRepo:                NewCatalogRepo(db),
 	}
 }
