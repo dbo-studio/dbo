@@ -14,5 +14,6 @@ var (
 	_ databaseContract.DBToolsRepository        = (*PostgresRepository)(nil)
 	_ databaseContract.TableStructureRepository = (*PostgresRepository)(nil)
 	_ databaseContract.WritePreviewRepository   = (*PostgresRepository)(nil)
+	_ databaseContract.CatalogProvider          = (*PostgresRepository)(nil)
 	_ ddl.TablePlanBuilder                      = (*PostgresRepository)(nil)
 )

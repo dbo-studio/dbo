@@ -14,6 +14,19 @@ type TreeRepository interface {
 	Tree(ctx context.Context, parentID string) (*TreeNode, error)
 }
 
+// TreeLevel is one level of the tree: Node as Tree(ParentID) returns it.
+type TreeLevel struct {
+	ParentID string
+	Node     *TreeNode
+}
+
+// CatalogProvider is an optional interface for drivers that can read all object names below a child of the
+// tree root (a database, or a schema on SQL Server) with a few bulk queries. It returns the same levels as
+// walking Tree would. Drivers without it are walked.
+type CatalogProvider interface {
+	Catalog(ctx context.Context, unitID string) ([]TreeLevel, error)
+}
+
 // NoSQLRepository is the single contract every NoSQL driver implements. It is
 // generic over how data is shown (ContainerSpec/Item), not over a data model.
 // A container is a redis db, a mongo collection, and so on.

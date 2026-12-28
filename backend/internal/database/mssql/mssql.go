@@ -73,6 +73,24 @@ func (m mssql) Views(_ context.Context, db *gorm.DB, namespace string) ([]string
 	return m.objects(db, namespace, "VIEW")
 }
 
+func (mssql) Objects(_ context.Context, db *gorm.DB, namespace string) (map[contract.TreeNodeType][]string, error) {
+	return generic.GroupObjects(db, func(kind string) contract.TreeNodeType {
+		switch kind {
+		case "U":
+			return contract.TableContainerNodeType
+		case "V":
+			return contract.ViewContainerNodeType
+		case "SO":
+			return contract.SequenceContainerNodeType
+		case "P", "PC":
+			return contract.ProcedureContainerNodeType
+		default:
+			return contract.FunctionContainerNodeType
+		}
+	}, `SELECT RTRIM(type) AS kind, name FROM sys.objects WHERE schema_id = SCHEMA_ID(?)
+AND (type IN ('U', 'V', 'SO') OR (is_ms_shipped = 0 AND type IN ('P', 'PC', 'FN', 'IF', 'TF', 'FS', 'FT'))) ORDER BY name`, namespace)
+}
+
 func (mssql) Columns(_ context.Context, db *gorm.DB, namespace, table string) ([]generic.ColumnInfo, error) {
 	type row struct {
 		Name     string
