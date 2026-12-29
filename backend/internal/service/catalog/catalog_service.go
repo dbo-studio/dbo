@@ -32,6 +32,8 @@ type ICatalogService interface {
 	Touch(ctx context.Context, connectionID uint, nodeIDs ...string)
 	// Put stores levels that were just read from the server.
 	Put(ctx context.Context, connection *model.Connection, levels ...contract.TreeLevel) error
+	// Export lists the stored objects for a client's own index. since is the version it already has.
+	Export(ctx context.Context, connectionID uint, since int64) (*Export, error)
 	Search(ctx context.Context, connectionID uint, query, kind string, limit int) (result *SearchResult, ok bool, err error)
 	// Cancel stops a running index of the caller's connection and waits for it.
 	Cancel(ctx context.Context, connectionID uint)

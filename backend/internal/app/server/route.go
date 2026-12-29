@@ -187,6 +187,7 @@ func (r *Server) routing() {
 	connection.Get("/", r.handlers.Connection.Connections)
 	connection.Post("/", r.handlers.Connection.Create)
 	connection.Post("/ping", r.handlers.Connection.Ping)
+	connection.Get("/:id/catalog", r.handlers.TreeHandler.Catalog)
 	connection.Get("/:id/shares", r.handlers.Connection.ListShares)
 	connection.Post("/:id/shares", r.handlers.Connection.CreateShare)
 	connection.Patch("/:id/shares/:userId", r.handlers.Connection.UpdateShare)

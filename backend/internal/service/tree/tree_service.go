@@ -30,6 +30,7 @@ type ITreeService interface {
 	Tree(ctx context.Context, req *dto.TreeListRequest) (*contract.TreeNode, error)
 	Search(ctx context.Context, req *dto.TreeSearchRequest) (*TreeSearchResponse, error)
 	Index(ctx context.Context, req *dto.TreeIndexRequest) error
+	Catalog(ctx context.Context, id int32, since int64) (*serviceCatalog.Export, error)
 	Tabs(ctx context.Context, req *dto.ObjectTabsRequest) ([]contract.FormTab, error)
 	ObjectDetail(ctx context.Context, req *dto.ObjectDetailRequest) (*contract.FormResponse, error)
 	GetDynamicFieldOptions(ctx context.Context, req *dto.DynamicFieldOptionsRequest) ([]contract.FormFieldOption, error)
@@ -137,6 +138,21 @@ func (i ITreeServiceImpl) Index(ctx context.Context, req *dto.TreeIndexRequest) 
 	i.catalog.Refresh(ctx, connection.ID, req.OptIn)
 
 	return nil
+}
+
+// Catalog returns the stored object names of a connection. It never connects, so another connection can be searched.
+func (i ITreeServiceImpl) Catalog(ctx context.Context, id int32, since int64) (*serviceCatalog.Export, error) {
+	connection, err := i.connectionRepo.Find(ctx, id)
+	if err != nil {
+		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+	}
+
+	export, err := i.catalog.Export(ctx, connection.ID, since)
+	if err != nil {
+		return nil, apperror.InternalServerError(err)
+	}
+
+	return export, nil
 }
 
 // objectForms returns the driver behind the object-form routes: SQL drivers, or a NoSQL driver that offers forms.

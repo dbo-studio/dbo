@@ -144,6 +144,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Saved / history          | `shared/saved-history.spec.ts`                | history, save, run, copy on PG + MySQL                  |
 | Object tree search and refresh | `sqlite/{tree-search,tree-refresh}.spec.ts`, `pg\|mysql\|sqlite\|mssql\|clickhouse/tree-search-index.spec.ts` | names indexed after connecting and after DDL, word-part search, search the server, re-index; a refresh keeps folders, scroll and rows, drops stale answers, survives a failed folder |
 | Command palette          | `sqlite/command-palette.spec.ts`              | Alt+K open/toggle/Escape, filter + empty state, arrows + Enter, New editor, Open settings, object search opens data tab |
+| Search Everywhere        | `sqlite/search-everywhere.spec.ts`, `shared/search-matcher.spec.ts` | `@connection`, abbreviations, recents after reload, Shift+Enter structure, columns, saved queries, tabs, dropped table; grammar, ranking, 100k budget |
 | Mobile tab switcher      | `sqlite/mobile-tab-switcher.spec.ts`          | phone shell: tabs sheet lists tabs = badge, select closes sheet, close another tab |
 | Settings / theme         | `shared/settings-theme.spec.ts`               | theme persistence, settings tab + mode icon, search, Security password   |
 

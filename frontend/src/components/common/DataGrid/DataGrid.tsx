@@ -1,6 +1,9 @@
 import { CircularProgress } from '@mui/material';
+import { useSelectedTab } from '@/hooks';
+import { useSearchStore } from '@/store/searchStore/search.store';
+import type { DataTabType } from '@/types';
 import locales from '@/locales';
-import { RefObject, useCallback, useRef, useState, type JSX } from 'react';
+import { RefObject, useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import {
   DataGridLoadingOverlayStyled,
   DataGridRootStyled,
@@ -65,6 +68,18 @@ export default function DataGrid({
     loading,
     tableContainerRef
   });
+
+  // Search Everywhere asked for a column: scroll it next to the checkbox column once it has arrived.
+  const nodeId = useSelectedTab<DataTabType>()?.nodeId;
+  const focusColumn = useSearchStore((s) => s.focusColumn);
+  useEffect(() => {
+    if (standalone || loading || !focusColumn || focusColumn.nodeId !== nodeId) return;
+    const at = tableColumns.findIndex((column) => column.name === focusColumn.column);
+    if (at < 0) return;
+    const left = tableColumns.slice(1, at).reduce((sum, column) => sum + (columnSizes[column.name] ?? 200), 0);
+    tableContainerRef.current?.scrollTo({ left });
+    useSearchStore.getState().setFocusColumn(null);
+  }, [standalone, loading, focusColumn, nodeId, tableColumns, columnSizes]);
 
   const search = useDataGridSearch({ rows, columns: tableColumns });
 

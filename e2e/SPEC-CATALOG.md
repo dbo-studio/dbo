@@ -195,6 +195,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `shared/keyboard-shortcuts.spec.ts`
 - `shared/mcp-panel.spec.ts`
 - `shared/onboarding.spec.ts`
+- `shared/search-matcher.spec.ts`
 - `shared/query-format.spec.ts`
 - `shared/safe-mode.spec.ts`
 - `shared/saved-history.spec.ts`
@@ -255,6 +256,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/boards-sidebar.spec.ts`
 - `sqlite/chart-types.spec.ts`
 - `sqlite/command-palette.spec.ts`
+- `sqlite/search-everywhere.spec.ts`
 - `sqlite/connection-form-failure.spec.ts`
 - `sqlite/connections.spec.ts`
 - `sqlite/dashboard-share.spec.ts`
