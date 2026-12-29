@@ -16,6 +16,8 @@ import (
 
 var filterName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,99}$`)
 
+var errBoardPublished = errors.New("this board is published; only its owner can change its filters")
+
 func (s IDashboardServiceImpl) UpdateFilters(ctx context.Context, id uint, req *dto.DashboardFiltersRequest) (*dto.DashboardResponse, error) {
 	if err := helper.RequirePermission(ctx, permission.BoardsDashboards); err != nil {
 		return nil, err
@@ -24,6 +26,18 @@ func (s IDashboardServiceImpl) UpdateFilters(ctx context.Context, id uint, req *
 	board, err := s.find(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+
+	// Links and schedules send the board out with its owner's access and these default values.
+	if board.Shared {
+		published, err := s.dashboardRepo.Published(ctx, id)
+		if err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+
+		if published {
+			return nil, apperror.Forbidden(errBoardPublished)
+		}
 	}
 
 	if err := validateFilters(board, req.Filters); err != nil {

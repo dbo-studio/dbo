@@ -5,8 +5,6 @@ import (
 	"cmp"
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/gofont/goregular"
-	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
 	"golang.org/x/text/collate"
@@ -19,7 +17,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 )
 
 // Keep the scheduled renderer aligned with chartRows, toPlotRows and MAX_CHART_POINTS.
@@ -35,8 +32,6 @@ type snapshot struct {
 	img          *image.RGBA
 	small, large font.Face
 }
-
-var snapshotFont = sync.OnceValues(func() (*opentype.Font, error) { return opentype.Parse(goregular.TTF) })
 
 func snapshotRows(rows []snapshotRow, s dto.QuestionChart) []snapshotRow {
 	rows = slices.Clone(rows)
@@ -111,18 +106,13 @@ func chartPNG(card dto.PublicCardResponse) []byte {
 	rows := snapshotRows(card.Result.Rows, spec)
 	p := snapshot{spec: spec, rows: rows}
 
-	face, err := snapshotFont()
-	if err != nil {
-		return nil
-	}
-
-	small, err := opentype.NewFace(face, &opentype.FaceOptions{Size: 15, DPI: 72})
+	small, err := newSnapshotFace(15)
 	if err != nil {
 		return nil
 	}
 	defer small.Close()
 
-	large, err := opentype.NewFace(face, &opentype.FaceOptions{Size: 32, DPI: 72})
+	large, err := newSnapshotFace(32)
 	if err != nil {
 		return nil
 	}
@@ -192,16 +182,17 @@ func (p *snapshot) text(x, y, width int, value string, c uint32, large bool) {
 		r = r[:width]
 	}
 
-	if font.MeasureString(face, string(r)).Ceil() > width {
-		for len(r) > 0 && font.MeasureString(face, string(r)+"...").Ceil() > width {
+	// Cut in reading order; the joined, drawn form is only made from what is left.
+	line := visualText(string(r))
+	if font.MeasureString(face, line).Ceil() > width {
+		for len(r) > 0 && font.MeasureString(face, line).Ceil() > width {
 			r = r[:len(r)-1]
+			line = visualText(string(r) + "...")
 		}
-
-		r = append(r, '.', '.', '.')
 	}
 
 	d := font.Drawer{Dst: p.img, Src: ink(c), Face: face, Dot: fixed.P(x, y)}
-	d.DrawString(string(r))
+	d.DrawString(line)
 }
 
 // Rasterize only the shape's bounding box. A scatter plot may contain hundreds of small bubbles.

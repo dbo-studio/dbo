@@ -125,6 +125,28 @@ export function defineReportFilterTests(engine: DbEngine): void {
             expect((await run(id,{day:day(now),window:"@invalid"})).status).toBe(400);
           });
 
+          await test.step("A date range keeps the whole last day on columns with a time", async () => {
+            const today = new Date().toISOString().slice(0, 10);
+            const moments = { postgresql: ["TIMESTAMP", "TIMESTAMPTZ", "DATE"], mysql: ["DATETIME", "DATETIME(6)", "DATE"], mssql: ["DATETIME", "DATETIME2", "DATE"], clickhouse: ["DateTime", "DateTime64(3)", "Date"], sqlite: ["TEXT"] }[engine];
+            for (const [index, type] of moments.entries()) {
+              const events = `${table}_t${index}`;
+              const day = (date: string, time: string) => `'${date}${type.toUpperCase() === "DATE" ? "" : ` ${time}`}'`;
+              try {
+                await raw(createTableSql(engine, events, [`happened ${type}`]));
+                await raw(`INSERT INTO ${events} VALUES (${day(today, "00:00:00")}), (${day(today, "18:30:00")}), (${day("2020-01-31", "23:59:59")}), (${day("2020-02-01", "00:00:00")})`);
+                const id = await question(`SELECT count(*) AS n FROM ${events} WHERE happened BETWEEN {{when:range}}`);
+                for (const window of ["@last7", `${today}..${today}`, "2020-01-31..2020-02-01"]) {
+                  const answer = await run(id, { when: window });
+                  expect(answer.status, `${type} ${window}`).toBe(200);
+                  expect(Number(answer.rows[0].n), `${type} ${window}`).toBe(2);
+                }
+                expect(Number((await run(id, { when: "2020-01-01..2020-01-31" })).rows[0].n), type).toBe(1);
+              } finally {
+                await raw(`DROP TABLE IF EXISTS ${events}`);
+              }
+            }
+          });
+
           await test.step("A date and a true/false filter", async () => {
             const date = await question(`SELECT {{d:date}} AS d`);
             expect(String((await run(date, { d: "2026-01-31" })).rows[0].d)).toContain("2026-01-31");

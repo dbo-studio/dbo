@@ -548,6 +548,30 @@ test.describe("Dashboard subscriptions", () => {
             await page.request.delete(endpoint);
           }
         });
+        await test.step("Chart images draw Persian labels instead of empty boxes", async () => {
+          const persian = (
+            await (await page.request.post("/api/dashboards", { data: { connectionId, name: "Persian " + suffix } })).json()
+          ).data.id;
+          try {
+            // Same length, so without real letters both images would show the same boxes.
+            for (const city of ["\u062a\u0647\u0631\u0627\u0646", "\u0634\u06cc\u0631\u0627\u0632"]) {
+              const saved = await page.request.post("/api/questions", {
+                data: { connectionId, name: "City", sql: `SELECT '${city}' AS city, 5 AS v`, chart: { type: "pie", x: "city", y: ["v"] } },
+              });
+              await page.request.post(`/api/dashboards/${persian}/cards`, { data: { questionId: (await saved.json()).data.id } });
+            }
+            const schedule = await page.request.post(`/api/dashboards/${persian}/subscriptions`, {
+              data: { kind: "webhook", target: hookUrl, frequency: "daily", hour: 2, minute: 0, timezone: "UTC", enabled: false },
+            });
+            const before = webhook.hooks.length;
+            await page.request.post(`/api/dashboards/${persian}/subscriptions/${(await schedule.json()).data.id}/run`);
+            const images = (JSON.parse(webhook.hooks[before].body).cards as Array<{ pngBase64: string }>).map((card) => card.pngBase64);
+            expect(images).toHaveLength(2);
+            expect(images[0]).not.toBe(images[1]);
+          } finally {
+            await page.request.delete(`/api/dashboards/${persian}`);
+          }
+        });
         await test.step("Deleting the dashboard removes its schedules", async () => {
           await page.request.delete(`/api/dashboards/${board}`);
           expect(

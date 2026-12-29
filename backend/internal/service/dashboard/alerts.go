@@ -90,6 +90,9 @@ func (s *ISubscriptionServiceImpl) alertCards(ctx context.Context, b *model.Dash
 		}
 
 		if !matched {
+			// The report ran, so earlier failures are no longer "in a row".
+			sub.ConsecutiveFailures = 0
+
 			return nil, errSkipped
 		}
 

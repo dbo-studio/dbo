@@ -13,7 +13,6 @@ import (
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"strings"
-	"time"
 )
 
 // Bind the locked values to the exact saved reports and mappings. A stale link must never
@@ -42,7 +41,6 @@ func scopeDigest(board *model.Dashboard) string {
 type embedClaims struct {
 	Scope  string            `json:"scope"`
 	Board  uint              `json:"board"`
-	Expiry int64             `json:"exp"`
 	Nonce  string            `json:"jti"`
 	Locked map[string]string `json:"locked"`
 }
@@ -83,7 +81,7 @@ func (s *IShareServiceImpl) signEmbed(board *model.Dashboard, req *dto.Dashboard
 		}
 	}
 
-	payload, err := json.Marshal(embedClaims{Scope: scopeDigest(board), Board: board.ID, Expiry: req.ExpiresAt.Unix(), Nonce: nonce, Locked: req.Locked})
+	payload, err := json.Marshal(embedClaims{Scope: scopeDigest(board), Board: board.ID, Nonce: nonce, Locked: req.Locked})
 	if err != nil {
 		return "", err
 	}
@@ -111,7 +109,8 @@ func (s *IShareServiceImpl) verifyEmbed(token string) (embedClaims, bool) {
 
 	payload, err := decode(parts[1])
 
-	return claims, err == nil && json.Unmarshal(payload, &claims) == nil && claims.Expiry > time.Now().Unix()
+	// The saved share holds the expiry, so changing it there works on a link that is already out.
+	return claims, err == nil && json.Unmarshal(payload, &claims) == nil
 }
 
 // Resolve both the source and identifier from the saved declaration. Visitors supply only a filter name.

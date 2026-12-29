@@ -185,6 +185,8 @@ type IAiChangesetRepo interface {
 }
 
 type IQuestionRepo interface {
+	// Published is true while a board with this report has a live share link or an active schedule.
+	Published(ctx context.Context, id uint) (bool, error)
 	Visible(ctx context.Context, id uint) (*model.Question, error)
 	List(ctx context.Context, connectionID uint) ([]model.Question, error)
 	Find(ctx context.Context, id uint) (*model.Question, error)
@@ -194,6 +196,8 @@ type IQuestionRepo interface {
 }
 
 type IDashboardRepo interface {
+	// Published is true while the board has a live share link or an active schedule.
+	Published(ctx context.Context, id uint) (bool, error)
 	Collections(ctx context.Context, connectionID uint) ([]model.ReportCollection, error)
 	CollectionTeams(ctx context.Context, connectionID uint) ([]model.CollectionTeam, error)
 	SaveCollectionTeam(ctx context.Context, team model.CollectionTeam, remove bool) error

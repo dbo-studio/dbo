@@ -19,7 +19,6 @@ ALTER TABLE dashboards_next RENAME TO dashboards;
 CREATE INDEX idx_dashboards_owner_id ON dashboards(owner_id);
 CREATE INDEX idx_dashboards_connection_id ON dashboards(connection_id);
 COMMIT;
-PRAGMA foreign_keys = ON;
 
 -- +goose Down
 -- Assign unscoped boards a home before rollback.
@@ -42,4 +41,3 @@ ALTER TABLE dashboards_next RENAME TO dashboards;
 CREATE INDEX idx_dashboards_owner_id ON dashboards(owner_id);
 CREATE INDEX idx_dashboards_connection_id ON dashboards(connection_id);
 COMMIT;
-PRAGMA foreign_keys = ON;
