@@ -6,11 +6,11 @@ import { type JSX } from 'react';
 
 /** Read-only SQL the server would run for the ops still open. */
 export default function SqlPreview({ changeset }: { changeset: AiChangeset }): JSX.Element {
-  const { data: queries = [] } = useQuery({
+  const { data } = useQuery({
     // Op statuses are part of the key, so the SQL follows accept/reject.
     queryKey: ['ai-changeset-sql', changeset],
     queryFn: () => api.aiChat.previewChangeset(changeset)
   });
 
-  return <SqlBlock queries={queries} testIdPrefix='ai-sql' />;
+  return <SqlBlock queries={data?.queries ?? []} testIdPrefix='ai-sql' />;
 }

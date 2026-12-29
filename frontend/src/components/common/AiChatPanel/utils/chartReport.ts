@@ -11,6 +11,8 @@ export type ChartReport = {
   columns: string[];
   /** Set once the report is saved. */
   questionId?: number;
+  readOnly?: boolean;
+  shared?: boolean;
   /** Default values of the {{filters}} in sql. */
   params?: Record<string, string>;
 };

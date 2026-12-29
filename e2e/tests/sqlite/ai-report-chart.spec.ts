@@ -108,7 +108,11 @@ test.describe("AI report charts", () => {
             "line",
           );
 
-          await editor.getByTestId("ai-report-type-bar").click();
+          await editor.getByTestId("report-view-table").click();
+          await expect(editor.getByTestId("ai-result-grid")).toBeVisible();
+          await editor.getByTestId("report-view-chart").click();
+          await editor.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Bar", exact:true}).click();
           await expect(editor.getByTestId("ai-chart")).toHaveAttribute(
             "data-type",
             "bar",
@@ -165,21 +169,37 @@ test.describe("AI report charts", () => {
           );
           await editor.getByTestId("ai-report-run").click();
 
-          await editor.getByTestId("ai-report-type-combo").click();
+          await editor.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Combo", exact:true}).click();
           await pick("ai-report-line", "n");
+          await pick("ai-report-type", "Bar");
+          await expect(editor.locator(".recharts-bar")).toHaveCount(2);
+          await pick("report-sort", "Sort descending");
+          await editor.getByTestId("report-limit").fill("1");
+          await pick("report-format", "Currency");
+          await expect(editor.locator(".recharts-bar-rectangle")).toHaveCount(2);
+          await pick("ai-report-type", "Number");
+          await expect(editor.getByTestId("ai-chart")).toContainText("$");
+          await pick("ai-report-type", "Bar");
+          await editor.getByTestId("report-limit").clear();
+          await pick("report-format", "Number");
+          await pick("ai-report-type", "Combo");
           await expect(editor.getByTestId("ai-chart")).toHaveAttribute("data-type", "combo");
           await expect(editor.locator(".recharts-line-curve")).toHaveCount(1);
 
-          await editor.getByTestId("ai-report-type-scatter").click();
+          await editor.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Scatter", exact:true}).click();
           await pick("ai-report-x", "n");
           await pick("ai-report-size", "best");
           await expect(editor.locator(".recharts-scatter-symbol")).toHaveCount(3);
 
-          await editor.getByTestId("ai-report-type-heatmap").click();
+          await editor.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Heatmap", exact:true}).click();
           await pick("ai-report-group", "month");
           await expect(editor.getByTestId("heatmap-cell").first()).toBeVisible();
 
-          await editor.getByTestId("ai-report-type-gauge").click();
+          await editor.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Gauge", exact:true}).click();
           await editor.getByTestId("ai-report-goal").fill("50");
           await expect(editor.getByTestId("gauge-value")).toContainText("/ 50");
           await page.getByTestId("ai-workspace-back").click();

@@ -12,7 +12,7 @@ export type SelectInputProps = {
   disabled?: boolean;
   label?: string;
   helpertext?: string | undefined;
-  value?: string;
+  value?: string | string[];
   emptylabel?: string;
   error?: boolean;
   options: SelectInputOption[];

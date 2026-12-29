@@ -3,6 +3,8 @@ package serviceQuestion
 import (
 	"context"
 	"errors"
+	"maps"
+
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/permission"
 
@@ -17,9 +19,10 @@ import (
 )
 
 var (
-	errQuestionNotFound = errors.New("report not found")
-	errFieldFormat      = errors.New("a field filter names its column as table.column")
-	errNoSQLFilters     = errors.New("field filters are not available on MongoDB and Redis reports")
+	errQuestionNotFound  = errors.New("report not found")
+	errQuestionPublished = errors.New("this report is on a published board; only its owner can change its query or filter values")
+	errFieldFormat       = errors.New("a field filter names its column as table.column")
+	errNoSQLFilters      = errors.New("field filters are not available on MongoDB and Redis reports")
 )
 
 type IQuestionService interface {
@@ -60,7 +63,7 @@ func (s IQuestionServiceImpl) requireConnection(ctx context.Context, connectionI
 }
 
 func (s IQuestionServiceImpl) find(ctx context.Context, id uint) (*model.Question, error) {
-	question, err := s.questionRepo.Find(ctx, id)
+	question, err := s.questionRepo.Visible(ctx, id)
 	if err != nil {
 		return nil, apperror.NotFound(errQuestionNotFound)
 	}
@@ -132,6 +135,12 @@ func (s IQuestionServiceImpl) Create(ctx context.Context, req *dto.QuestionCreat
 	return &response, nil
 }
 
+// changesData is true when the update changes which rows the report returns, not just how it looks.
+func changesData(question *model.Question, req *dto.QuestionUpdateRequest) bool {
+	return (req.SQL != nil && *req.SQL != question.SQL) ||
+		(req.Params != nil && !maps.Equal(*req.Params, ToResponse(question).Params))
+}
+
 func (s IQuestionServiceImpl) Update(ctx context.Context, id uint, req *dto.QuestionUpdateRequest) (*dto.QuestionResponse, error) {
 	if err := helper.RequirePermission(ctx, permission.BoardsReports); err != nil {
 		return nil, err
@@ -140,6 +149,22 @@ func (s IQuestionServiceImpl) Update(ctx context.Context, id uint, req *dto.Ques
 	question, err := s.find(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+
+	if question.ReadOnly {
+		return nil, apperror.Forbidden(errQuestionNotFound)
+	}
+
+	// Links and schedules run the report as its owner, so a guest editor must not choose what they send out.
+	if question.Shared && changesData(question, req) {
+		published, err := s.questionRepo.Published(ctx, id)
+		if err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+
+		if published {
+			return nil, apperror.Forbidden(errQuestionPublished)
+		}
 	}
 
 	if req.SQL != nil {
@@ -189,6 +214,10 @@ func (s IQuestionServiceImpl) Delete(ctx context.Context, id uint) error {
 	question, err := s.find(ctx, id)
 	if err != nil {
 		return err
+	}
+
+	if question.ReadOnly {
+		return apperror.Forbidden(errQuestionNotFound)
 	}
 
 	if err := s.questionRepo.Delete(ctx, question); err != nil {
@@ -250,13 +279,16 @@ func (s IQuestionServiceImpl) FieldValues(ctx context.Context, req *dto.Question
 	}, "SELECT DISTINCT "+column+" AS value FROM "+table+" WHERE "+column+" IS NOT NULL ORDER BY 1", nil)
 }
 
-// placeholderPrefix is how the driver numbers bound values: $1 on PostgreSQL, @p1 on SQL Server, ? elsewhere.
+// placeholderPrefix is how the driver marks bound values: $1 on PostgreSQL, @p1 on SQL Server, ? elsewhere
+// (ClickHouse says so itself, see bound).
 func placeholderPrefix(connectionType string) string {
 	switch {
 	case databaseContract.IsPostgresFamily(connectionType):
 		return "$"
 	case connectionType == databaseContract.SQLServer:
 		return "@p"
+	case connectionType == databaseContract.ClickHouse:
+		return "?"
 	}
 
 	return ""
@@ -282,7 +314,7 @@ func (s IQuestionServiceImpl) guardQuery(ctx context.Context, connectionID int32
 		return nil
 	}
 
-	if _, err := serviceDbtools.GuardReadOnlySQL(text); err != nil {
+	if _, err := serviceDbtools.GuardReadOnlySQLFor(conn.ConnectionType, text); err != nil {
 		return apperror.BadRequest(err)
 	}
 
@@ -337,13 +369,13 @@ func ToResponse(question *model.Question) dto.QuestionResponse {
 
 	return dto.QuestionResponse{
 		ID:           question.ID,
-		ConnectionID: question.ConnectionID,
-		Database:     question.Database,
-		Schema:       question.Schema,
-		Name:         question.Name,
-		SQL:          question.SQL,
-		Chart:        chart,
-		Params:       lo.CoalesceMapOrEmpty(params),
-		UpdatedAt:    lo.FromPtr(question.UpdatedAt),
+		CollectionID: question.CollectionID, ReadOnly: question.ReadOnly, Shared: question.Shared, ConnectionID: question.ConnectionID,
+		Database:  question.Database,
+		Schema:    question.Schema,
+		Name:      question.Name,
+		SQL:       question.SQL,
+		Chart:     chart,
+		Params:    lo.CoalesceMapOrEmpty(params),
+		UpdatedAt: lo.FromPtr(question.UpdatedAt),
 	}
 }

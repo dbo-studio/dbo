@@ -10,6 +10,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/database"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
+	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/samber/lo"
 )
@@ -25,6 +26,7 @@ const (
 // Note says why it cannot be undone when that is the case.
 type WriteCapture struct {
 	target  sqlguard.WriteTarget
+	scope   *dto.WritePreviewRequest
 	keys    []string
 	columns []string
 	before  []map[string]any
@@ -45,21 +47,26 @@ func (s *ISchemaServiceImpl) undoRepo(ctx context.Context, connectionID int32) (
 
 // CaptureWrite reads what a data change will touch before it runs.
 func (s *ISchemaServiceImpl) CaptureWrite(ctx context.Context, req *dto.WritePreviewRequest) *WriteCapture {
-	target, ok := sqlguard.ParseWriteTarget(req.SQL)
+	connectionType, repo, err := s.undoRepo(ctx, req.ConnectionID)
+	if err != nil {
+		return &WriteCapture{Note: err.Error()}
+	}
+
+	syntax := contract.SyntaxOf(connectionType)
+
+	target, ok := sqlguard.ParseWriteTarget(syntax, req.SQL)
 	if !ok {
 		return &WriteCapture{Note: "the statement could not be read to prepare an undo"}
 	}
 
-	capture := &WriteCapture{target: target}
-
-	_, repo, err := s.undoRepo(ctx, req.ConnectionID)
-	if err != nil {
-		capture.Note = err.Error()
-		return capture
+	if target.Upsert {
+		return &WriteCapture{Note: "the insert may also change rows that were there"}
 	}
 
-	structure, err := repo.TableStructure(ctx, target.Table, req.Database, req.Schema)
-	if err != nil {
+	capture := &WriteCapture{target: target, scope: targetScope(connectionType, req, target.Qualifier)}
+
+	structure, err := repo.TableStructure(ctx, target.Table, capture.scope.Database, capture.scope.Schema)
+	if err != nil || len(structure.Columns) == 0 {
 		capture.Note = "the table could not be read"
 		return capture
 	}
@@ -72,52 +79,92 @@ func (s *ISchemaServiceImpl) CaptureWrite(ctx context.Context, req *dto.WritePre
 		return capture
 	}
 
-	if target.Kind == "UPDATE" && lo.SomeBy(target.SetColumns, func(column string) bool { return lo.Contains(capture.keys, column) }) {
+	// The statement may spell a column in another case than the table does.
+	for i, name := range target.SetColumns {
+		column, found := lo.Find(structure.Columns, func(column contract.StructureColumn) bool { return strings.EqualFold(column.Name, name) })
+		if !found {
+			capture.Note = fmt.Sprintf("the column %s could not be found", name)
+			return capture
+		}
+
+		capture.target.SetColumns[i] = column.Name
+	}
+
+	if target.Kind == "UPDATE" && lo.Some(capture.keys, capture.target.SetColumns) {
 		capture.Note = "the change rewrites the primary key"
 		return capture
 	}
 
-	switch target.Kind {
-	case "INSERT":
-		capture.keySet, capture.Note = s.readKeys(ctx, repo, req, target.Table, capture.keys)
-	default:
-		query, ok := sqlguard.SampleQuery(req.SQL, maxUndoRows+1)
-		if !ok {
-			capture.Note = "the rows it touches could not be read"
-			return capture
-		}
+	if target.Kind == "INSERT" {
+		capture.keySet, capture.Note = s.readKeys(ctx, connectionType, repo, capture)
 
-		result, err := repo.RunRawQuery(ctx, &contract.RawQueryRequest{ConnectionID: req.ConnectionID, Query: query, Database: req.Database, Schema: req.Schema})
-		if err != nil {
-			capture.Note = "the rows it touches could not be read"
-			return capture
-		}
-
-		if len(result.Data) > maxUndoRows {
-			capture.Note = fmt.Sprintf("it touches more than %d rows", maxUndoRows)
-			return capture
-		}
-
-		capture.before = result.Data
-		capture.columns = lo.Map(result.Columns, func(column contract.Column, _ int) string { return column.Name })
+		return capture
 	}
+
+	// The statement itself runs in the chat's scope, so its rows are read there and not in the target's.
+	result, err := readRows(ctx, repo, req, target.SampleQuery(syntax, maxUndoRows+1), maxUndoRows+1)
+	if err != nil {
+		capture.Note = "the rows it touches could not be read"
+		return capture
+	}
+
+	if len(result.Data) > maxUndoRows {
+		capture.Note = fmt.Sprintf("it touches more than %d rows", maxUndoRows)
+		return capture
+	}
+
+	capture.before = result.Data
+	capture.columns = lo.Map(result.Columns, func(column contract.Column, _ int) string { return column.Name })
 
 	return capture
 }
 
-func (s *ISchemaServiceImpl) readKeys(
-	ctx context.Context,
-	repo contract.DatabaseRepository,
-	req *dto.WritePreviewRequest,
-	table string,
-	keys []string,
-) (map[string]bool, string) {
+// After marks the undo as incomplete when an earlier change of the same batch set a column this one picks its rows
+// by: the rows were read before either ran, so it may touch rows that were not captured.
+func (c *WriteCapture) After(earlier *WriteCapture) {
+	if c.Note == "" && earlier.target.Kind == "UPDATE" && strings.EqualFold(earlier.target.Table, c.target.Table) && c.target.Picks(earlier.target.SetColumns) {
+		c.Note = "an earlier change in this proposal decides which rows it touches"
+	}
+}
+
+// targetScope is where the table of a statement lives: the schema or database written before its name, else the chat's.
+func targetScope(connectionType string, req *dto.WritePreviewRequest, qualifier string) *dto.WritePreviewRequest {
+	scope := *req
+
+	switch {
+	case contract.IsMysqlFamily(connectionType):
+		scope.Database = lo.CoalesceOrEmpty(lo.EmptyableToPtr(qualifier), req.Database)
+	case connectionType == contract.SQLServer:
+		// SQL Server resolves a bare name in the login's default schema, whatever the chat has selected.
+		scope.Schema = lo.EmptyableToPtr(qualifier)
+	default:
+		scope.Schema = lo.CoalesceOrEmpty(lo.EmptyableToPtr(qualifier), req.Schema)
+	}
+
+	return &scope
+}
+
+// readRows reads at most limit rows. A tool query or an editor page stops at far fewer, so the limit is always given.
+func readRows(ctx context.Context, repo contract.DatabaseRepository, scope *dto.WritePreviewRequest, query string, limit int) (*contract.RawQueryResponse, error) {
 	result, err := repo.RunRawQuery(ctx, &contract.RawQueryRequest{
-		ConnectionID: req.ConnectionID,
-		Query:        fmt.Sprintf("SELECT %s FROM %s LIMIT %d", strings.Join(keys, ", "), table, maxTrackedKeys+1),
-		Database:     req.Database,
-		Schema:       req.Schema,
+		ConnectionID: scope.ConnectionID, Query: query, Database: scope.Database, Schema: scope.Schema, Limit: &limit, ReadOnly: true,
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	return result, databaseCore.CommandError(result)
+}
+
+func (s *ISchemaServiceImpl) readKeys(ctx context.Context, connectionType string, repo contract.DatabaseRepository, capture *WriteCapture) (map[string]bool, string) {
+	keys := lo.Map(capture.keys, func(key string, _ int) string { return identifier(connectionType, key) })
+
+	query := "SELECT " + strings.Join(keys, ", ") + " FROM " + capture.table(connectionType)
+	if connectionType != contract.SQLServer {
+		query += fmt.Sprintf(" LIMIT %d", maxTrackedKeys+1)
+	}
+
+	result, err := readRows(ctx, repo, capture.scope, query, maxTrackedKeys+1)
 	if err != nil {
 		return nil, "the table's keys could not be read"
 	}
@@ -128,10 +175,14 @@ func (s *ISchemaServiceImpl) readKeys(
 
 	set := make(map[string]bool, len(result.Data))
 	for _, row := range result.Data {
-		set[keyOf(row, keys)] = true
+		set[keyOf(row, capture.keys)] = true
 	}
 
 	return set, ""
+}
+
+func (c *WriteCapture) table(connectionType string) string {
+	return qualifiedTable(connectionType, lo.FromPtr(c.scope.Database), lo.FromPtr(c.scope.Schema), c.target.Table)
 }
 
 // WriteUndo builds the one statement that takes an applied data change back, or says why there is none.
@@ -145,7 +196,7 @@ func (s *ISchemaServiceImpl) WriteUndo(ctx context.Context, req *dto.WritePrevie
 		return "", err.Error()
 	}
 
-	table := qualifiedTable(connectionType, lo.FromPtr(req.Database), lo.FromPtr(req.Schema), capture.target.Table)
+	table := capture.table(connectionType)
 	ident := func(name string) string { return identifier(connectionType, name) }
 
 	match := func(row map[string]any) (string, bool) {
@@ -164,7 +215,7 @@ func (s *ISchemaServiceImpl) WriteUndo(ctx context.Context, req *dto.WritePrevie
 
 	switch capture.target.Kind {
 	case "INSERT":
-		after, note := s.readKeys(ctx, repo, req, capture.target.Table, capture.keys)
+		after, note := s.readKeys(ctx, connectionType, repo, capture)
 		if note != "" {
 			return "", note
 		}
@@ -256,6 +307,8 @@ func qualifiedTable(connectionType, database, schema, table string) string {
 		return identifier(connectionType, lo.CoalesceOrEmpty(schema, "public")) + "." + identifier(connectionType, table)
 	case contract.IsMysqlFamily(connectionType) && database != "":
 		return identifier(connectionType, database) + "." + identifier(connectionType, table)
+	case connectionType == contract.SQLServer && schema != "":
+		return identifier(connectionType, schema) + "." + identifier(connectionType, table)
 	default:
 		return identifier(connectionType, table)
 	}
@@ -268,12 +321,21 @@ func literal(connectionType string, value any) (string, bool) {
 	case nil:
 		return "NULL", true
 	case bool:
+		if connectionType == contract.SQLServer {
+			return lo.Ternary(v, "1", "0"), true
+		}
+
 		return strings.ToUpper(strconv.FormatBool(v)), true
 	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
 		return fmt.Sprintf("%d", v), true
 	case float32, float64:
 		return fmt.Sprintf("%v", v), true
 	case time.Time:
+		// PostgreSQL ignores the offset for a column without a time zone and needs it for one with.
+		if contract.IsPostgresFamily(connectionType) {
+			return quoteString(connectionType, v.Format("2006-01-02 15:04:05.999999-07:00")), true
+		}
+
 		return quoteString(connectionType, v.Format("2006-01-02 15:04:05.999999")), true
 	case string:
 		return quoteString(connectionType, v), true

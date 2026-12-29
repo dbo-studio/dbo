@@ -1,19 +1,6 @@
 import { variables } from '@/core/theme/variables';
 import { Box, styled } from '@mui/material';
 
-export const ShareModalSectionStyled = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(1),
-  marginTop: theme.spacing(2)
-}));
-
-export const ShareModalSectionPanelStyled = styled(Box)(({ theme }) => ({
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: variables.radius.medium,
-  overflow: 'hidden'
-}));
-
 export const ShareModalPickerPanelStyled = styled(Box)(({ theme }) => ({
   border: `1px solid ${theme.palette.divider}`,
   borderRadius: variables.radius.medium,
@@ -21,11 +8,12 @@ export const ShareModalPickerPanelStyled = styled(Box)(({ theme }) => ({
   overflowY: 'auto'
 }));
 
-export const ShareModalPickerRowStyled = styled(Box)(({ theme }) => ({
+// A label, so the whole row toggles its checkbox.
+export const ShareModalPickerRowStyled = styled('label')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   gap: theme.spacing(1),
-  padding: theme.spacing(1, 1.5),
+  padding: theme.spacing(0.75, 1.5),
   cursor: 'pointer',
   borderBottom: `1px solid ${theme.palette.divider}`,
   '&:last-child': {
@@ -34,38 +22,4 @@ export const ShareModalPickerRowStyled = styled(Box)(({ theme }) => ({
   '&:hover': {
     backgroundColor: theme.palette.action.hover
   }
-}));
-
-export const ShareModalPickerRowMainStyled = styled(Box)({
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12
-});
-
-export const ShareModalPickerRowTextStyled = styled(Box)({
-  minWidth: 0,
-  flex: 1
-});
-
-export const ShareModalToolbarStyled = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(1.5),
-  marginBottom: theme.spacing(1.5)
-}));
-
-export const ShareModalToolbarActionsStyled = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: theme.spacing(1)
-}));
-
-export const ShareModalExistingActionsStyled = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  flexShrink: 0
 }));

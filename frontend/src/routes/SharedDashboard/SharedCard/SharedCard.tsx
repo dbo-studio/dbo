@@ -1,3 +1,5 @@
+import { plotHeight } from '@/components/common/AgentWorkspace/BoardView/BoardGrid';
+import BoardText from '@/components/common/AgentWorkspace/BoardView/BoardText';
 import type { PublicCardType } from '@/api/dashboard/types';
 import ChartView from '@/components/common/ChartView/ChartView';
 import { variables } from '@/core/theme/variables';
@@ -5,6 +7,12 @@ import { Box, Typography } from '@mui/material';
 import type { JSX } from 'react';
 
 export default function SharedCard({ card }: { card: PublicCardType }): JSX.Element {
+  if (card.kind && card.content)
+    return (
+      <Box data-testid='shared-card' sx={{ height: '100%', p: 1, display: 'flex', flexDirection: 'column' }}>
+        <BoardText kind={card.kind} content={card.content} />
+      </Box>
+    );
   const rows = card.result?.rows ?? [];
   const columns = card.result?.columns?.map((column) => column.name) ?? Object.keys(rows[0] ?? {});
 
@@ -13,7 +21,8 @@ export default function SharedCard({ card }: { card: PublicCardType }): JSX.Elem
       data-testid='shared-card'
       data-width={card.width}
       sx={{
-        gridColumn: card.width === 2 ? 'span 2' : 'span 1',
+        height: '100%',
+        overflow: 'auto',
         border: 1,
         borderColor: 'divider',
         borderRadius: variables.radius.small,
@@ -30,7 +39,7 @@ export default function SharedCard({ card }: { card: PublicCardType }): JSX.Elem
           {card.error}
         </Typography>
       ) : (
-        <ChartView rows={rows} columns={columns} spec={card.chart} height={220} />
+        <ChartView rows={rows} columns={columns} spec={card.chart} height={plotHeight(card.h)} />
       )}
     </Box>
   );

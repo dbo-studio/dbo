@@ -20,7 +20,14 @@ type (
 		// Size is the measure that sizes a scatter chart's bubbles.
 		Size string `json:"size,omitempty"`
 		// Goal is what a gauge's value is measured against.
-		Goal float64 `json:"goal,omitempty"`
+		Goal     float64 `json:"goal,omitempty"`
+		Format   string  `json:"format,omitempty"`
+		Decimals *int    `json:"decimals,omitempty"`
+		Currency string  `json:"currency,omitempty"`
+		Xlabel   string  `json:"xLabel,omitempty"`
+		Ylabel   string  `json:"yLabel,omitempty"`
+		Sort     string  `json:"sort,omitempty"`
+		Limit    int     `json:"limit,omitempty"`
 	}
 
 	QuestionListRequest struct {
@@ -67,6 +74,9 @@ type (
 	}
 
 	QuestionResponse struct {
+		CollectionID uint              `json:"collectionId"`
+		ReadOnly     bool              `json:"readOnly"`
+		Shared       bool              `json:"shared"`
 		ID           uint              `json:"id"`
 		ConnectionID uint              `json:"connectionId"`
 		Database     string            `json:"database,omitempty"`

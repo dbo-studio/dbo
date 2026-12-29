@@ -252,7 +252,8 @@ func splitStatements(sql string) []string {
 }
 
 func readDollarQuoteTag(runes []rune, start int) (string, bool) {
-	if start+1 >= len(runes) || runes[start] != '$' {
+	// A $ inside a name (a$$) quotes nothing, and a tag cannot start with a digit ($1 is a parameter).
+	if start+1 >= len(runes) || runes[start] != '$' || start > 0 && isWordRune(runes[start-1]) || unicode.IsDigit(runes[start+1]) {
 		return "", false
 	}
 

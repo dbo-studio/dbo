@@ -92,7 +92,7 @@ func (r *Registry) ValidateNoSQLQuery(ctx context.Context, connectionID int32, t
 		return err
 	}
 
-	repo, err := r.nosqlRepo(ctx, connectionID)
+	repo, _, err := r.nosqlRepo(ctx, connectionID)
 	if err != nil {
 		return err
 	}
@@ -111,8 +111,12 @@ func (r *Registry) RunNoSQLQuery(ctx context.Context, connectionID int32, text s
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 
-	repo, err := r.nosqlRepo(ctx, connectionID)
+	repo, conn, err := r.nosqlRepo(ctx, connectionID)
 	if err != nil {
+		return "", err
+	}
+
+	if err := r.EnforceRead(ctx, conn); err != nil {
 		return "", err
 	}
 

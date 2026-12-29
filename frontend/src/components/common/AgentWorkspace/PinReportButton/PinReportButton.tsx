@@ -12,10 +12,12 @@ import { toast } from 'sonner';
 /** Pins a chart to a board, saving it as a report first when needed; a new board can be named in the menu. */
 export default function PinReportButton({
   report,
+  scope,
   onSaved,
   icon
 }: {
   report: ChartReport;
+  scope?: { database?: string; schema?: string };
   onSaved?: (report: ChartReport) => void;
   /** Toolbar style: an icon button with a tooltip instead of a text button. */
   icon?: boolean;
@@ -24,7 +26,7 @@ export default function PinReportButton({
   const connectionId = Number(useConnectionStore((state) => state.currentConnectionId));
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [name, setName] = useState('');
-  const { mutateAsync: save } = useSaveReport();
+  const { mutateAsync: save } = useSaveReport(scope);
   const { data: boards } = useQuery({
     queryKey: ['dashboards', connectionId],
     queryFn: () => api.dashboard.getDashboards(connectionId),

@@ -127,6 +127,17 @@ test.describe("Undo for data changes", () => {
           expect(await snapshot()).toBe(original);
         });
 
+        await test.step("A change of more rows than a preview shows is undone in full", async () => {
+          await query(
+            `WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i + 1 FROM n WHERE i < 249) INSERT INTO ${people} SELECT i, 'p' || i, NULL FROM n`,
+          );
+          const many = await snapshot();
+          await applyAndUndo(`UPDATE ${people} SET note = 'all' WHERE id >= 100`);
+          expect(await snapshot()).toBe(many);
+          await applyAndUndo(`DELETE FROM ${people} WHERE id >= 100`);
+          expect(await snapshot()).toBe(many);
+        });
+
         await test.step("A table without a primary key says why it cannot be undone", async () => {
           await query(`CREATE TABLE ${loose} (name TEXT)`);
           await query(`INSERT INTO ${loose} VALUES ('a')`);

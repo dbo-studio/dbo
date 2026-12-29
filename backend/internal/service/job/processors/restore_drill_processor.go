@@ -117,7 +117,7 @@ func (p *RestoreDrillProcessor) Process(ctx context.Context, job *model.Job) err
 		if connection.ConnectionType == string(databaseContract.Sqlite) {
 			res = p.drillSQLite(ctx, job, &plain)
 		} else {
-			res = p.drillSQL(ctx, connection, &plain)
+			res = p.drillSQL(ctx, connection, &plain, jobData.SeedArtifactID)
 		}
 	}
 
@@ -140,7 +140,7 @@ func (p *RestoreDrillProcessor) Process(ctx context.Context, job *model.Job) err
 }
 
 // drillSQL restores a SQL dump into a scratch database on the connection's server and counts tables.
-func (p *RestoreDrillProcessor) drillSQL(ctx context.Context, connection *model.Connection, artifact *model.BackupArtifact) (res drillResult) {
+func (p *RestoreDrillProcessor) drillSQL(ctx context.Context, connection *model.Connection, artifact *model.BackupArtifact, seedID uint) (res drillResult) {
 	if !strings.HasSuffix(artifact.FileName, ".sql") {
 		return drillResult{drillSkipped, "This backup is not a SQL dump."}
 	}
@@ -188,22 +188,28 @@ func (p *RestoreDrillProcessor) drillSQL(ctx context.Context, connection *model.
 		}
 	}()
 
-	cmd, err := serviceBackup.PlanNativeRestore(ctx, connection, password, name, artifact)
-	if errors.Is(err, serviceBackup.ErrNativeUnavailable) {
-		return drillResult{drillSkipped, err.Error()}
+	if seedID != 0 {
+		seed, err := p.artifactRepo.FindByOwner(ctx, seedID, artifact.OwnerID)
+
+		if err != nil || seed.ConnectionID != artifact.ConnectionID || seed.Database != artifact.Database || seed.Schema != artifact.Schema || seed.Status != model.BackupStatusCompleted || seed.ID >= artifact.ID || !strings.HasSuffix(seed.FileName, ".sql") {
+			return drillResult{drillFailed, "Choose an older completed SQL backup of the same database and schema."}
+		}
+
+		if err := serviceBackup.EnsureLocal(ctx, p.remote, seed); err != nil {
+			return drillResult{drillFailed, err.Error()}
+		}
+
+		if !helper.IsReadableBackupPath(seed.FilePath) {
+			return drillResult{drillFailed, "The older backup is unavailable."}
+		}
+
+		if result := replayDrill(ctx, connection, password, name, seed); result.status != drillPassed {
+			return result
+		}
 	}
 
-	if err != nil {
-		return drillResult{drillFailed, err.Error()}
-	}
-
-	stderr, err := cmd.Run(ctx)
-	if err != nil {
-		return drillResult{drillFailed, err.Error()}
-	}
-
-	if failures := restoreErrors(stderr); len(failures) > 0 {
-		return drillResult{drillFailed, fmt.Sprintf("The restore hit %d error(s); first: %s", len(failures), failures[0])}
+	if result := replayDrill(ctx, connection, password, name, artifact); result.status != drillPassed {
+		return result
 	}
 
 	count, err := serviceBackup.PlanNativeQuery(ctx, connection, password, name, serviceBackup.TableCountSQL(driver, name, artifact.Schema))
@@ -341,4 +347,26 @@ func (p *RestoreDrillProcessor) notify(ctx context.Context, artifact *model.Back
 	}
 
 	p.remote.Notify(ctx, artifact.OwnerID, schedule.Channels(), e)
+}
+
+func replayDrill(ctx context.Context, connection *model.Connection, password, name string, artifact *model.BackupArtifact) drillResult {
+	cmd, err := serviceBackup.PlanNativeRestore(ctx, connection, password, name, artifact)
+	if errors.Is(err, serviceBackup.ErrNativeUnavailable) {
+		return drillResult{drillSkipped, err.Error()}
+	}
+
+	if err != nil {
+		return drillResult{drillFailed, err.Error()}
+	}
+
+	stderr, err := cmd.Run(ctx)
+	if err != nil {
+		return drillResult{drillFailed, err.Error()}
+	}
+
+	if failures := restoreErrors(stderr); len(failures) > 0 {
+		return drillResult{drillFailed, fmt.Sprintf("The restore hit %d error(s); first: %s", len(failures), failures[0])}
+	}
+
+	return drillResult{status: drillPassed}
 }

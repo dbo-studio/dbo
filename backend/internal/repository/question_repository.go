@@ -18,10 +18,18 @@ func NewQuestionRepo(db *gorm.DB) IQuestionRepo {
 func (r QuestionRepoImpl) List(ctx context.Context, connectionID uint) ([]model.Question, error) {
 	var questions []model.Question
 
-	err := r.db.WithContext(ctx).
-		Where("connection_id = ? AND owner_id = ?", connectionID, helper.CtxOwnerID(ctx)).
+	roles, err := collectionRoles(r.db.WithContext(ctx), connectionID, helper.CtxOwnerID(ctx))
+	if err != nil {
+		return nil, err
+	}
+
+	err = visible(r.db.WithContext(ctx), helper.CtxOwnerID(ctx), roles).Where("connection_id = ?", connectionID).
 		Order("updated_at desc, id desc").
 		Find(&questions).Error
+
+	for i := range questions {
+		markReport(&questions[i], helper.CtxOwnerID(ctx), roles)
+	}
 
 	return questions, err
 }
@@ -46,7 +54,7 @@ func (r QuestionRepoImpl) Create(ctx context.Context, question *model.Question) 
 }
 
 func (r QuestionRepoImpl) Save(ctx context.Context, question *model.Question) error {
-	return r.db.WithContext(ctx).Save(question).Error
+	return r.db.WithContext(ctx).Omit("collection_id", "owner_id").Save(question).Error
 }
 
 // Delete removes the report and its cards on boards; the app database does not enforce foreign keys.

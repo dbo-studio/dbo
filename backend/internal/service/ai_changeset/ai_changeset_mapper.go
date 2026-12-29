@@ -1,6 +1,9 @@
 package serviceAiChangeset
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -57,6 +60,7 @@ func changesetToResponse(changeset *model.AiChangeset, connectionType string) (*
 			ConnectionID: int32(changeset.ConnectionID),
 			Database:     changeset.Database,
 			Schema:       changeset.Schema,
+			Version:      openVersion(changeset),
 			Ops: lo.Map(rows, func(row *model.AiChangesetOp, i int) dto.AiChangesetOp {
 				return dto.AiChangesetOp{
 					Position:       row.Position,
@@ -78,6 +82,7 @@ func changesetToResponse(changeset *model.AiChangeset, connectionType string) (*
 		ConnectionID: int32(changeset.ConnectionID),
 		Database:     changeset.Database,
 		Schema:       changeset.Schema,
+		Version:      openVersion(changeset),
 		Ops: lo.Map(rows, func(row *model.AiChangesetOp, i int) dto.AiChangesetOp {
 			return dto.AiChangesetOp{
 				Position:       row.Position,
@@ -120,6 +125,19 @@ func opLabel(op dto.SchemaChangeOp) string {
 	default:
 		return op.Op + " " + op.Table
 	}
+}
+
+// openVersion hashes the ops an apply would run now.
+func openVersion(changeset *model.AiChangeset) string {
+	hash := sha256.New()
+
+	for _, op := range changeset.Ops {
+		if isOpenStatus(op.Status) {
+			fmt.Fprintf(hash, "%d:%s\n", op.Position, op.OpJSON)
+		}
+	}
+
+	return hex.EncodeToString(hash.Sum(nil))[:16]
 }
 
 // isOpenStatus reports whether an op still waits for the user: not rejected, not applied.

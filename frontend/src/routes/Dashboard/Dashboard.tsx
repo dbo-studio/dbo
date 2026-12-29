@@ -32,7 +32,7 @@ export default function Dashboard(): JSX.Element {
 
   return (
     <Box sx={{ height: '100%' }} data-testid='dashboard-tab'>
-      <BoardView board={board} />
+      <BoardView key={board.id} board={board} />
     </Box>
   );
 }

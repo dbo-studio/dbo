@@ -1,3 +1,4 @@
+import { boardFilters } from '../../BoardView/boardFilters';
 import Segmented from '@/components/base/Segmented/Segmented';
 import api from '@/api';
 import type { DashboardType } from '@/api/dashboard/types';
@@ -5,7 +6,7 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import FieldInput from '@/components/base/FieldInput/FieldInput';
 import Modal from '@/components/base/Modal/Modal';
 import locales from '@/locales';
-import { Button, CircularProgress, InputBase, Switch, Typography } from '@mui/material';
+import { TextField, Button, CircularProgress, InputBase, Switch, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type JSX } from 'react';
 import { toast } from 'sonner';
@@ -31,6 +32,9 @@ export default function ShareForm({ board, onClose }: { board: DashboardType; on
   const [date, setDate] = useState('');
   const [password, setPassword] = useState('');
   // The link exists in full only now; the server keeps a hash, so it is shown here once.
+  const [embed, setEmbed] = useState(false);
+  const [allowValues, setAllowValues] = useState(false);
+  const [locked, setLocked] = useState<Record<string, string>>({});
   const [created, setCreated] = useState('');
   const [allowFilters, setAllowFilters] = useState(false);
   const { data } = useQuery({
@@ -45,11 +49,18 @@ export default function ShareForm({ board, onClose }: { board: DashboardType; on
       return api.dashboard.createShare(board.id, {
         ...(expiry ? { expiresAt: endOfDay(expiry) } : {}),
         ...(password ? { password } : {}),
-        ...(allowFilters ? { allowFilters } : {})
+        ...(embed
+          ? { embed, locked: Object.fromEntries(Object.entries(locked).filter(([, value]) => value !== '')) }
+          : { allowFilters, allowValues })
       });
     },
     onSuccess: async (share) => {
-      setCreated(`${window.location.origin}/share/${share.token}`);
+      const url = `${window.location.origin}/share/${share.token}`;
+      setCreated(
+        embed
+          ? `<iframe src="${url}" title="Dashboard" width="100%" height="640" referrerpolicy="no-referrer"></iframe>`
+          : url
+      );
       setPassword('');
       await queryClient.invalidateQueries({ queryKey: ['dashboard-shares', board.id] });
     },
@@ -69,7 +80,7 @@ export default function ShareForm({ board, onClose }: { board: DashboardType; on
           {available && (
             <Button
               variant='contained'
-              disabled={isPending || (days === CUSTOM && !date)}
+              disabled={isPending || (embed && days === 0) || (days === CUSTOM && !date)}
               onClick={() => create()}
               data-testid='share-create'
             >
@@ -130,19 +141,52 @@ export default function ShareForm({ board, onClose }: { board: DashboardType; on
                 />
               </ShareFieldGrowStyled>
             </Field>
-            <Field label={locales.share_allow_filters}>
-              <Switch
-                size='small'
-                checked={allowFilters}
-                onChange={(event) => setAllowFilters(event.target.checked)}
-                slotProps={{
-                  input: {
-                    'aria-label': locales.share_allow_filters,
-                    'data-testid': 'share-allow-filters'
-                  } as React.InputHTMLAttributes<HTMLInputElement>
-                }}
-              />
+            <Field label='Signed iframe'>
+              <Switch size='small' checked={embed} onChange={(event) => setEmbed(event.target.checked)} />
             </Field>
+            {embed ? (
+              <>
+                <Typography variant='caption'>
+                  Choose an expiry. Locked values are visible to viewers. Empty fields use saved defaults. Other sites
+                  can show the iframe only if the server lists them in APP_EMBED_ORIGINS.
+                </Typography>
+                {boardFilters(board).map((filter) => (
+                  <TextField
+                    key={filter.name}
+                    fullWidth
+                    label={filter.name}
+                    placeholder={filter.default}
+                    value={locked[filter.name] ?? ''}
+                    onChange={(event) => setLocked({ ...locked, [filter.name]: event.target.value })}
+                  />
+                ))}
+              </>
+            ) : (
+              <>
+                <Field label={locales.share_allow_filters}>
+                  <Switch
+                    size='small'
+                    checked={allowFilters}
+                    onChange={(event) => setAllowFilters(event.target.checked)}
+                    slotProps={{
+                      input: {
+                        'aria-label': locales.share_allow_filters,
+                        'data-testid': 'share-allow-filters'
+                      } as React.InputHTMLAttributes<HTMLInputElement>
+                    }}
+                  />
+                </Field>
+                {allowFilters && (
+                  <Field label='Expose distinct field values'>
+                    <Switch
+                      size='small'
+                      checked={allowValues}
+                      onChange={(event) => setAllowValues(event.target.checked)}
+                    />
+                  </Field>
+                )}
+              </>
+            )}
           </Section>
 
           {created && (

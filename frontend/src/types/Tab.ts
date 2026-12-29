@@ -92,7 +92,8 @@ export type DashboardTabType = BaseTab & {
 export type QuestionTabType = BaseTab & {
   name: string;
   mode: TabMode.Question;
-  questionId: number;
+  questionId?: number;
+  draft?: { sql: string; database?: string; schema?: string; preview?: boolean };
 };
 
 export type SettingsTabType = BaseTab & {
