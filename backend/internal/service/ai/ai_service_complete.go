@@ -10,6 +10,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/database"
 	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
+	"github.com/dbo-studio/dbo/internal/model"
 	aiProvider "github.com/dbo-studio/dbo/internal/service/ai/provider"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
 	"github.com/dbo-studio/dbo/pkg/apperror"
@@ -83,6 +84,8 @@ func (s *AiServiceImpl) Complete(ctx context.Context, req *dto.AiInlineCompleteR
 		Engine:  conn.ConnectionType,
 	}
 
+	startedAt := time.Now()
+
 	providerResp, err := provider.Complete(ctx, providerReq)
 	if err != nil {
 		if isRequestCanceled(ctx, err) {
@@ -93,6 +96,8 @@ func (s *AiServiceImpl) Complete(ctx context.Context, req *dto.AiInlineCompleteR
 
 		return nil, err
 	}
+
+	s.recordUsage(ctx, dbProvider.Type, completeModel, "", model.AiUsageKindCompletion, providerResp.Usage, time.Since(startedAt))
 
 	response := &dto.AiInlineCompleteResponse{
 		Completion: providerResp.Completion,

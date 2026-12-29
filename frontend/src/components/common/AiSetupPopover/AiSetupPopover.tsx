@@ -3,7 +3,7 @@ import FieldInput from '@/components/base/FieldInput/FieldInput';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import { getAiStatus } from '@/core/ai/aiStatus';
-import { PROVIDER_NAMES } from '@/core/ai/providerNames';
+import { isLocalAgent, PROVIDER_NAMES } from '@/core/ai/providerNames';
 import { validateProvider } from '@/core/ai/providerValidation';
 import { canManageAiSettings } from '@/core/auth/permissions';
 import { openSettings } from '@/core/settings/openSettings';
@@ -15,6 +15,7 @@ import { Button, Link, Popover, Stack, Typography } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import ModelPicker from '../Settings/AiPanel/AiProvidersPanel/ModelPicker';
+import { useProviderModels } from '../Settings/AiPanel/AiProvidersPanel/useProviderModels';
 import { AiSetupFormStyled } from './AiSetupPopover.styled';
 
 type AiSetupPopoverProps = {
@@ -51,13 +52,26 @@ export default function AiSetupPopover({ open, anchorEl, onClose, onReady }: AiS
       })
     : {};
 
+  // Models load as soon as the provider can answer: a local agent or a saved key at once, else once a key is typed.
+  const { models: listed, loading: loadingModels } = useProviderModels(
+    selected,
+    { url: currentUrl, apiKey: currentKey, timeout: selected?.timeout },
+    open &&
+      Boolean(selected) &&
+      canEdit &&
+      !errors.url &&
+      !errors.apiKey &&
+      (isLocalAgent(selected?.type) || apiKey !== '' || url !== undefined || Boolean(selected?.apiKey))
+  );
+  const modelOptions = [...new Set([...(selected?.models ?? []), ...listed])];
+
   const { mutateAsync: saveMutation, isPending } = useMutation({
     mutationFn: (provider: AiProviderType) =>
       api.aiProvider.updateProvider(provider.id, {
         isActive: true,
         url: currentUrl.trim(),
         model: currentModel,
-        models: provider.models.includes(currentModel) ? provider.models : [...provider.models, currentModel],
+        models: [...new Set([...modelOptions, currentModel])],
         ...(apiKey ? { apiKey } : {})
       })
   });
@@ -121,7 +135,7 @@ export default function AiSetupPopover({ open, anchorEl, onClose, onReady }: AiS
           inputProps={{ 'data-testid': 'ai-setup-url' }}
         />
       )}
-      {selected && selected.type !== 'ollama' && (
+      {selected && selected.type !== 'ollama' && !isLocalAgent(selected.type) && (
         <FieldInput
           label={locales.api_key}
           type='password'
@@ -137,8 +151,9 @@ export default function AiSetupPopover({ open, anchorEl, onClose, onReady }: AiS
         <ModelPicker
           providerType={selected.type}
           value={currentModel}
-          options={selected.models}
+          options={modelOptions}
           error={shown('model')}
+          placeholder={loadingModels ? locales.ai_models_loading : undefined}
           onChange={setModel}
         />
       )}

@@ -25,6 +25,10 @@ func (f *ProviderFactory) CreateProvider(ctx context.Context, provider *model.Ai
 	case model.AIProviderTypeOllama:
 		return NewOllamaProvider(ctx, provider)
 	default:
+		if model.IsLocalAgent(provider.Type) {
+			return NewLocalAgentProvider(provider), nil
+		}
+
 		return nil, fmt.Errorf("unsupported provider type: %s", provider.Type)
 	}
 }

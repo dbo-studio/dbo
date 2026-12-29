@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/model"
 	aiProvider "github.com/dbo-studio/dbo/internal/service/ai/provider"
 	"github.com/dbo-studio/dbo/pkg/apperror"
+	"github.com/dbo-studio/dbo/pkg/helper"
+	"github.com/dbo-studio/dbo/pkg/permission"
 	"github.com/goccy/go-json"
 	"github.com/samber/lo"
 )
@@ -20,6 +23,12 @@ func (s *AiServiceImpl) createProvider(ctx context.Context, req *dto.AiChatReque
 	dbProvider, err := s.resolveProvider(ctx, req)
 	if err != nil {
 		return nil, nil, err
+	}
+
+	if model.IsLocalAgent(dbProvider.Type) {
+		if err := helper.RequirePermission(ctx, permission.AiAgents); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	client, err := s.providerFactory.CreateProvider(ctx, dbProvider)
@@ -226,7 +235,7 @@ func earlierToolResults(chat *model.AiChat) string {
 // running summary. A failure only costs memory of older messages, so it is logged, not returned.
 // shortcut: only the loaded rows (historyFetchCount) are folded; older unsummarized ones are lost, which a
 // chat that stopped summarizing for many turns could notice.
-func (s *AiServiceImpl) refreshSummary(ctx context.Context, provider aiProvider.IAiProvider, modelName string, chat *model.AiChat) {
+func (s *AiServiceImpl) refreshSummary(ctx context.Context, provider aiProvider.IAiProvider, dbProvider *model.AiProvider, chat *model.AiChat) {
 	pending := lo.Filter(chat.Messages, func(m model.AiChatMessage, _ int) bool {
 		return m.Type.IsConversational() && m.ID > chat.SummaryUpTo
 	})
@@ -250,14 +259,18 @@ func (s *AiServiceImpl) refreshSummary(ctx context.Context, provider aiProvider.
 		fmt.Fprintf(&prompt, "%s: %s\n", message.Role, truncate(message.Content, maxSummaryLineLen))
 	}
 
+	startedAt := time.Now()
+
 	response, err := provider.StreamChat(ctx, &aiProvider.ChatRequest{
-		Model:    modelName,
+		Model:    dbProvider.Model,
 		Messages: []model.AiChatMessage{{Role: model.AiChatMessageRoleUser, Content: prompt.String()}},
 	}, func(aiProvider.StreamEvent) error { return nil })
 	if err != nil {
 		s.logger.Error(fmt.Sprintf("Failed to summarize chat %d: %v", chat.ID, err))
 		return
 	}
+
+	s.recordUsage(ctx, dbProvider.Type, dbProvider.Model, "", model.AiUsageKindSummary, response.Usage, time.Since(startedAt))
 
 	summary := strings.TrimSpace(lo.CoalesceOrEmpty(response.Content, strings.Join(lo.Map(response.Contents,
 		func(content model.AiChatMessageContent, _ int) string { return content.Content }), "\n")))
