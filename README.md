@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://dbo-studio.com">Website</a> ·
   <a href="https://github.com/dbo-studio/dbo/releases">Releases</a> ·
-  <a href="docs/index.md">Docs</a> ·
+  <a href="https://dbo-studio.com/docs">Docs</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -95,12 +95,12 @@
 
 | Database | Status |
 | -------- | ------ |
-| PostgreSQL — plus Supabase, Neon, AlloyDB, TimescaleDB, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
-| MySQL — plus MariaDB, Percona, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
-| SQLite | Supported |
-| MongoDB | Supported |
-| Redis, Valkey, KeyDB, Dragonfly | Supported |
-| SQL Server, ClickHouse | Beta — browse, query, edit rows, create and alter tables (ClickHouse: mutations, engines, materialized views) |
+| [PostgreSQL](https://dbo-studio.com/docs/guides/postgresql) — plus Supabase, Neon, AlloyDB, TimescaleDB, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
+| [MySQL](https://dbo-studio.com/docs/guides/mysql) — plus MariaDB, Percona, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
+| [SQLite](https://dbo-studio.com/docs/guides/sqlite) | Supported |
+| [MongoDB](https://dbo-studio.com/docs/guides/mongodb) | Supported |
+| [Redis](https://dbo-studio.com/docs/guides/redis), Valkey, KeyDB, Dragonfly | Supported |
+| [SQL Server](https://dbo-studio.com/docs/guides/sql-server), [ClickHouse](https://dbo-studio.com/docs/guides/clickhouse) | Beta — browse, query, edit rows, create and alter tables (ClickHouse: mutations, engines, materialized views) |
 
 ## Quick start
 
@@ -142,6 +142,20 @@ Open [http://localhost:9000](http://localhost:9000). For Compose, environment va
 
 ## Documentation
 
+Using DBO Studio, on [dbo-studio.com/docs](https://dbo-studio.com/docs):
+
+| Guide | |
+| ----- | - |
+| [Installation](https://dbo-studio.com/docs/get-started/installation) | Desktop app or Docker |
+| [Quickstart](https://dbo-studio.com/docs/get-started/quickstart) | From a fresh install to your first query |
+| [SQL editor](https://dbo-studio.com/docs/guides/sql-editor) | Autocomplete, history and saved queries |
+| [AI assistant](https://dbo-studio.com/docs/guides/ai-assistant) | Ask questions, fix SQL, draw charts |
+| [MCP server](https://dbo-studio.com/docs/guides/mcp) | Connect Cursor, Claude Code and other AI tools |
+| [Backups](https://dbo-studio.com/docs/guides/backups) | Manual and scheduled backups, restore tests |
+| [Dashboards](https://dbo-studio.com/docs/guides/dashboards) | Put reports on one page and share them |
+
+Deploying and developing, in this repository:
+
 | Guide | |
 | ----- | - |
 | [Getting started](docs/development/getting-started.md) | Local web stack, sample databases, desktop dev |
@@ -152,7 +166,7 @@ Open [http://localhost:9000](http://localhost:9000). For Compose, environment va
 | [SSH tunnels](docs/deployment/ssh-tunnel.md) | Reaching databases through a bastion |
 | [Testing](docs/development/testing.md) | Playwright e2e suite |
 
-Full index: [`docs/index.md`](docs/index.md).
+Full repository index: [`docs/index.md`](docs/index.md).
 
 ## Development
 
