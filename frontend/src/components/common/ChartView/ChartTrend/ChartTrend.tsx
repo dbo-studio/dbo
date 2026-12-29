@@ -1,4 +1,4 @@
-import { formatNumber, trendOf, type ChartSpec } from '@/core/charts/chartSpec';
+import { chartFormatter, trendOf, type ChartSpec } from '@/core/charts/chartSpec';
 import locales from '@/locales';
 import { Typography, useTheme } from '@mui/material';
 import type { JSX } from 'react';
@@ -14,10 +14,11 @@ export default function ChartTrend({ rows, spec }: Props): JSX.Element {
   const { current, previous, change } = trendOf(rows, spec.y[0]);
   const up = (change ?? 0) >= 0;
 
+  const formatNumber = chartFormatter(spec);
   return (
     <ChartMetricRoot data-testid='ai-chart' data-type='trend'>
       <Typography variant='caption' color='textSubdued'>
-        {spec.y[0]}
+        {spec.yLabel || spec.y[0]}
       </Typography>
       <ChartMetricValue data-testid='trend-value'>{formatNumber(current)}</ChartMetricValue>
       {change !== null && (

@@ -18,11 +18,17 @@ export default function History({ boardId, sub }: { boardId: number; sub: Subscr
       {(data ?? []).map((run) => (
         <Typography key={run.id} variant='caption' data-testid='schedule-run' data-status={run.status}>
           {new Date(run.startedAt).toLocaleString()} ·{' '}
-          {run.status === 'ok' ? locales.schedule_run_ok : locales.schedule_run_failed}
+          {run.status === 'ok'
+            ? locales.schedule_run_ok
+            : run.status === 'skipped'
+              ? 'Skipped'
+              : locales.schedule_run_failed}
           {run.manual && ` · ${locales.schedule_run_manual}`}
           {run.status === 'ok'
             ? ` · ${locales.schedule_reports.replace('{count}', String(run.reports))}`
-            : ` · ${run.error}`}
+            : run.status === 'skipped'
+              ? ''
+              : ` · ${run.error}`}
         </Typography>
       ))}
     </HistoryRootStyled>

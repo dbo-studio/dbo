@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"github.com/dbo-studio/dbo/internal/model"
 	"time"
 
 	"github.com/invopop/validation"
@@ -8,6 +9,9 @@ import (
 
 type (
 	DashboardShareCreateRequest struct {
+		AllowValues bool              `json:"allowValues"`
+		Embed       bool              `json:"embed"`
+		Locked      map[string]string `json:"locked"`
 		// ExpiresAt is empty for a link that never expires.
 		ExpiresAt *time.Time `json:"expiresAt"`
 		// Password is empty for a link anyone can open.
@@ -37,6 +41,7 @@ type (
 	}
 
 	DashboardShareResponse struct {
+		AllowValues  bool       `json:"allowValues"`
 		ID           uint       `json:"id"`
 		CreatedAt    time.Time  `json:"createdAt"`
 		ExpiresAt    *time.Time `json:"expiresAt"`
@@ -67,6 +72,14 @@ type (
 
 	// PublicCardResponse is one report of a shared dashboard: its name, chart and rows, never its SQL.
 	PublicCardResponse struct {
+		TabID   string `json:"tabId,omitempty"`
+		Kind    string `json:"kind,omitempty"`
+		Content string `json:"content,omitempty"`
+		X       int    `json:"x"`
+		Y       int    `json:"y"`
+		W       int    `json:"w"`
+		H       int    `json:"h"`
+
 		ID     uint          `json:"id"`
 		Name   string        `json:"name"`
 		Width  int           `json:"width"`
@@ -77,13 +90,17 @@ type (
 
 	// PublicFilter is a filter a viewer may set: its name and type, and the value the page starts from.
 	PublicFilter struct {
-		Name  string `json:"name"`
-		Type  string `json:"type"`
-		Value string `json:"value"`
+		Lookup   bool   `json:"lookup,omitempty"`
+		TabID    string `json:"tabId,omitempty"`
+		Required bool   `json:"required,omitempty"`
+		Name     string `json:"name"`
+		Type     string `json:"type"`
+		Value    string `json:"value"`
 	}
 
 	PublicDashboardResponse struct {
-		Name string `json:"name"`
+		Tabs []model.DashboardTab `json:"tabs"`
+		Name string               `json:"name"`
 		// Filters is empty unless the link lets viewers change them.
 		Filters     []PublicFilter       `json:"filters"`
 		GeneratedAt time.Time            `json:"generatedAt"`

@@ -65,6 +65,8 @@ type (
 		SourceFile string `json:"sourceFile"`
 		// Args are bound to the placeholders in Query. They are never read from a request body.
 		Args []any `json:"-"`
+		// ReadOnly runs the one statement in a read-only session, so the engine refuses what a guard missed.
+		ReadOnly bool `json:"-"`
 	}
 
 	RawQueryResponse struct {

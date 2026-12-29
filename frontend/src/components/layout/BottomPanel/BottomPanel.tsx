@@ -7,7 +7,7 @@ import DbTerminal from '@/components/common/DbTerminal/DbTerminal';
 import Histories from '@/components/common/Histories/Histories';
 import { canUseCli } from '@/core/auth/permissions';
 import { closeBottomPanel } from '@/core/bottomPanel';
-import { isNoSQLType } from '@/core/db/connectionAliases';
+import { isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import locales from '@/locales';
 import { useAuthStore } from '@/store/authStore/auth.store';
@@ -151,7 +151,7 @@ export default function BottomPanel(): JSX.Element | null {
               <DbTerminal
                 key={`${connection.id}:${clearKey}`}
                 connectionId={connection.id}
-                engine={isNoSQLType(connection.type) ? 'nosql' : 'sql'}
+                language={isMongoDriver(connection.type) ? 'mongo' : isRedisDriver(connection.type) ? 'redis' : 'sql'}
                 label={connection.name}
               />
             ) : (

@@ -268,9 +268,6 @@ func (i IQueryServiceImpl) Update(ctx context.Context, req *dto.UpdateQueryReque
 	}
 
 	class := sqlguard.ClassWriteDML
-	if len(req.DeletedItems) > 0 {
-		class = sqlguard.ClassWriteDML
-	}
 
 	policy := serviceSafemode.FromConnection(connection)
 

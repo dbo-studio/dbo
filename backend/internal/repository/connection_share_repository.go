@@ -71,14 +71,30 @@ func (r IConnectionShareRepoImpl) Upsert(ctx context.Context, share *model.Conne
 	}).Create(share).Error
 }
 
+// Delete also takes the user out of the connection's teams and collections, so sharing the connection with them
+// again does not bring old access back. The app database does not enforce foreign keys.
 func (r IConnectionShareRepoImpl) Delete(ctx context.Context, connectionID uint, userID string) error {
-	return r.db.WithContext(ctx).
-		Where("connection_id = ? AND user_id = ?", connectionID, userID).
-		Delete(&model.ConnectionShare{}).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("connection_id = ? AND user_id = ?", connectionID, userID).Delete(&model.CollectionTeamMember{}).Error; err != nil {
+			return err
+		}
+
+		if err := dropGrant(tx, tx.Where("connection_id = ?", connectionID), userID); err != nil {
+			return err
+		}
+
+		return tx.Where("connection_id = ? AND user_id = ?", connectionID, userID).Delete(&model.ConnectionShare{}).Error
+	})
 }
 
 func (r IConnectionShareRepoImpl) DeleteByConnection(ctx context.Context, connectionID uint) error {
-	return r.db.WithContext(ctx).
-		Where("connection_id = ?", connectionID).
-		Delete(&model.ConnectionShare{}).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, row := range []any{&model.CollectionTeamMember{}, &model.CollectionTeam{}, &model.ReportCollection{}, &model.ConnectionShare{}} {
+			if err := tx.Where("connection_id = ?", connectionID).Delete(row).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }

@@ -4,6 +4,10 @@ import type {
   DashboardShareListType,
   DashboardShareType,
   DashboardType,
+  CardClickAction,
+  DashboardTab,
+  BoardTextType,
+  DashboardFilter,
   PublicDashboardType,
   ShareVisitType,
   SmtpRequestType,
@@ -31,8 +35,26 @@ export const deleteDashboard = async (id: number): Promise<void> => {
   await api.delete(`/dashboards/${id}`);
 };
 
-export const pinToDashboard = async (id: number, questionId: number): Promise<DashboardType> =>
-  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId })).data.data;
+export const pinToDashboard = async (
+  id: number,
+  questionId: number,
+  duplicateFrom?: number,
+  tabId?: string
+): Promise<DashboardType> =>
+  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, { questionId, duplicateFrom, tabId })).data.data;
+
+export const addTextCard = async (id: number, text: BoardTextType & { tabId?: string }): Promise<DashboardType> =>
+  (await api.post<{ data: DashboardType }>(`/dashboards/${id}/cards`, text)).data.data;
+
+export const setCardAction = async (
+  id: number,
+  cardId: number,
+  clickAction: CardClickAction | { kind: 'none' }
+): Promise<DashboardType> =>
+  (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { clickAction })).data.data;
+
+export const editTextCard = async (id: number, cardId: number, content: string): Promise<DashboardType> =>
+  (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { content })).data.data;
 
 export const resizeCard = async (id: number, cardId: number, width: 1 | 2): Promise<DashboardType> =>
   (await api.patch<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`, { width })).data.data;
@@ -41,6 +63,16 @@ export const unpinCard = async (id: number, cardId: number): Promise<DashboardTy
   (await api.delete<{ data: DashboardType }>(`/dashboards/${id}/cards/${cardId}`)).data.data;
 
 /** Saves the card order; `cardIds` must list every card of the board. */
+export const updateFilters = async (id: number, filters: DashboardFilter[]): Promise<DashboardType> =>
+  (await api.put<{ data: DashboardType }>(`/dashboards/${id}/filters`, { filters })).data.data;
+
+export const updateLayout = async (
+  id: number,
+  cards: import('./types').CardLayout[],
+  tabs?: DashboardTab[]
+): Promise<DashboardType> =>
+  (await api.put<{ data: DashboardType }>(`/dashboards/${id}/layout`, { cards, tabs })).data.data;
+
 export const reorderCards = async (id: number, cardIds: number[]): Promise<DashboardType> =>
   (await api.put<{ data: DashboardType }>(`/dashboards/${id}/cards/order`, { cardIds })).data.data;
 
@@ -105,3 +137,7 @@ export const getSmtpSettings = async (): Promise<SmtpSettingsType> =>
 
 export const saveSmtpSettings = async (data: SmtpRequestType): Promise<SmtpSettingsType> =>
   (await api.put<{ data: SmtpSettingsType }>('/subscriptions/smtp', data)).data.data;
+
+export const sharedValues = async (token: string, password: string, name: string): Promise<string[]> =>
+  (await api.post<{ data: string[] }>(`/public/dashboards/${encodeURIComponent(token)}/values`, { password, name }))
+    .data.data;

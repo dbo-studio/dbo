@@ -71,7 +71,8 @@ export default defineConfig(({ mode }) => {
               },
               workbox: {
                 maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-                navigateFallbackDenylist: [/^\/api/],
+                // Share pages need the server's own headers: the cached index.html may not be framed.
+                navigateFallbackDenylist: [/^\/api/, /^\/share\//],
                 // Monaco workers (ts/css/html/json, ~9 MB) and diagram chunks are huge and rarely used:
                 // cache them on first use instead of downloading them all on install.
                 globIgnores: ['**/fonts/**', '**/*worker*.js', '**/*Diagram-*.js'],

@@ -108,6 +108,85 @@ test.describe("DB terminal (SQL) and bottom panel", () => {
     });
   });
 
+  test("the input line can be edited in the middle, even when it wraps", async ({ page }) => {
+    await page.getByTestId("open-terminal").click();
+    const terminal = page.getByTestId("db-terminal");
+    await expect(terminal).toContainText(`${name}>`, { timeout: 15000 });
+    await terminal.click();
+
+    await test.step("Left, Home, End, Delete and Backspace edit where the cursor is", async () => {
+      await page.keyboard.type("XELECT 12 AS edited");
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Delete");
+      await page.keyboard.type("S");
+      for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowRight");
+      await page.keyboard.type("9");
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("End");
+      await page.keyboard.type(";");
+      await page.keyboard.press("Enter");
+      await expect(terminal).toContainText("SELECT 92 AS edited;", { timeout: 15000 });
+      await expect(terminal).toContainText("(1 row)");
+    });
+
+    await test.step("Up recalls a multi-line statement whole, with its comment still ending at the line break", async () => {
+      await page.keyboard.type("SELECT 500 -- half");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("+ 55 AS total;");
+      await page.keyboard.press("Enter");
+      await expect(terminal).toContainText("555", { timeout: 15000 });
+      await page.keyboard.press("ArrowUp");
+      await expect(terminal).toContainText("-- half↵+ 55 AS total;");
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.type("2");
+      await page.keyboard.press("Enter");
+      await expect(terminal).toContainText("total2", { timeout: 15000 });
+      await expect(terminal.getByText("555", { exact: false })).toHaveCount(2);
+    });
+
+    await test.step("a line longer than the terminal is edited and run in one piece", async () => {
+      const long = "a".repeat(300);
+      await page.keyboard.type(`SELECT length('${long}') AS size;`);
+      await page.keyboard.press("Home");
+      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+      await page.keyboard.type(" 1000 +");
+      await page.keyboard.press("Enter");
+      await expect(terminal).toContainText("1300", { timeout: 15000 });
+      // The repaint replaces the wrapped rows instead of leaving copies behind.
+      expect((await terminal.innerText()).match(/AS size/g)).toHaveLength(1);
+    });
+  });
+
+  test("Tab completes keywords, tables and columns, and keywords are colored", async ({ page }) => {
+    const created = await page.request.post(`${apiUrl()}/cli/run`, {
+      data: { connectionId, input: "CREATE TABLE warehouse (barcode TEXT)", confirmed: true },
+      headers,
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+
+    await page.getByTestId("open-terminal").click();
+    const terminal = page.getByTestId("db-terminal");
+    await expect(terminal).toContainText(`${name}>`, { timeout: 15000 });
+    await terminal.click();
+
+    await page.keyboard.type("sele");
+    await page.keyboard.press("Tab");
+    await expect(terminal).toContainText("> select");
+    const color = (text: string) =>
+      terminal.locator("span", { hasText: text }).last().evaluate((el) => getComputedStyle(el).color);
+    expect(await color("select")).not.toBe(await terminal.evaluate((el) => getComputedStyle(el).color));
+
+    await page.keyboard.type(" count(*) from wareh");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(" where warehouse.bar");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(" is null;");
+    await page.keyboard.press("Enter");
+    await expect(terminal).toContainText("from warehouse where warehouse.barcode is null;", { timeout: 15000 });
+    await expect(terminal).toContainText("(1 row)");
+  });
+
   test("control characters in data cannot move the cursor or restyle the terminal", async ({ page }) => {
     const run = await page.request.post(`${apiUrl()}/cli/run`, {
       data: { connectionId, input: "SELECT char(27) || '[2J' AS evil" },

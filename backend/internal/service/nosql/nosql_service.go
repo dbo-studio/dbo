@@ -388,6 +388,10 @@ func (s *Service) RunCommand(ctx context.Context, req *dto.NoSQLCommandRequest) 
 		return nil, err
 	}
 
+	// Same bound as the terminal: a command cannot hold a connection open for ever.
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
 	repo, _, err := s.open(ctx, req.ConnectionID)
 	if err != nil {
 		return nil, err

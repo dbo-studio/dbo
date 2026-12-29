@@ -41,8 +41,13 @@ func (r *BaseRepository) RunRawQueryOn(ctx context.Context, db *gorm.DB, req *dt
 		db = tx
 	}
 
+	run := runRawScript
+	if req.ReadOnly {
+		run = runReadOnly
+	}
+
 	startTime := time.Now()
-	result, err := runRawScript(ctx, r, db, req)
+	result, err := run(ctx, r, db, req)
 	endTime := time.Since(startTime)
 
 	if err != nil {

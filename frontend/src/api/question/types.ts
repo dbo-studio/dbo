@@ -2,6 +2,9 @@ import type { ChartSpec } from '@/core/charts/chartSpec';
 
 /** A saved report. */
 export type QuestionType = {
+  collectionId?: number;
+  readOnly?: boolean;
+  shared?: boolean;
   id: number;
   connectionId: number;
   database?: string;

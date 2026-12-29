@@ -601,7 +601,7 @@ func (s IBackupServiceImpl) Drill(ctx context.Context, req *dto.BackupDrillReque
 		return nil, apperror.Forbidden(apperror.ErrConnectionEditForbidden)
 	}
 
-	job, err := s.jobManager.CreateJob(model.JobTypeRestoreDrill, ownerID, helper.StructToJSON(dto.RestoreDrillJob{OwnerID: ownerID, ArtifactID: artifact.ID}))
+	job, err := s.jobManager.CreateJob(model.JobTypeRestoreDrill, ownerID, helper.StructToJSON(dto.RestoreDrillJob{OwnerID: ownerID, ArtifactID: artifact.ID, SeedArtifactID: req.SeedArtifactID}))
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
 	}

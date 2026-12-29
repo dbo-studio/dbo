@@ -1,4 +1,4 @@
-import { formatNumber, type ChartSpec } from '@/core/charts/chartSpec';
+import { chartFormatter, type ChartSpec } from '@/core/charts/chartSpec';
 import { variables } from '@/core/theme/variables';
 import { alpha, type Theme, useTheme } from '@mui/material';
 import type { JSX } from 'react';
@@ -18,7 +18,7 @@ export type ChartViewTheme = {
   legend: (spec: ChartSpec) => JSX.Element | null;
 };
 
-export function useChartViewTheme(gradientId: string): ChartViewTheme {
+export function useChartViewTheme(gradientId: string, spec: ChartSpec): ChartViewTheme {
   const theme = useTheme();
 
   const palette = [
@@ -36,7 +36,7 @@ export function useChartViewTheme(gradientId: string): ChartViewTheme {
 
   const tooltip = (band: boolean): JSX.Element => (
     <Tooltip
-      formatter={(value) => formatNumber(value)}
+      formatter={chartFormatter(spec)}
       cursor={band ? { fill: alpha(theme.palette.primary.main, 0.08) } : { stroke: theme.palette.divider }}
       contentStyle={{
         background: theme.palette.background.paper,

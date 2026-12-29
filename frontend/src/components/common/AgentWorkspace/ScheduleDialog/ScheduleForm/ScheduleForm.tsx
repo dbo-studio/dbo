@@ -11,7 +11,7 @@ import Modal from '@/components/base/Modal/Modal';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import locales from '@/locales';
-import { Button, InputBase, Stack, Typography } from '@mui/material';
+import { MenuItem, TextField, Button, InputBase, Stack, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type JSX } from 'react';
 import { toast } from 'sonner';
@@ -23,6 +23,11 @@ import { ScheduleFormBodyStyled, ScheduleNewStyled, ScheduleWeekdayStyled } from
 export default function ScheduleForm({ board, onClose }: { board: DashboardType; onClose: () => void }): JSX.Element {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<SubscriptionKind>('email');
+  const [cardId, setCardId] = useState(0);
+  const [operator, setOperator] = useState('rows');
+  const [column, setColumn] = useState('');
+  const [threshold, setThreshold] = useState('0');
+  const [cooldown, setCooldown] = useState('60');
   const [target, setTarget] = useState('');
   const [secret, setSecret] = useState('');
   const [frequency, setFrequency] = useState<SubscriptionFrequency>('daily');
@@ -41,6 +46,9 @@ export default function ScheduleForm({ board, onClose }: { board: DashboardType;
       const body: SubscriptionRequestType = {
         kind,
         target,
+        alert: cardId
+          ? { cardId, operator, column, threshold: Number(threshold), cooldown: Number(cooldown) }
+          : undefined,
         frequency,
         hour: frequency === 'hourly' ? 0 : hour,
         minute: frequency === 'hourly' ? Number(minute) : min,
@@ -124,6 +132,66 @@ export default function ScheduleForm({ board, onClose }: { board: DashboardType;
               onChange={(event) => setTarget(event.target.value)}
               inputProps={{ 'aria-label': locales.schedule_target, 'data-testid': 'schedule-target' }}
             />
+            <TextField
+              select
+              label='Delivery condition'
+              value={cardId}
+              onChange={(event) => setCardId(Number(event.target.value))}
+            >
+              <MenuItem value={0}>Always send dashboard</MenuItem>
+              {board.cards.map(
+                (card) =>
+                  'question' in card &&
+                  card.question && (
+                    <MenuItem key={card.id} value={card.id}>
+                      Alert · {card.question.name}
+                    </MenuItem>
+                  )
+              )}
+            </TextField>
+            {cardId > 0 && (
+              <Stack spacing={1}>
+                <TextField
+                  select
+                  label='Trigger'
+                  value={operator}
+                  onChange={(event) => setOperator(event.target.value)}
+                >
+                  {Object.entries({
+                    rows: 'Report returns rows',
+                    gt: 'Above',
+                    gte: 'At least',
+                    lt: 'Below',
+                    lte: 'At most'
+                  }).map(([key, label]) => (
+                    <MenuItem key={key} value={key}>
+                      {label}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                {operator !== 'rows' && (
+                  <Stack direction='row' spacing={1}>
+                    <TextField
+                      label='First row column'
+                      value={column}
+                      onChange={(event) => setColumn(event.target.value)}
+                    />
+                    <TextField
+                      type='number'
+                      label='Threshold'
+                      value={threshold}
+                      onChange={(event) => setThreshold(event.target.value)}
+                    />
+                  </Stack>
+                )}
+                <TextField
+                  type='number'
+                  label='Cooldown (minutes)'
+                  value={cooldown}
+                  onChange={(event) => setCooldown(event.target.value)}
+                />
+              </Stack>
+            )}
             {kind === 'webhook' && (
               <FieldInput
                 type='password'

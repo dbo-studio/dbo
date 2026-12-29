@@ -7,7 +7,7 @@ import { useTabStore } from '@/store/tabStore/tab.store';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import FieldInput from '@/components/base/FieldInput/FieldInput';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, Typography, Checkbox, FormControlLabel } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type JSX, useState } from 'react';
 import { toast } from 'sonner';
@@ -20,15 +20,16 @@ function NameForm({ onDone }: { onDone: () => void }): JSX.Element | null {
   const addDashboardTab = useTabStore((state) => state.addDashboardTab);
   const queryClient = useQueryClient();
   const connection = useCurrentConnection();
+  const [globalBoard, setGlobalBoard] = useState(false);
   const [name, setName] = useState(target?.mode === 'rename' ? target.name : '');
 
   const { mutate, isPending } = useMutation({
     mutationFn: (value: string) =>
       target?.mode === 'rename'
         ? api.dashboard.renameDashboard(target.id, value)
-        : api.dashboard.createDashboard(connectionId, value),
+        : api.dashboard.createDashboard(globalBoard ? 0 : connectionId, value),
     onSuccess: async (board) => {
-      await queryClient.invalidateQueries({ queryKey: ['dashboards', connectionId], refetchType: 'all' });
+      await queryClient.invalidateQueries({ queryKey: ['dashboards'], refetchType: 'all' });
       if (target?.mode === 'new') addDashboardTab(board);
       else useTabStore.getState().updateTabs(renameTabs(board.id, board.name));
       onDone();
@@ -81,7 +82,13 @@ function NameForm({ onDone }: { onDone: () => void }): JSX.Element | null {
           onChange={(event) => setName(event.target.value)}
           inputProps={{ 'data-testid': 'dashboard-name-input', maxLength: 255 }}
         />
-        {connection && (
+        {target.mode === 'new' && (
+          <FormControlLabel
+            control={<Checkbox checked={globalBoard} onChange={(_, checked) => setGlobalBoard(checked)} />}
+            label='Show on all connections'
+          />
+        )}
+        {connection && !globalBoard && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
             <CustomIcon type={connection.type} size='s' />
             <Typography variant='caption' noWrap>

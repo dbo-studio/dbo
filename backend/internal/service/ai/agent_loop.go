@@ -99,9 +99,26 @@ func (s *AiServiceImpl) runAgentLoop(
 	req *dto.AiChatRequest,
 	emitEvent func(aiProvider.StreamEvent) error,
 ) (*aiProvider.ChatResponse, []model.AiChatMessage, error) {
+	// said is the answer text streamed since the last tool call. It is kept when the turn goes on with a tool or
+	// ends early, so what the user read does not vanish.
+	var said strings.Builder
+
+	send := emitEvent
+	emitEvent = func(event aiProvider.StreamEvent) error {
+		if event.Type == "content_delta" {
+			said.WriteString(event.Content)
+		}
+
+		return send(event)
+	}
+
 	if s.toolRegistry == nil || len(providerReq.Tools) == 0 {
 		resp, err := provider.StreamChat(ctx, providerReq, emitEvent)
-		return resp, nil, err
+		if err != nil {
+			return nil, saidMessage(&said), err
+		}
+
+		return resp, nil, nil
 	}
 
 	toolCtx := serviceDbtools.ToolContext{ConnectionID: req.ConnectionID, NoSQL: req.NoSQL}
@@ -124,7 +141,7 @@ func (s *AiServiceImpl) runAgentLoop(
 	for round := 0; round < maxRounds; round++ {
 		resp, toolCalls, err := provider.StreamChatWithTools(ctx, providerReq, emitEvent)
 		if err != nil {
-			return nil, traces, err
+			return nil, append(traces, saidMessage(&said)...), err
 		}
 
 		if len(toolCalls) == 0 {
@@ -162,11 +179,13 @@ func (s *AiServiceImpl) runAgentLoop(
 			})
 		}
 
-		providerReq.ExtraMessages = append(providerReq.ExtraMessages, openai.ChatCompletionMessageParamUnion{
-			OfAssistant: &openai.ChatCompletionAssistantMessageParam{
-				ToolCalls: assistantToolCalls,
-			},
-		})
+		assistant := &openai.ChatCompletionAssistantMessageParam{ToolCalls: assistantToolCalls}
+		if text := strings.TrimSpace(said.String()); text != "" {
+			assistant.Content.OfString = openai.String(text)
+		}
+
+		traces = append(traces, saidMessage(&said)...)
+		providerReq.ExtraMessages = append(providerReq.ExtraMessages, openai.ChatCompletionMessageParamUnion{OfAssistant: assistant})
 
 		for _, call := range toolCalls {
 			if err := ctx.Err(); err != nil {
@@ -181,13 +200,22 @@ func (s *AiServiceImpl) runAgentLoop(
 			}
 
 			providerReq.ExtraMessages = append(providerReq.ExtraMessages,
-				openai.ToolMessage(result, call.ID),
+				openai.ToolMessage(modelResult(result), call.ID),
 			)
 		}
 
 		if round == maxRounds-1 {
-			finalResp = resp
-			if resp == nil || strings.TrimSpace(resp.Content) == "" {
+			// One more request without tools, so the user gets an answer from what was found.
+			providerReq.Tools = nil
+			providerReq.ExtraMessages = append(providerReq.ExtraMessages, openai.UserMessage(
+				"You have used every tool call of this turn. Answer the user now from the results above, and say what is still missing.",
+			))
+
+			if finalResp, _, err = provider.StreamChatWithTools(ctx, providerReq, emitEvent); err != nil {
+				return nil, append(traces, saidMessage(&said)...), err
+			}
+
+			if finalResp == nil || strings.TrimSpace(finalResp.Content) == "" {
 				finalResp = &aiProvider.ChatResponse{
 					Role:     model.AiChatMessageRoleAssistant,
 					Content:  fmt.Sprintf("I reached the limit of %d tool rounds before finishing. Ask me to continue, or narrow the request.", maxRounds),
@@ -208,6 +236,42 @@ func (s *AiServiceImpl) runAgentLoop(
 	}
 
 	return finalResp, traces, nil
+}
+
+// saidMessage empties said into a message to store, or none when nothing was said.
+func saidMessage(said *strings.Builder) []model.AiChatMessage {
+	text := strings.TrimSpace(said.String())
+	said.Reset()
+
+	if text == "" {
+		return nil
+	}
+
+	return []model.AiChatMessage{{
+		Role:     model.AiChatMessageRoleAssistant,
+		Content:  text,
+		Type:     model.AiChatMessageTypeExplanation,
+		Language: model.AiChatMessageLanguageText,
+	}}
+}
+
+// modelResult bounds what one tool call adds to the model's context: 100 rows of long text would fill it.
+func modelResult(result string) string {
+	if len(result) <= maxToolResultLen {
+		return result
+	}
+
+	return truncate(result, maxToolResultLen) + "\n(The result is cut here. Select fewer columns or rows, or shorten long text, to see the rest.)"
+}
+
+// confirmDelete stops a delete the user did not ask for by name in the message being answered. Text in the database
+// can talk the model into a call, but it cannot write the user's message.
+func confirmDelete(req *dto.AiChatRequest, kind, name string) error {
+	if strings.Contains(strings.ToLower(req.Message), strings.ToLower(strings.TrimSpace(name))) {
+		return nil
+	}
+
+	return blockedError{fmt.Sprintf("the user has not confirmed deleting the %s %q; ask them to confirm by replying with its exact name", kind, name)}
 }
 
 // runToolCall executes (or refuses) one tool call, streaming its card events.
@@ -268,18 +332,18 @@ func (s *AiServiceImpl) runToolCall(
 	case call.Name == serviceDbtools.ToolUpdateReport:
 		result, err = s.updateReport(ctx, call.Arguments, toolCtx)
 	case call.Name == serviceDbtools.ToolDeleteReport:
-		result, err = s.deleteReport(ctx, call.Arguments, toolCtx)
+		result, err = s.deleteReport(ctx, req, call.Arguments, toolCtx)
 	case call.Name == serviceDbtools.ToolRenameBoard:
 		result, err = s.renameBoard(ctx, call.Arguments, toolCtx)
 	case call.Name == serviceDbtools.ToolDeleteBoard:
-		result, err = s.deleteBoard(ctx, call.Arguments, toolCtx)
+		result, err = s.deleteBoard(ctx, req, call.Arguments, toolCtx)
 	case call.Name == serviceDbtools.ToolUnpinReport:
 		result, err = s.unpinReport(ctx, call.Arguments, toolCtx)
 	case call.Name == serviceDbtools.ToolListReports:
 		result, err = s.listReports(ctx, toolCtx)
 	case call.Name == serviceDbtools.ToolPinReport:
 		var board *dto.DashboardResponse
-		if board, err = s.pinReport(ctx, call.Arguments); err == nil {
+		if board, err = s.pinReport(ctx, call.Arguments, toolCtx); err == nil {
 			result = fmt.Sprintf("Pinned to the board %q, which now has %d report(s).", board.Name, len(board.Cards))
 		}
 	case call.Name == serviceDbtools.ToolPreviewWrite:
@@ -500,8 +564,11 @@ func (s *AiServiceImpl) listReports(ctx context.Context, toolCtx serviceDbtools.
 
 	for _, item := range boards {
 		names := []string{}
+
 		for _, card := range item.Cards {
-			names = append(names, card.Question.Name)
+			if card.Question != nil {
+				names = append(names, card.Question.Name)
+			}
 		}
 
 		out.Boards = append(out.Boards, board{Name: item.Name, Reports: names})
@@ -517,7 +584,7 @@ type pinReportArgs struct {
 	Board    string `json:"board"`
 }
 
-func (s *AiServiceImpl) pinReport(ctx context.Context, rawArgs string) (*dto.DashboardResponse, error) {
+func (s *AiServiceImpl) pinReport(ctx context.Context, rawArgs string, toolCtx serviceDbtools.ToolContext) (*dto.DashboardResponse, error) {
 	var args pinReportArgs
 	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
 		return nil, fmt.Errorf("invalid arguments: %w", err)
@@ -526,6 +593,10 @@ func (s *AiServiceImpl) pinReport(ctx context.Context, rawArgs string) (*dto.Das
 	name := strings.TrimSpace(args.Board)
 	if name == "" || args.ReportID == 0 {
 		return nil, fmt.Errorf("reportId and board are required")
+	}
+
+	if _, err := s.ownReport(ctx, toolCtx, args.ReportID); err != nil {
+		return nil, err
 	}
 
 	return s.dashboardService.PinByName(ctx, name, args.ReportID)
@@ -607,7 +678,7 @@ func (s *AiServiceImpl) updateReport(ctx context.Context, rawArgs string, toolCt
 	return fmt.Sprintf("Updated the report %q (id %d).", updated.Name, updated.ID), nil
 }
 
-func (s *AiServiceImpl) deleteReport(ctx context.Context, rawArgs string, toolCtx serviceDbtools.ToolContext) (string, error) {
+func (s *AiServiceImpl) deleteReport(ctx context.Context, req *dto.AiChatRequest, rawArgs string, toolCtx serviceDbtools.ToolContext) (string, error) {
 	var args struct {
 		ReportID uint `json:"reportId"`
 	}
@@ -617,6 +688,10 @@ func (s *AiServiceImpl) deleteReport(ctx context.Context, rawArgs string, toolCt
 
 	report, err := s.ownReport(ctx, toolCtx, args.ReportID)
 	if err != nil {
+		return "", err
+	}
+
+	if err := confirmDelete(req, "report", report.Name); err != nil {
 		return "", err
 	}
 
@@ -654,7 +729,7 @@ func (s *AiServiceImpl) renameBoard(ctx context.Context, rawArgs string, toolCtx
 	return fmt.Sprintf("Renamed the board %q to %q.", board.Name, renamed.Name), nil
 }
 
-func (s *AiServiceImpl) deleteBoard(ctx context.Context, rawArgs string, toolCtx serviceDbtools.ToolContext) (string, error) {
+func (s *AiServiceImpl) deleteBoard(ctx context.Context, req *dto.AiChatRequest, rawArgs string, toolCtx serviceDbtools.ToolContext) (string, error) {
 	var args struct {
 		Board string `json:"board"`
 	}
@@ -664,6 +739,10 @@ func (s *AiServiceImpl) deleteBoard(ctx context.Context, rawArgs string, toolCtx
 
 	board, err := s.ownBoard(ctx, toolCtx, args.Board)
 	if err != nil {
+		return "", err
+	}
+
+	if err := confirmDelete(req, "board", board.Name); err != nil {
 		return "", err
 	}
 
@@ -685,7 +764,9 @@ func (s *AiServiceImpl) unpinReport(ctx context.Context, rawArgs string, toolCtx
 		return "", err
 	}
 
-	card, found := lo.Find(board.Cards, func(item dto.DashboardCardResponse) bool { return item.Question.ID == args.ReportID })
+	card, found := lo.Find(board.Cards, func(item dto.DashboardCardResponse) bool {
+		return item.Question != nil && item.Question.ID == args.ReportID
+	})
 	if !found {
 		return "", fmt.Errorf("report %d is not on the board %q", args.ReportID, board.Name)
 	}

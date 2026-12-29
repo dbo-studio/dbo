@@ -67,7 +67,7 @@ func (r *Repository) RunRawQuery(ctx context.Context, req *dto.RawQueryRequest) 
 	}
 	defer cleanup()
 
-	if !r.d.ReturnsRows(req.Query) {
+	if !req.ReadOnly && !r.d.ReturnsRows(req.Query) {
 		start := time.Now()
 		err := db.WithContext(ctx).Exec(req.Query).Error
 

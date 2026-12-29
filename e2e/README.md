@@ -98,11 +98,11 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Feature                  | Spec                                          | Flow                                                    |
 | ------------------------ | --------------------------------------------- | ------------------------------------------------------- |
 | Harness smoke            | `shared/harness-smoke.spec.ts`                | ephemeral API + FE reachable (no sample DB); CORS allows Tauri Windows origin |
-| Auth Gateway local (M1)  | `shared/auth-local.spec.ts`                   | `npm run test:auth` / `E2E_LOCAL_AUTH=1`: login, must_change gate (no current password), member, logout, MCP mgmt, disable revoke |
+| Auth Gateway local (M1)  | `shared/auth-local.spec.ts`                   | `npm run test:auth` / `E2E_LOCAL_AUTH=1`: login, must_change gate (no current password), member, logout, MCP mgmt, disable revoke, MCP token ends with the account or permission |
 | Security account password | `shared/auth-security-settings.spec.ts`      | `npm run test:auth`: change login password from Settings → Security |
 | TOTP 2FA                 | `shared/auth-totp.spec.ts`                    | `npm run test:auth`: enable TOTP, login with OTP, admin disable 2FA |
-| Administration users     | `shared/auth-admin-users.spec.ts`             | `npm run test:auth`: users table + permissions toggles, 2FA column, create member, reset password dialog (Enter submit), disable, share connections |
-| Shared connections       | `shared/auth-shared-connections.spec.ts`      | `npm run test:auth`: two users share catalog (sqlite) + admin shares table; member sees the connection in the same list (no Personal/Shared groups); member sees AI settings but not Administration; per-user AI providers; password vault modes when sample Postgres is reachable; per-user saved/history/chats + instance-admin APIs; theme persist scoped by user |
+| Administration users     | `shared/auth-admin-users.spec.ts`             | `npm run test:auth`: user list with search, create member → user page: permission switches (back-to-back), 2FA state, reset password dialog (Enter submit), disable; share a connection (own ones not offered), settings search opens the shares tab, revoke |
+| Shared connections       | `shared/auth-shared-connections.spec.ts`      | `npm run test:auth`: two users share catalog (sqlite) + admin shares tab; member sees the connection in the same list (no Personal/Shared groups); member sees AI settings but not Administration; per-user AI providers; password vault modes when sample Postgres is reachable; per-user saved/history/chats + instance-admin APIs; theme persist scoped by user  · collection grants, per-user overrides and denial |
 | Crash screen             | `shared/crash-screen.spec.ts`                 | render crash UI; Reload clears local persist, keeps connections |
 | Onboarding               | `shared/onboarding.spec.ts`                   | SQL and NoSQL logos load on welcome; skip/connect account, privacy, theme, reopen tour |
 | Connections              | `shared\|mysql\|sqlite/connections.spec.ts`   | create/edit/dup/reorder/refresh/menu/ping via shared suite |
@@ -125,7 +125,9 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Database import wizard   | `sqlite/database-import-wizard.spec.ts`       | tree Import on the SQLite connection: zip table mapping, skip a file, review estimate |
 | Streaming import         | `sqlite/import-stream.spec.ts`                | 1M-row CSV preview estimate, import, and export complete |
 | Export scopes            | `pg\|mysql\|sqlite/export-scope.spec.ts`      | tables/schema/database export, FK-ordered schema dump, zip bundle, 150-row (uncapped) export, invalid combinations |
-| Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; PostgreSQL overwrite, rollback and restore drill; SQLite round trip, safety backup, Safe Mode block |
+| DB terminal              | `shared/db-terminal.spec.ts`, `mongo/server.spec.ts` | cursor keys, Home/End/Delete, wrapped lines, history recall, Tab completion (SQL keywords, tables, columns; MongoDB collections, methods, fields), syntax colors |
+| Tree cache | `mssql/host-sql.spec.ts`, `clickhouse/host-sql.spec.ts` | Sibling expansion preserves cached tables until an explicit root refresh |
+| Backup / Restore         | `pg\|mysql\|sqlite/backup.spec.ts`            | backup history + checksum + download, typed-confirm and name validation, upload scan, tool manager API; PostgreSQL/MySQL overwrite with row comparison and seeded restore drill, PostgreSQL rollback; SQLite round trip, safety backup, Safe Mode block |
 | Backup tab (UI)          | `pg\|mysql\|sqlite/backup-ui.spec.ts`         | connection menu → Backup page: progress, history with restore and delete, tools section, typed-name restore confirm, cancel queues nothing, database node opens the tab on that database |
 | Backup schedules         | `pg\|mysql\|sqlite/backup-schedule.spec.ts`   | create/validate, run now, retention keeps newest N, pause/edit, delete keeps backups |
 | Backup schedules (UI)    | `pg\|mysql\|sqlite/backup-console.spec.ts`    | header → Backup tab → Schedules: 5-step job wizard, run now, last result, per-job runs, pause/delete |
@@ -156,6 +158,7 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | AI chat context          | `sqlite/ai-chat-context.spec.ts`              | @ mention inserts a chip in the typed text; follow/pin; history restore; @ connection switches and drops stale table chips |
 | AI chat composer         | `sqlite/ai-chat-composer.spec.ts`             | shortcuts, fences, table actions; Persian dir=auto; each user prompt stays pinned over its answer; right-click Copy/Paste/Cut/Select all; edit turns it into a second composer; SQL fence dir=ltr; Shift+Enter keeps the next line at the left edge of the full-width composer |
 | Tab query migration      | `shared/tab-query-persistence-migration.spec.ts` | localStorage `dbo_tab_queries` → editor + key removed |
+| AI guardrails            | `sqlite/ai-guardrails.spec.ts`                | a write hidden in a read is refused; apply runs once and only on the reviewed version; regenerate keeps one question; older messages load; text kept as written; Stop keeps the text; images hidden; an empty provider answer is an error |
 | MCP panel                | `shared/mcp-panel.spec.ts`                    | Settings AI → MCP controls + enable toggle (no LLM)     |
 | Object Form PG lifecycle | `pg/object-form-postgres-lifecycle.spec.ts`   | serial: connect → DB → tables → FK → view → edit → drop |
 | Object Form PG edit      | `pg/object-form-postgres-edit-table.spec.ts`  | serial deep column/FK drop+re-add+rename / varchar length / key edits    |
@@ -172,8 +175,16 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Object Form SQLite edit  | `sqlite/object-form-sqlite-edit-table.spec.ts`| serial FK edit / column rename copy / keys    |
 | Object Form SQLite STRICT | `sqlite/object-form-sqlite-table-options.spec.ts` | STRICT + WITHOUT ROWID create                        |
 | Object Form generated col | `pg|sqlite/object-form-generated-column.spec.ts` | Add generated column on edit (STORED / VIRTUAL)     |
+| Report builder | `sqlite/report-builder.spec.ts`, `sqlite/ai-report-chart.spec.ts` | SQL drafts, chart/table toggle, multiple series, sorting and currency. The sidebar suite covers new drafts and JSON round trips. |
+| Dashboard filters | `sqlite/boards-sidebar.spec.ts`, `sqlite/dashboard-share.spec.ts` | Map one value to different report parameters, retain unmapped defaults, transfer targets through duplication and JSON, and enforce public link settings. |
+| Relative dates and field selections | `*/report-filters.spec.ts`, `sqlite/boards-sidebar.spec.ts`, `sqlite/dashboard-share.spec.ts` | Bind multiple values and date ranges across five engines and restore applied values from dashboard and share URLs. |
+| Dashboard layout | `sqlite/dashboard-layout.spec.ts`, `sqlite/ai-boards.spec.ts`, `sqlite/chart-types.spec.ts`, `sqlite/boards-sidebar.spec.ts` | Move and resize cards across tabs, edit tab order and scope filters. Edit headings and notes, suppress unsafe Markdown on public links and round-trip JSON. |
+| Multiple sources | `*/dashboard-sources.spec.ts` | Pin a SQLite report alongside a report from SQLite, PostgreSQL, MySQL, SQL Server or ClickHouse and verify the filter values and execution use the selected source |
+| Collections | `sqlite/collections.spec.ts` | Nested folders, cycle and nonempty deletion checks, report and dashboard moves |
+| Visual query builder | `*/report-builder.spec.ts` | Build a monthly aggregation with a bound filter and limit on SQLite, PostgreSQL, MySQL, SQL Server and ClickHouse. SQLite also covers views, foreign keys and reopening saved SQL. |
+| Dashboard clicks | `sqlite/dashboard-clicks.spec.ts` | Configure a bar and table to filter another card, reopen saved drill-through and reject nonexistent targets. |
 | Boards sidebar           | `sqlite/boards-sidebar.spec.ts`               | Boards tab: new/rename/duplicate/delete dashboard, new/save/delete report, `{{filters}}`, CSV/PNG/JSON export + import |
-| Dashboard share / schedule | `sqlite/dashboard-share.spec.ts`, `sqlite/dashboard-subscriptions.spec.ts`, `*/dashboard-sharing.spec.ts` | UI share modal + API share/webhook suite (`defineDashboardSharingTests`) |
+| Dashboard share / schedule | `sqlite/dashboard-share.spec.ts`, `sqlite/dashboard-subscriptions.spec.ts`, `*/dashboard-sharing.spec.ts` | UI share modal + API share/webhook suite (`defineDashboardSharingTests`)  · authorized public field values, signed embeds (framed only by `APP_EMBED_ORIGINS` sites), PNG attachments and webhook snapshots, report alert history and cooldown |
 | Background jobs | `*/background-jobs.spec.ts`, `sqlite/background-queries.spec.ts` | Slow query → job, cancel, export isolation |
 | Database diagram (ERD)   | `shared/database-diagram.spec.ts`             | PG/MySQL/SQLite: open ERD, FK edges, related highlight, PNG export, Source DBML |
 

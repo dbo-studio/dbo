@@ -5,20 +5,12 @@ import (
 	"fmt"
 
 	"github.com/dbo-studio/dbo/internal/model"
-	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
 )
 
-func NewAnthropicProvider(_ context.Context, provider *model.AiProvider) (IAiProvider, error) {
+func NewAnthropicProvider(ctx context.Context, provider *model.AiProvider) (IAiProvider, error) {
 	if provider.APIKey == nil || *provider.APIKey == "" || provider.URL == "" {
 		return nil, fmt.Errorf("anthropic api key and url are required")
 	}
 
-	return &BaseProvider{
-		client: openai.NewClient(
-			option.WithAPIKey(*provider.APIKey),
-			option.WithBaseURL(provider.URL),
-			option.WithRequestTimeout(requestTimeout(provider.Timeout)),
-		),
-	}, nil
+	return &BaseProvider{client: newClient(ctx, provider, requestTimeout(provider.Timeout))}, nil
 }

@@ -37,6 +37,7 @@ type IMcpService interface {
 
 type McpServiceImpl struct {
 	settingsRepo repository.IMcpSettingsRepo
+	userRepo     repository.IUserRepo
 	nativeServer *NativeServer
 	logger       logger.Logger
 	cfg          *config.Config
@@ -49,13 +50,14 @@ type McpServiceImpl struct {
 
 func NewMcpService(
 	settingsRepo repository.IMcpSettingsRepo,
-	_ repository.IConnectionRepo,
+	userRepo repository.IUserRepo,
 	toolRegistry *serviceDbtools.Registry,
 	appLogger logger.Logger,
 	cfg *config.Config,
 ) IMcpService {
 	return &McpServiceImpl{
 		settingsRepo: settingsRepo,
+		userRepo:     userRepo,
 		nativeServer: NewNativeServer(toolRegistry, settingsRepo),
 		logger:       appLogger,
 		cfg:          cfg,
@@ -173,7 +175,19 @@ func (s *McpServiceImpl) AuthenticateToken(ctx context.Context, token string) (*
 		return nil, false
 	}
 
-	return settings, true
+	return settings, s.ownerMayUse(ctx, settings.OwnerID)
+}
+
+// ownerMayUse checks the token's owner on every call: disabling a user or taking the MCP permission away must end
+// the access their token gives. Without a login the owner is not a user, and the token alone decides.
+func (s *McpServiceImpl) ownerMayUse(ctx context.Context, ownerID string) bool {
+	if !s.cfg.App.AuthRequiresSession() {
+		return true
+	}
+
+	user, err := s.userRepo.FindByID(ctx, ownerID)
+
+	return err == nil && !user.IsDisabled() && user.PermissionSet()[permission.AiMcp]
 }
 
 func (s *McpServiceImpl) ValidateToken(ctx context.Context, token string) bool {

@@ -118,9 +118,20 @@ test.describe("Shared connections (local auth)", () => {
           data: { email: memberEmail, password: memberTemp, role: "member" },
         });
         expect(createRes.ok()).toBeTruthy();
-        memberId = ((await createRes.json()) as { data: { id: string } }).data
-          .id;
-
+        const member = (await createRes.json()).data;
+        memberId = member.id;
+        await expect(
+          await request.patch(`${apiUrl}/admin/users/${memberId}`, {
+            headers: { Cookie: `dbo_session=${adminSid}` },
+            data: {
+              permissions: {
+                ...member.permissions,
+                "boards.reports": true,
+                "boards.dashboards": true,
+              },
+            },
+          }),
+        ).toBeOK();
         const listed = await listConnections(request, apiUrl, adminSid);
         const created = listed.find((c) => c.name === connectionName);
         expect(created!.id).toBeTruthy();
@@ -149,7 +160,7 @@ test.describe("Shared connections (local auth)", () => {
         const settings = new SettingsPage(page);
         await settings.open();
         await settings.navigateTo("Administration");
-        await settings.expectAdminSharesTable();
+        await settings.openAdminSharesTab();
         await expect(
           settings.adminShareRow(connectionName, memberEmail),
         ).toBeVisible();
@@ -214,6 +225,175 @@ test.describe("Shared connections (local auth)", () => {
           await memberConnections.expectConnectionActive(connectionName);
         });
 
+        await test.step("Team read, individual edit and explicit denial apply to a saved dashboard", async () => {
+          const headers = { Cookie: `dbo_session=${adminSid}` };
+          const viewer = {
+            Cookie: `dbo_session=${await sessionCookie(memberPage)}`,
+          };
+          const url = `${apiUrl}/dashboards`;
+          const folders = url + "/collections";
+          const save = async (data: object) =>
+            request.put(folders, {
+              headers,
+              data: { connectionId, action: "save", name: "Metrics", ...data },
+            });
+          await expect(await save({ grants: { "*": "read" } })).toBeOK();
+          const id = (
+            await (
+              await request.get(folders, { headers, params: { connectionId } })
+            ).json()
+          ).data[0].id;
+          const board = (
+            await (
+              await request.post(url, {
+                headers,
+                data: { connectionId, name: "Weekly" },
+              })
+            ).json()
+          ).data.id;
+          const list = async () =>
+            (
+              await (
+                await request.get(url, {
+                  headers: viewer,
+                  params: { connectionId },
+                })
+              ).json()
+            ).data;
+          expect(await list()).toEqual([]);
+          await expect(
+            await save({ action: "dashboard", id: board, parentId: id }),
+          ).toBeOK();
+          expect(await list()).toMatchObject([{ id: board, readOnly: true }]);
+          const rename = () =>
+            request.patch(url + "/" + board, {
+              headers: viewer,
+              data: { name: "Renamed" },
+            });
+          expect((await rename()).status()).toBe(403);
+          const manage = async (data: object, owner = headers) =>
+            request.put(folders, {
+              headers: owner,
+              data: {
+                connectionId,
+                action: "saveTeam",
+                name: "Sales",
+                members: [memberId],
+                ...data,
+              },
+            });
+          const getTeams = async () =>
+            (
+              await (
+                await request.get(folders + "/teams", {
+                  headers,
+                  params: { connectionId },
+                })
+              ).json()
+            ).data;
+          expect((await manage({}, viewer)).status()).toBe(403);
+          expect((await manage({ members: ["missing"] })).status()).toBe(400);
+          await expect(await manage({})).toBeOK();
+          await expect(await manage({ name: "Finance" })).toBeOK();
+          const [finance, sales] = await getTeams();
+          const key = "team:" + sales.id;
+          const grants = { [key]: "edit", ["team:" + finance.id]: "read" };
+          await expect(await save({ id, grants })).toBeOK();
+          await expect(await rename()).toBeOK();
+          await expect(
+            await save({ id, grants: { ...grants, [memberId]: "none" } }),
+          ).toBeOK();
+          expect(await list()).toEqual([]);
+          expect((await rename()).status()).toBe(404);
+          await expect(
+            await save({ id, grants: { ...grants, [memberId]: "read" } }),
+          ).toBeOK();
+          expect((await rename()).status()).toBe(403);
+          await expect(await save({ id, grants })).toBeOK();
+          await expect(await manage({ id: sales.id, members: [] })).toBeOK();
+          expect(await list()).toMatchObject([{ id: board, readOnly: true }]);
+          await expect(await manage({ id: sales.id })).toBeOK();
+          await expect(await rename()).toBeOK();
+          await expect(
+            await manage({ action: "deleteTeam", id: sales.id }),
+          ).toBeOK();
+          expect((await rename()).status()).toBe(403);
+          await expect(
+            await manage({ action: "deleteTeam", id: finance.id }),
+          ).toBeOK();
+          expect(await list()).toEqual([]);
+        });
+        await test.step("A guest editor cannot change what a public link shows, and can copy the board", async () => {
+          const owner = { Cookie: `dbo_session=${adminSid}` };
+          const guest = { Cookie: `dbo_session=${await sessionCookie(memberPage)}` };
+          const otherPath = `/tmp/dbo-e2e-share-other-${uniqueTestSuffix(testInfo)}.db`;
+          ensureSqliteDbFile(otherPath);
+          let other = 0;
+          const post = async (path: string, data: object = {}, headers = owner) =>
+            (await (await request.post(apiUrl + path, { headers, data })).json()).data;
+          const collection = (on: number, data: object) =>
+            request.put(`${apiUrl}/dashboards/collections`, { headers: owner, data: { connectionId: on, name: "Published", ...data } });
+          const folder = async (on: number) => {
+            await expect(await collection(on, { action: "save", grants: { [memberId]: "edit" } })).toBeOK();
+            const all = (await (await request.get(`${apiUrl}/dashboards/collections`, { headers: owner, params: { connectionId: on } })).json()).data;
+            return all.find((item: { name: string }) => item.name === "Published").id as number;
+          };
+          try {
+            await request.post(`${apiUrl}/connections`, {
+              headers: owner,
+              data: { name: `${connectionName}-b`, type: "sqlite", options: { path: otherPath } },
+            });
+            other = (await listConnections(request, apiUrl, adminSid)).find((c) => c.name === `${connectionName}-b`)!.id;
+            await request.post(`${apiUrl}/connections/${other}/shares`, { headers: owner, data: { userId: memberId, role: "viewer" } });
+
+            const board = (await post("/dashboards", { connectionId, name: "Public" })).id;
+            await expect(await collection(connectionId, { action: "dashboard", id: board, parentId: await folder(connectionId) })).toBeOK();
+            const report = (await post("/questions", { connectionId: other, name: "One", sql: "SELECT 1 AS v", chart: { type: "number", y: ["v"] } })).id;
+            await expect(await collection(other, { action: "report", id: report, parentId: await folder(other) })).toBeOK();
+            await post(`/dashboards/${board}/cards`, { questionId: report });
+
+            const edit = (data: object) => request.patch(`${apiUrl}/questions/${report}`, { headers: guest, data });
+            await expect(await edit({ sql: "SELECT 2 AS v" })).toBeOK();
+            const link = await post(`/dashboards/${board}/shares`);
+            expect((await edit({ sql: "SELECT 3 AS v" })).status()).toBe(403);
+            await expect(await edit({ name: "Renamed" })).toBeOK();
+            expect((await request.put(`${apiUrl}/dashboards/${board}/filters`, { headers: guest, data: { filters: [] } })).status()).toBe(403);
+            await request.delete(`${apiUrl}/dashboards/${board}/shares/${link.id}`, { headers: owner });
+            await expect(await edit({ sql: "SELECT 3 AS v" })).toBeOK();
+
+            // The card's report lives on another connection than the board.
+            const copy = await request.post(`${apiUrl}/dashboards/${board}/duplicate`, { headers: guest });
+            await expect(copy).toBeOK();
+            const copied = (await copy.json()).data.id;
+            await request.delete(`${apiUrl}/connections/${other}/shares/${memberId}`, { headers: owner });
+            const mine = (await (await request.get(`${apiUrl}/dashboards`, { headers: guest, params: { connectionId } })).json()).data;
+            expect(mine.find((item: { id: number }) => item.id === copied).cards[0].question.sql).toBe("");
+            await expect(await request.delete(`${apiUrl}/dashboards/${copied}`, { headers: guest })).toBeOK();
+            await request.delete(`${apiUrl}/dashboards/${board}`, { headers: owner });
+          } finally {
+            if (other) await request.delete(`${apiUrl}/connections/${other}`, { headers: owner });
+            removeSqliteDbFile(otherPath);
+          }
+        });
+        await test.step("Sharing again after a revoke does not bring team or personal access back", async () => {
+          const headers = { Cookie: `dbo_session=${adminSid}` };
+          const folders = `${apiUrl}/dashboards/collections`;
+          const manage = (data: object) => request.put(folders, { headers, data: { connectionId, ...data } });
+          await expect(await manage({ action: "saveTeam", name: "Returners", members: [memberId] })).toBeOK();
+          await expect(await manage({ action: "save", name: "Personal", grants: { [memberId]: "edit" } })).toBeOK();
+          await expect(await request.delete(`${apiUrl}/connections/${connectionId}/shares/${memberId}`, { headers })).toBeOK();
+          await expect(
+            await request.post(`${apiUrl}/connections/${connectionId}/shares`, {
+              headers,
+              data: { userId: memberId, role: "viewer", passwordShared: false },
+            }),
+          ).toBeOK();
+          const teams = (await (await request.get(`${folders}/teams`, { headers, params: { connectionId } })).json()).data;
+          expect(teams.find((team: { name: string }) => team.name === "Returners").members).toEqual([]);
+          const guest = { Cookie: `dbo_session=${await sessionCookie(memberPage)}` };
+          const visible = (await (await request.get(folders, { headers: guest, params: { connectionId } })).json()).data;
+          expect(visible.map((item: { name: string }) => item.name)).not.toContain("Personal");
+        });
         await test.step("revoke removes access", async () => {
           const revokeRes = await request.delete(
             `${apiUrl}/connections/${connectionId}/shares/${memberId}`,

@@ -5,6 +5,7 @@ import "time"
 // DashboardShare is a link that shows one dashboard read-only to people without an account.
 // Only a hash of the link's token is stored, so the link itself is shown once, when it is made.
 type DashboardShare struct {
+	AllowValues  bool
 	ID           uint   `gorm:"primaryKey,autoIncrement"`
 	OwnerID      string `gorm:"index;not null;default:''"`
 	DashboardID  uint   `gorm:"index;not null"`

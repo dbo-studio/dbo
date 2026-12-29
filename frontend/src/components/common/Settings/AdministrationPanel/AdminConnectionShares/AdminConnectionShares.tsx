@@ -1,119 +1,57 @@
-import api from '@/api';
+import EmptyState from '@/components/base/EmptyState/EmptyState';
+import ListSkeleton from '@/components/base/ListSkeleton/ListSkeleton';
 import locales from '@/locales';
-import { Button, Chip, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import type { JSX } from 'react';
-import { toast } from 'sonner';
-import { AdministrationUserTableContainerStyled } from '../AdministrationPanel.styled';
+import { SettingRow } from '../../SettingRow/SettingRow';
+import { useAdminShares } from '../hooks/useAdminShares';
 
-function shareRoleLabel(role: string): string {
-  if (role === 'editor') {
-    return locales.share_role_editor;
-  }
-  return locales.share_role_viewer;
-}
-
+/** Who can reach each shared connection. */
 export default function AdminConnectionShares(): JSX.Element {
-  const queryClient = useQueryClient();
-  const { data: shares = [], isLoading } = useQuery({
-    queryKey: ['admin-shares'],
-    queryFn: api.connection.listAdminShares
-  });
+  const { shares, isLoading, pending, revoke } = useAdminShares();
 
-  const revokeMutation = useMutation({
-    mutationFn: ({ connectionId, userId }: { connectionId: number; userId: string }) =>
-      api.connection.deleteShare(connectionId, userId),
-    onSuccess: async () => {
-      toast.success(locales.share_revoked);
-      await queryClient.invalidateQueries({ queryKey: ['admin-shares'] });
-      await queryClient.invalidateQueries({ queryKey: ['connections'] });
-    },
-    onError: () => toast.error(locales.share_failed)
-  });
-
-  if (isLoading) {
-    return (
-      <Typography color='textText' variant='body2'>
-        {locales.loading}
-      </Typography>
-    );
-  }
+  if (isLoading) return <ListSkeleton rows={4} />;
 
   if (shares.length === 0) {
-    return (
-      <Typography color='textText' variant='body2'>
-        {locales.admin_shares_empty}
-      </Typography>
-    );
+    return <EmptyState title={locales.admin_shares_empty} description={locales.admin_shares_empty_hint} />;
   }
 
-  const rows = shares.flatMap((share) =>
-    share.members.map((member) => ({
-      share,
-      member
-    }))
-  );
-
   return (
-    <AdministrationUserTableContainerStyled>
-      <Table size='small' data-testid='admin-shares-table' aria-label={locales.admin_shares}>
-        <TableHead>
-          <TableRow>
-            <TableCell>{locales.admin_share_connection}</TableCell>
-            <TableCell>{locales.admin_share_owner}</TableCell>
-            <TableCell>{locales.share_user}</TableCell>
-            <TableCell>{locales.share_role}</TableCell>
-            <TableCell>{locales.admin_share_password}</TableCell>
-            <TableCell align='right'>{locales.admin_actions}</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map(({ share, member }) => (
-            <TableRow
-              key={`${share.connectionId}-${member.userId}`}
-              data-testid={`admin-share-row-${share.connectionName}-${member.email}`}
-            >
-              <TableCell>
-                <Typography color='textTitle' variant='body2' noWrap title={share.connectionName}>
-                  {share.connectionName}
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Typography variant='body2' noWrap title={share.ownerEmail}>
-                  {share.ownerEmail}
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Typography variant='body2' noWrap title={member.email}>
-                  {member.email}
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Chip variant='outlined' label={shareRoleLabel(member.role)} />
-              </TableCell>
-              <TableCell>
-                <Chip
-                  variant='outlined'
-                  color={share.passwordShared ? 'warning' : 'default'}
-                  label={share.passwordShared ? locales.admin_on : locales.admin_off}
-                />
-              </TableCell>
-              <TableCell align='right'>
-                <Button
-                  color='error'
-                  disabled={revokeMutation.isPending}
-                  data-testid={`admin-share-revoke-${share.connectionName}-${member.email}`}
-                  onClick={(): void => {
-                    void revokeMutation.mutateAsync({ connectionId: share.connectionId, userId: member.userId });
-                  }}
-                >
-                  {locales.share_revoke}
-                </Button>
-              </TableCell>
-            </TableRow>
+    <Box data-testid='admin-shares-list'>
+      <Typography color='textText' variant='caption' component='p' sx={{ mb: 2 }}>
+        {locales.admin_shares_hint}
+      </Typography>
+      {shares.map((share) => (
+        <Box key={share.connectionId} component='section' aria-label={share.connectionName} sx={{ mb: 3 }}>
+          <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+            <Typography color='textTitle' variant='subtitle2' component='h3' noWrap sx={{ fontWeight: 600 }}>
+              {share.connectionName}
+            </Typography>
+            <Typography color='textSecondary' variant='caption' noWrap>
+              {locales.admin_owned_by.replace('{email}', share.ownerEmail)}
+            </Typography>
+            {share.passwordShared ? <Chip color='warning' label={locales.share_password_on} /> : null}
+          </Stack>
+          {share.members.map((member) => (
+            <Box key={member.userId} data-testid={`admin-share-row-${share.connectionName}-${member.email}`}>
+              <SettingRow
+                label={member.email}
+                description={member.role === 'editor' ? locales.share_role_editor : locales.share_role_viewer}
+                control={
+                  <Button
+                    color='error'
+                    disabled={pending}
+                    data-testid={`admin-share-revoke-${share.connectionName}-${member.email}`}
+                    onClick={(): void => revoke(share.connectionId, member.userId)}
+                  >
+                    {locales.share_revoke}
+                  </Button>
+                }
+              />
+            </Box>
           ))}
-        </TableBody>
-      </Table>
-    </AdministrationUserTableContainerStyled>
+        </Box>
+      ))}
+    </Box>
   );
 }

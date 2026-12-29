@@ -22,7 +22,8 @@ const runningToolId = (chatId: number, id: string | undefined, name: string): st
 type UseAiStreamReturn = {
   /** The open chat is streaming. */
   isStreaming: boolean;
-  sendStream: (request: AiChatRequest) => Promise<AiStreamEvent | null>;
+  /** `partial.text` follows the answer as it streams, for a turn that is stopped or fails. */
+  sendStream: (request: AiChatRequest, partial: { text: string }) => Promise<AiStreamEvent | null>;
   cancelStream: (chatId: number) => void;
   cancelAllStreams: () => void;
 };
@@ -65,7 +66,7 @@ export const useAiStream = (): UseAiStreamReturn => {
   }, [cancelStream]);
 
   const sendStream = useCallback(
-    async (request: AiChatRequest): Promise<AiStreamEvent | null> => {
+    async (request: AiChatRequest, partial: { text: string }): Promise<AiStreamEvent | null> => {
       const chatId = Number(request.chatId);
       const controller = new AbortController();
       controllersRef.current.set(chatId, controller);
@@ -103,6 +104,7 @@ export const useAiStream = (): UseAiStreamReturn => {
             });
             break;
           case 'block_start':
+            partial.text = '';
             updateStreaming(chatId, {
               phase: 'answering',
               activeBlockType: event.blockType,
@@ -110,6 +112,7 @@ export const useAiStream = (): UseAiStreamReturn => {
             });
             break;
           case 'content_delta':
+            partial.text += event.content;
             updateStreaming(chatId, {
               phase: 'answering',
               previewContent: streamed().previewContent + event.content

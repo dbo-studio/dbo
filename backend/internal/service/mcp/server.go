@@ -3,10 +3,12 @@ package serviceMCP
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/dbo-studio/dbo/internal/repository"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
 	"github.com/dbo-studio/dbo/pkg/helper"
+	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -29,7 +31,13 @@ func NewNativeServer(registry *serviceDbtools.Registry, settingsRepo repository.
 }
 
 func (ns *NativeServer) HTTPHandler() http.Handler {
-	return ns.streamHandler
+	// The caller has authenticated already; this ties each MCP session to its owner, so another user's token cannot
+	// continue it.
+	owner := func(ctx context.Context, _ string, _ *http.Request) (*auth.TokenInfo, error) {
+		return &auth.TokenInfo{UserID: helper.CtxOwnerID(ctx), Expiration: time.Now().Add(time.Hour)}, nil
+	}
+
+	return auth.RequireBearerToken(owner, nil)(ns.streamHandler)
 }
 
 func (ns *NativeServer) registerTools() {
