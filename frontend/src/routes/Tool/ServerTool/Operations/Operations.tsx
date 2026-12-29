@@ -6,9 +6,9 @@ import { Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { toast } from 'sonner';
-import ServerGrid from '../ServerGrid/ServerGrid';
-import ServerRowActions from '../ServerGrid/ServerRowActions';
-import { type ServerToolProps } from '../serverToolShared';
+import ServerGrid from '@/components/common/ServerPanel/ServerGrid';
+import ServerRowActions from '@/components/common/ServerPanel/ServerRowActions';
+import { type ServerToolProps } from '@/components/common/ServerPanel/serverPanelShared';
 
 export default function Operations({ connectionId }: ServerToolProps): JSX.Element {
   const confirmDanger = useConfirmModalStore((s) => s.danger);

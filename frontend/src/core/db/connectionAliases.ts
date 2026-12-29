@@ -3,7 +3,8 @@
  * Stored `type` stays the brand id; dialer/repo follow `driver`.
  */
 
-export type ConnectionDriver = 'postgresql' | 'mysql' | 'sqlite' | 'redis' | 'mongodb' | 'sqlserver' | 'clickhouse';
+export type ConnectionDriver =
+  'postgresql' | 'mysql' | 'sqlite' | 'redis' | 'mongodb' | 'sqlserver' | 'clickhouse' | 'elasticsearch';
 
 export type ConnectionEngine =
   | 'postgresql'
@@ -27,6 +28,8 @@ export type ConnectionEngine =
   | 'keydb'
   | 'dragonfly'
   | 'mongodb'
+  | 'elasticsearch'
+  | 'opensearch'
   | 'sqlserver'
   | 'clickhouse'
   | 'sqlite';
@@ -65,7 +68,9 @@ export const CONNECTION_ALIASES: ConnectionAliasDef[] = [
   { name: 'Valkey', logo: 'valkey', type: 'valkey', driver: 'redis' },
   { name: 'KeyDB', logo: 'keydb', type: 'keydb', driver: 'redis' },
   { name: 'Dragonfly', logo: 'dragonfly', type: 'dragonfly', driver: 'redis' },
-  { name: 'MongoDB', logo: 'mongodb', type: 'mongodb', driver: 'mongodb' }
+  { name: 'MongoDB', logo: 'mongodb', type: 'mongodb', driver: 'mongodb' },
+  { name: 'Elasticsearch', logo: 'elasticsearch', type: 'elasticsearch', driver: 'elasticsearch' },
+  { name: 'OpenSearch', logo: 'opensearch', type: 'opensearch', driver: 'elasticsearch' }
 ];
 
 const aliasByType = Object.fromEntries(CONNECTION_ALIASES.map((a) => [a.type, a])) as Record<
@@ -98,18 +103,26 @@ export function connectionDriver(type: string | undefined): ConnectionDriver | u
 export const isNoSQLType = (type: string | undefined): boolean =>
   type === 'nosql_fixture' ||
   getConnectionAlias(type)?.driver === 'redis' ||
-  getConnectionAlias(type)?.driver === 'mongodb';
+  getConnectionAlias(type)?.driver === 'mongodb' ||
+  isElasticDriver(type);
 
-/** Backups are dumps of SQL engines and MongoDB; Redis and the fixture have none. */
+/** Backups are dumps of SQL engines and MongoDB; Redis, Elasticsearch and the fixture have none. */
 export const supportsBackup = (type: string | undefined): boolean => !isNoSQLType(type) || isMongoDriver(type);
 
-/** SQL drivers and MongoDB have a query editor tab; Redis and the fixture do not. */
-export const hasEditorTab = (type: string | undefined): boolean => !isNoSQLType(type) || isMongoDriver(type);
+/** SQL drivers, MongoDB and Elasticsearch have a query editor tab; Redis and the fixture do not. */
+export const hasEditorTab = (type: string | undefined): boolean => !isNoSQLType(type) || isDocumentDriver(type);
 
 export const isRedisDriver = (type: string | undefined): boolean => getConnectionAlias(type)?.driver === 'redis';
 
 export const isMongoDriver = (type: string | undefined): boolean => getConnectionAlias(type)?.driver === 'mongodb';
 
-/** Redis and MongoDB are often run without a password, so an empty one must be allowed to unlock them. */
+/** Elasticsearch and OpenSearch, which speak the same API. */
+export const isElasticDriver = (type: string | undefined): boolean =>
+  getConnectionAlias(type)?.driver === 'elasticsearch';
+
+/** Stores whose items are JSON documents, not keys. */
+export const isDocumentDriver = (type: string | undefined): boolean => isMongoDriver(type) || isElasticDriver(type);
+
+/** Redis, MongoDB and Elasticsearch are often run without a password, so an empty one must be allowed to unlock them. */
 export const isPasswordOptionalDriver = (type: string | undefined): boolean =>
-  isRedisDriver(type) || isMongoDriver(type);
+  isRedisDriver(type) || isDocumentDriver(type);

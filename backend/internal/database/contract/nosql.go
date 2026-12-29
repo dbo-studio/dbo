@@ -48,6 +48,12 @@ type BulkDeleter interface {
 	DeleteMatching(ctx context.Context, containerID, pattern string, progress func(deleted int)) (int, error)
 }
 
+// CursorCloser is an optional interface for drivers whose browse cursor holds something open on the server.
+type CursorCloser interface {
+	// CloseCursor frees what a BrowsePage.NextCursor holds. An expired cursor is not an error.
+	CloseCursor(ctx context.Context, cursor string) error
+}
+
 // Member is one entry of a collection item. Key is the hash field, set/zset member or list index; Value is
 // the hash/list value; Score is only set for sorted sets.
 type Member struct {
@@ -397,6 +403,12 @@ type CommandRunner interface {
 	RunCommand(ctx context.Context, input string) (*CommandResult, error)
 }
 
+// CommandTabulator is for drivers whose command output is not a list of rows: it turns the output into the items a
+// report reads (documents or values).
+type CommandTabulator interface {
+	CommandRows(output any) ([]any, error)
+}
+
 // DatabaseCommandRunner runs a command with a database selected for this request.
 type DatabaseCommandRunner interface {
 	RunCommandInDatabase(ctx context.Context, input, database string) (*CommandResult, error)
@@ -548,6 +560,9 @@ func (q BrowseQuery) ClampLimit(def int) int {
 type BrowsePage struct {
 	Items      []Item `json:"items"`
 	NextCursor string `json:"nextCursor"`
+	// Total is how many items match, for drivers that know it. TotalCapped means there are at least that many.
+	Total       *int64 `json:"total,omitempty"`
+	TotalCapped bool   `json:"totalCapped,omitempty"`
 }
 
 // Item values cross the API binary-safe and type-preserving: non-UTF-8 bytes
@@ -580,6 +595,8 @@ type Message struct {
 
 type CommandResult struct {
 	Output any `json:"output"`
+	// Failed is the server's error when the command ran but was refused, for callers that must not read that as done.
+	Failed string `json:"-"`
 }
 
 func HasCapability(spec *ContainerSpec, c Capability) bool {

@@ -9,14 +9,15 @@ import { type JSX, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { SnippetCardStyled, SnippetChipsStyled, SnippetHeaderStyled } from './SqlSnippets.styled';
 import { useCurrentConnection } from '@/hooks';
-import { hasEditorTab, isMongoDriver, isNoSQLType, isRedisDriver } from '@/core/db/connectionAliases';
-import { MONGO_SNIPPETS, REDIS_SNIPPETS } from './nosqlSnippets';
+import { hasEditorTab, isElasticDriver, isMongoDriver, isNoSQLType, isRedisDriver } from '@/core/db/connectionAliases';
+import { ELASTIC_SNIPPETS, MONGO_SNIPPETS, REDIS_SNIPPETS } from './nosqlSnippets';
 import { SQL_SNIPPETS, type SqlSnippetGroup } from './snippets';
 
 /** The snippet set that fits the connection: shell statements for MongoDB, commands for Redis, SQL otherwise. */
 function snippetsFor(type: string | undefined): SqlSnippetGroup[] {
   if (isMongoDriver(type)) return MONGO_SNIPPETS;
   if (isRedisDriver(type)) return REDIS_SNIPPETS;
+  if (isElasticDriver(type)) return ELASTIC_SNIPPETS;
   return SQL_SNIPPETS;
 }
 

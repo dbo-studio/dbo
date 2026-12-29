@@ -188,6 +188,8 @@ func classifyConnectionFailure(err error) (string, string) {
 	switch {
 	case strings.Contains(msg, "ssh tunnel"):
 		return "ssh", err.Error()
+	case strings.Contains(msg, "permission denied by the cluster"):
+		return "permission", err.Error()
 	case strings.Contains(msg, "file not found"),
 		strings.Contains(msg, "no such file"),
 		strings.Contains(msg, "unable to open database"):

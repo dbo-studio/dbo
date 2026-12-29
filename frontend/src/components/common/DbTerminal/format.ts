@@ -57,8 +57,28 @@ export function formatValue(v: unknown, indent = ''): string {
   return sanitize(JSON.stringify(v));
 }
 
+type ElasticAnswer = { method: string; path: string; status: number; body: string; error?: string };
+const isElasticAnswer = (v: unknown): v is ElasticAnswer =>
+  !!v && typeof v === 'object' && 'method' in v && 'status' in v && 'body' in v;
+
+/** An answer of Elasticsearch: its status line, then the body as readable JSON. */
+function formatElastic(res: ElasticAnswer): string[] {
+  let body = res.body;
+  try {
+    body = JSON.stringify(JSON.parse(body), null, 2);
+  } catch {
+    /* plain text */
+  }
+  const status = `${res.method} ${res.path} ${res.status}`;
+  const lines = body.split('\n').map(sanitize);
+  return [res.error ? red(sanitize(`${status}: ${res.error}`)) : dim(sanitize(status)), ...lines];
+}
+
 /** Lines to print for a result; the terminal joins them with CRLF. */
 export function formatResult(res: CliResult): string[] {
+  if (Array.isArray(res.output) && res.output.length > 0 && res.output.every(isElasticAnswer)) {
+    return res.output.flatMap(formatElastic);
+  }
   if (res.kind === 'value') return formatValue(res.output).split('\n');
 
   if (!res.columns?.length) return [dim('OK')];

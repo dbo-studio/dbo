@@ -1,4 +1,4 @@
-import { isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
+import { isElasticDriver, isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
@@ -9,6 +9,7 @@ import { useCallback } from 'react';
 function subjectFor(type: string | undefined): string {
   if (isMongoDriver(type)) return 'MongoDB statement';
   if (isRedisDriver(type)) return 'Redis command';
+  if (isElasticDriver(type)) return 'Elasticsearch request';
   return 'SQL query';
 }
 

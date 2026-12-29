@@ -1,6 +1,7 @@
 import api from '@/api';
 import type { CreateConnectionRequestType, PingConnectionRequestType } from '@/api/connection/types';
 import {
+  isElasticDriver,
   isHostSqlDriver,
   isMongoDriver,
   isMysqlDriver,
@@ -21,6 +22,7 @@ import Mysql from './Mysql/Mysql';
 import PostgreSQL from './Postgresql/Postgresql';
 import HostSql from './HostSql/HostSql';
 import Mongo from './Mongo/Mongo';
+import Elasticsearch from './Elasticsearch/Elasticsearch';
 import Redis from './Redis/Redis';
 import SQLite from './SQLite/SQLite';
 import ConnectionShell from './ConnectionShell';
@@ -138,6 +140,7 @@ export default function EditConnection(): JSX.Element {
       {formProps && isHostSqlDriver(activeConnection?.type) && <HostSql {...formProps} />}
       {formProps && isRedisDriver(activeConnection?.type) && <Redis {...formProps} />}
       {formProps && isMongoDriver(activeConnection?.type) && <Mongo {...formProps} />}
+      {formProps && isElasticDriver(activeConnection?.type) && <Elasticsearch {...formProps} />}
       {formProps && activeConnection?.type === 'sqlite' && <SQLite {...formProps} />}
     </ConnectionShell>
   );

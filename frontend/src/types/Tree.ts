@@ -12,6 +12,8 @@ export type TreeNodeType = {
   action: TreeNodeActionType;
   contextMenu: TreeNodeActionType[];
   children: TreeNodeType[];
+  /** Hints from the driver, e.g. an index's health. */
+  metadata?: Record<string, unknown> | null;
 };
 
 export type TreeNodeActionType = {

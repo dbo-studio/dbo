@@ -1,6 +1,6 @@
 import type { ConnectionDriver } from '@/core/db/connectionAliases';
 
-export type SqlEngine = Exclude<ConnectionDriver, 'mongodb' | 'redis'>;
+export type SqlEngine = Exclude<ConnectionDriver, 'mongodb' | 'redis' | 'elasticsearch'>;
 export type Relation = { name: string; schema?: string; columns: string[] };
 export type Join = { table: Relation; kind: 'LEFT' | 'INNER'; keys: { left: string; right: string }[] };
 export type Column = { id: string; alias: string; name: string; label: string };

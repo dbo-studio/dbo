@@ -1,4 +1,5 @@
 import type { NoSQLItem } from '@/api/nosql/types';
+import { elasticDocId } from '@/core/db/elasticQuery';
 
 export type KeyRow = {
   key: string;
@@ -20,7 +21,7 @@ const byName = (a: Node, b: Node): number => a.name.localeCompare(b.name, undefi
  */
 export function buildKeyRows(items: NoSQLItem[], delimiter: string, expanded: Set<string>): KeyRow[] {
   if (!delimiter) {
-    return items.map((item) => ({ key: item.id, label: item.id, depth: 0, item }));
+    return items.map((item) => ({ key: item.id, label: elasticDocId(item.id), depth: 0, item }));
   }
 
   const root: Node = { name: '', path: '', children: new Map(), count: 0 };

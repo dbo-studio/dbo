@@ -5,7 +5,7 @@ import EmptyState from '@/components/base/EmptyState/EmptyState';
 import WorkspaceEmpty from '../WorkspaceEmpty/WorkspaceEmpty';
 import Backup from '@/routes/Backup/Backup';
 import Settings from '@/components/common/Settings/Settings';
-import { isMongoDriver } from '@/core/db/connectionAliases';
+import { isElasticDriver, isMongoDriver } from '@/core/db/connectionAliases';
 import { TabMode } from '@/core/enums';
 import { useCurrentConnection, useSelectedTab } from '@/hooks';
 import locales from '@/locales';
@@ -16,6 +16,7 @@ import Collection from '@/routes/Collection/Collection';
 import Tool from '@/routes/Tool/Tool';
 import Data from '@/routes/Data/Data';
 import ObjectForm from '@/routes/ObjectForm/ObjectForm';
+import ElasticQuery from '@/routes/Query/ElasticQuery/ElasticQuery';
 import MongoQuery from '@/routes/Query/MongoQuery/MongoQuery';
 import Query from '@/routes/Query/Query';
 import { type JSX, lazy, Suspense } from 'react';
@@ -53,7 +54,14 @@ export default function PanelItem(): JSX.Element {
     <PanelItemStyled>
       {selectedTab
         ? (selectedTab.mode === TabMode.Data && <Data />) ||
-          (selectedTab.mode === TabMode.Query && (isMongoDriver(connection?.type) ? <MongoQuery /> : <Query />)) ||
+          (selectedTab.mode === TabMode.Query &&
+            (isMongoDriver(connection?.type) ? (
+              <MongoQuery />
+            ) : isElasticDriver(connection?.type) ? (
+              <ElasticQuery key={selectedTab.id} />
+            ) : (
+              <Query />
+            ))) ||
           (selectedTab.mode === TabMode.Object && <ObjectForm />) ||
           (selectedTab.mode === TabMode.ObjectDetail && <ObjectForm />) ||
           (selectedTab.mode === TabMode.Diagram && (

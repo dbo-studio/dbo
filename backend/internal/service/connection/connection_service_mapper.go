@@ -98,6 +98,7 @@ func connectionInfo(connection *model.Connection) string {
 		databaseContract.IsMysqlFamily(connection.ConnectionType),
 		databaseContract.IsRedisFamily(connection.ConnectionType),
 		databaseContract.IsMongo(connection.ConnectionType),
+		databaseContract.IsElastic(connection.ConnectionType),
 		databaseContract.IsHostSQL(connection.ConnectionType),
 		connection.ConnectionType == "sqlite":
 		version := ""

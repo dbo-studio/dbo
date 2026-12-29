@@ -1,4 +1,4 @@
-import { isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
+import { isElasticDriver, isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
 import { TabMode } from '@/core/enums';
 import locales from '@/locales';
 import { useTabStore } from '@/store/tabStore/tab.store';
@@ -32,6 +32,7 @@ export const groupOf = (option: ContextOption): string => option.group ?? CONTEX
 /** What the connection calls the things a chat can attach in place of tables. */
 export function tableGroupLabel(connectionType: string | undefined): string {
   if (isMongoDriver(connectionType)) return locales.ai_context_group_collections;
+  if (isElasticDriver(connectionType)) return locales.es_indices;
   if (isRedisDriver(connectionType)) return locales.ai_context_group_databases;
   return CONTEXT_GROUP_LABEL.table;
 }

@@ -89,6 +89,8 @@ export const IconTypes = {
   keydb: 'keydb',
   dragonfly: 'dragonfly',
   mongodb: 'mongodb',
+  elasticsearch: 'elasticsearch',
+  opensearch: 'opensearch',
   sqlserver: 'sqlserver',
   clickhouse: 'clickhouse',
   rds_postgresql: 'amazon_rds',

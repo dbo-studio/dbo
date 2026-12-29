@@ -8,7 +8,13 @@ export type ConnectionDetailRequestType = {
 export type CreateConnectionRequestType = {
   name: string;
   type: ConnectionEngine;
-  options: PostgresqlOptionsType | SQLiteOptionsType | MysqlOptionsType | RedisOptionsType | MongoOptionsType;
+  options:
+    | PostgresqlOptionsType
+    | SQLiteOptionsType
+    | MysqlOptionsType
+    | RedisOptionsType
+    | MongoOptionsType
+    | ElasticOptionsType;
   rememberPassword?: boolean;
   safeMode?: ConnectionSafeMode;
   env?: ConnectionEnv;
@@ -17,7 +23,13 @@ export type CreateConnectionRequestType = {
 export type PingConnectionRequestType = {
   id?: number;
   type: ConnectionEngine;
-  options: PostgresqlOptionsType | SQLiteOptionsType | MysqlOptionsType | RedisOptionsType | MongoOptionsType;
+  options:
+    | PostgresqlOptionsType
+    | SQLiteOptionsType
+    | MysqlOptionsType
+    | RedisOptionsType
+    | MongoOptionsType
+    | ElasticOptionsType;
 };
 
 export type PingConnectionResponseType = {
@@ -35,7 +47,13 @@ export type UpdateConnectionRequestType = {
   isActive?: boolean;
   isClose?: boolean;
   rememberPassword?: boolean;
-  options?: PostgresqlOptionsType | SQLiteOptionsType | MysqlOptionsType | RedisOptionsType | MongoOptionsType;
+  options?:
+    | PostgresqlOptionsType
+    | SQLiteOptionsType
+    | MysqlOptionsType
+    | RedisOptionsType
+    | MongoOptionsType
+    | ElasticOptionsType;
   safeMode?: ConnectionSafeMode;
   safeModePassword?: string;
   env?: ConnectionEnv;
@@ -115,6 +133,25 @@ export type MongoOptionsType = {
   database?: string;
   tls?: boolean;
   tlsInsecure?: boolean;
+  ssh?: ConnectionSSHOptionsType;
+  isPing?: boolean;
+};
+
+export type ElasticAuthType = 'none' | 'basic' | 'apiKey' | 'bearer' | 'aws';
+
+export type ElasticOptionsType = {
+  uri?: string;
+  authType?: ElasticAuthType;
+  username?: string;
+  /** The password, API key or bearer token, per authType. */
+  password?: string;
+  awsRegion?: string;
+  indexPattern?: string;
+  tlsInsecure?: boolean;
+  caCert?: string;
+  clientCert?: string;
+  /** A file path; the key itself is never stored. */
+  clientKey?: string;
   ssh?: ConnectionSSHOptionsType;
   isPing?: boolean;
 };

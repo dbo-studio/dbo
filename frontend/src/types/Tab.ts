@@ -121,7 +121,16 @@ export type BrowseTabType = BaseTab & {
   sorts?: SortType[];
 };
 
-export type CollectionPanel = 'schema' | 'aggregate';
+export type CollectionPanel =
+  | 'schema'
+  | 'aggregate'
+  | 'es-mapping'
+  | 'es-settings'
+  | 'es-aliases'
+  | 'es-stats'
+  | 'es-stream'
+  | 'es-aggregate'
+  | 'es-query';
 
 /** A page of one NoSQL collection (indexes, schema, aggregate); `nodeId` is `<containerId>#<panel>`, the tree node. */
 export type CollectionTabType = BaseTab & {

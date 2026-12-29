@@ -40,6 +40,21 @@ Entrypoints and seeds bind-mounted by `docker-compose.dev.yml` (the `docker/` di
 | `pgsql-ssl-entrypoint.sh`, `certs/server.crt`, `certs/server.key` | `sample-pgsql-ssl` |
 | `sshd-enable-forwarding.sh` | `sample-sshd` (must be executable: `chmod +x`; linuxserver custom-init skips non-+x scripts) |
 
+## Elasticsearch and OpenSearch
+
+The search clusters are heavy, so they start only when named or with `--profile elasticsearch`. Sample data goes in with a script:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --wait sample-es8
+docs/sample_db/elastic-seed.sh http://localhost:49208
+```
+
+| Service | Address | Sign in |
+|---------|---------|---------|
+| `sample-es7`, `sample-es8`, `sample-es9` | `http://localhost:49207`, `49208`, `49209` | none |
+| `sample-opensearch` | `http://localhost:49202` | none |
+| `sample-es-secure` | `https://localhost:49243`, CA in `certs/es-ca.crt` | `elastic` / `secret` |
+
 ## Refresh `product` on an existing volume
 
 Init only runs on first volume create. To re-apply:

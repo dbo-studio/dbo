@@ -19,7 +19,7 @@ import (
 var (
 	errQuestionNotFound = errors.New("report not found")
 	errFieldFormat      = errors.New("a field filter names its column as table.column")
-	errNoSQLFilters     = errors.New("field filters are not available on MongoDB and Redis reports")
+	errNoSQLFilters     = errors.New("field filters are not available on reports of this connection")
 )
 
 type IQuestionService interface {
@@ -303,9 +303,9 @@ func (s IQuestionServiceImpl) run(ctx context.Context, toolCtx serviceDbtools.To
 		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
 	}
 
-	// On MongoDB and Redis the stored text is a pipeline or command; its {{filters}} go in as JSON values.
+	// On NoSQL the stored text is a pipeline or command; its {{filters}} go in as JSON values.
 	if databaseContract.IsNoSQL(conn.ConnectionType) {
-		rendered, err := RenderNoSQLParams(sql, params)
+		rendered, err := RenderNoSQLParams(sql, params, databaseContract.IsElastic(conn.ConnectionType))
 		if err != nil {
 			return nil, apperror.BadRequest(err)
 		}

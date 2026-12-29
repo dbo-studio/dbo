@@ -11,6 +11,9 @@ export type ChatPromptKey =
   | 'ai_prompt_nosql_indexes'
   | 'ai_prompt_redis_keys'
   | 'ai_prompt_redis_memory'
+  | 'ai_prompt_es_health'
+  | 'ai_prompt_es_search'
+  | 'ai_prompt_es_mapping'
   | 'ai_prompt_explore_schema'
   | 'ai_prompt_write_sql'
   | 'ai_prompt_sql_basics';
@@ -25,6 +28,9 @@ export const CHAT_PROMPT_ICONS: Record<ChatPromptKey, IconProps['type']> = {
   ai_prompt_nosql_indexes: 'databaseZap',
   ai_prompt_redis_keys: 'grid',
   ai_prompt_redis_memory: 'databaseZap',
+  ai_prompt_es_health: 'chart',
+  ai_prompt_es_search: 'search',
+  ai_prompt_es_mapping: 'grid',
   ai_prompt_explore_schema: 'database',
   ai_prompt_write_sql: 'sql',
   ai_prompt_sql_basics: 'code'
@@ -33,7 +39,7 @@ export const CHAT_PROMPT_ICONS: Record<ChatPromptKey, IconProps['type']> = {
 /** Starters that don't need a live connection. */
 export const NO_CONNECTION_PROMPTS: ChatPromptKey[] = ['ai_prompt_write_sql', 'ai_prompt_sql_basics'];
 
-export type ChatEngine = 'sql' | 'mongo' | 'redis';
+export type ChatEngine = 'sql' | 'mongo' | 'redis' | 'elastic';
 
 export function getChatPromptSuggestions(
   context: AiContextType,
@@ -54,6 +60,10 @@ export function getChatPromptSuggestions(
 
   if (engine === 'redis') {
     return ['ai_prompt_redis_keys', 'ai_prompt_redis_memory'];
+  }
+
+  if (engine === 'elastic') {
+    return ['ai_prompt_es_health', 'ai_prompt_es_search', 'ai_prompt_es_mapping'];
   }
 
   const suggestions: ChatPromptKey[] = [];

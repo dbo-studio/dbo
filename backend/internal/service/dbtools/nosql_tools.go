@@ -15,7 +15,7 @@ import (
 	"github.com/openai/openai-go/v2/shared"
 )
 
-// Tools for NoSQL connections (MongoDB, Redis). They are read-only: every one goes through the driver's own
+// Tools for NoSQL connections (MongoDB, Redis, Elasticsearch). They are read-only: every one goes through the driver's own
 // Browse, Get, Describe or Classify, so what the assistant may read is what the app itself may read.
 const (
 	ToolListContainers    = "list_containers"
@@ -40,16 +40,19 @@ var noSQLChartTools = map[string]bool{ToolShowChart: true, ToolSaveReport: true}
 
 var noSQLReportTools = map[string]bool{ToolListReports: true, ToolPinReport: true}
 
-// noSQLAgentTools are the tools only Agent mode has on a MongoDB or Redis connection: they propose writes, and the
+// noSQLAgentTools are the tools only Agent mode has on a NoSQL connection: they propose writes, and the
 // user reviews and applies them. A read-only connection never gets them.
 var noSQLAgentTools = map[string]bool{ToolPreviewWrite: true, ToolUpdatePlan: true}
 
 // isNoSQLReportTool is true for the tools that draw, save or pin reports. Redis has no reports, so it gets none of them.
 func isNoSQLReportTool(name string) bool { return noSQLChartTools[name] || noSQLReportTools[name] }
 
-// AllowedNoSQLTool is the server-side list of tools a NoSQL chat turn may call. reports is false on Redis.
-func AllowedNoSQLTool(agent bool, tier string, reports bool, name string) bool {
-	if isNoSQLReportTool(name) && !reports {
+// mongoTools need a pipeline or a collection's own indexes, which only MongoDB has.
+var mongoTools = map[string]bool{ToolAggregate: true, ToolReviewCollection: true}
+
+// AllowedNoSQLTool is the server-side list of tools a NoSQL chat turn may call. engine is the connection type.
+func AllowedNoSQLTool(agent bool, tier, engine, name string) bool {
+	if isNoSQLReportTool(name) && databaseContract.IsRedisFamily(engine) || mongoTools[name] && databaseContract.IsElastic(engine) {
 		return false
 	}
 
@@ -69,15 +72,15 @@ const (
 	describeSample   = 200
 )
 
-// NoSQLChatTools returns the tool definitions for a NoSQL connection; reports is false on Redis.
-func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompletionToolUnionParam {
-	container := map[string]any{"type": "string", "description": "Container id as returned by list_containers (MongoDB: database/collection, Redis: db0)."}
+// NoSQLChatTools returns the tool definitions for a NoSQL connection; engine is the connection type.
+func NoSQLChatTools(agent bool, tier, engine string) []openai.ChatCompletionToolUnionParam {
+	container := map[string]any{"type": "string", "description": "Container id as returned by list_containers (MongoDB: database/collection, Redis: db0, Elasticsearch: an index, alias or data stream)."}
 
 	chartTypes := []string{"bar", "row", "line", "area", "pie", "number", "table", "combo", "scatter", "funnel", "gauge", "heatmap", "pivot", "trend"}
 	queryProps := map[string]any{
 		"container": map[string]any{"type": "string", "description": "MongoDB: the collection as database/collection. Needed with a pipeline."},
 		"pipeline":  map[string]any{"type": "string", "description": "MongoDB: JSON array of aggregation stages that returns the label field first and the numbers after it, e.g. [{\"$group\":{\"_id\":\"$city\",\"n\":{\"$sum\":1}}}]. $out and $merge are refused."},
-		"command":   map[string]any{"type": "string", "description": "A read-only MongoDB shell statement or Redis command, used instead of a pipeline. Put a filter inside a string, e.g. \"city\": \"{{city}}\" or GET user:{{id}}."},
+		"command":   map[string]any{"type": "string", "description": "A read-only MongoDB shell statement or Redis command, used instead of a pipeline. Put a filter inside a string, e.g. \"city\": \"{{city}}\" or GET user:{{id}}. Elasticsearch: one request such as POST /orders/_search with its JSON body on the next line; aggregation buckets become rows with a column per aggregation name."},
 	}
 	chartProps := map[string]any{
 		"type":    map[string]any{"type": "string", "enum": chartTypes, "description": "line or area for time, bar for categories, pie for a few shares of a whole, number for a single value."},
@@ -117,22 +120,22 @@ func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompleti
 			"properties": withQuery(map[string]any{"title": map[string]any{"type": "string"}}),
 			"required":   []string{"title", "type"},
 		}),
-		functionTool(ToolListContainers, "List the containers of the connection: MongoDB collections as database/collection, Redis databases as db0, db1.", shared.FunctionParameters{
+		functionTool(ToolListContainers, "List the containers of the connection: MongoDB collections as database/collection, Redis databases as db0, db1, Elasticsearch indices, aliases and data streams.", shared.FunctionParameters{
 			"type": "object", "properties": map[string]any{},
 		}),
-		functionTool(ToolDescribeContainer, "Describe one container: field names and types, size and indexes (MongoDB), and what filter it accepts.", shared.FunctionParameters{
+		functionTool(ToolDescribeContainer, "Describe one container: field names and types, size and indexes (MongoDB) or mapping (Elasticsearch), and what filter it accepts.", shared.FunctionParameters{
 			"type": "object", "properties": map[string]any{"container": container}, "required": []string{"container"},
 		}),
-		functionTool(ToolBrowseContainer, "List up to 20 items of a container. MongoDB: filter is a JSON query like {\"age\":{\"$gt\":30}} and each item is a document. Redis: filter is a key pattern like user:*, and items are key names; use get_item for a value.", shared.FunctionParameters{
+		functionTool(ToolBrowseContainer, "List up to 20 items of a container. MongoDB: filter is a JSON query like {\"age\":{\"$gt\":30}} and each item is a document. Redis: filter is a key pattern like user:*, and items are key names; use get_item for a value. Elasticsearch: filter is a Lucene query string like status:500 AND user:a* or a JSON query.", shared.FunctionParameters{
 			"type": "object",
 			"properties": map[string]any{
 				"container": container,
-				"filter":    map[string]any{"type": "string", "description": "MongoDB JSON query or Redis key pattern. Empty lists everything."},
+				"filter":    map[string]any{"type": "string", "description": "MongoDB JSON query, Redis key pattern, or Elasticsearch Lucene or JSON query. Empty lists everything."},
 				"limit":     map[string]any{"type": "integer", "description": "Items to return, at most 20."},
 			},
 			"required": []string{"container"},
 		}),
-		functionTool(ToolGetItem, "Read one item: a MongoDB document by _id, or a Redis key's value.", shared.FunctionParameters{
+		functionTool(ToolGetItem, "Read one item: a MongoDB document by _id, a Redis key's value, or an Elasticsearch document by _id.", shared.FunctionParameters{
 			"type": "object",
 			"properties": map[string]any{
 				"container": container,
@@ -140,7 +143,7 @@ func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompleti
 			},
 			"required": []string{"container", "item"},
 		}),
-		functionTool(ToolRunCommand, "Run ONE read-only command. MongoDB: a shell statement such as db.users.countDocuments({age:{$gt:30}}), db.users.find({}).limit(5) or db.users.distinct(\"city\"). Redis: a command such as DBSIZE, TYPE key or HGETALL key. Anything that writes is refused.", shared.FunctionParameters{
+		functionTool(ToolRunCommand, "Run ONE read-only command. MongoDB: a shell statement such as db.users.countDocuments({age:{$gt:30}}), db.users.find({}).limit(5) or db.users.distinct(\"city\"). Redis: a command such as DBSIZE, TYPE key or HGETALL key. Elasticsearch: a request such as GET /orders/_mapping, or POST /orders/_search with its JSON body on the next line; prefer a small size and aggregations. Anything that writes is refused.", shared.FunctionParameters{
 			"type": "object",
 			"properties": map[string]any{
 				"command": map[string]any{"type": "string", "description": "The statement or command."},
@@ -175,7 +178,8 @@ func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompleti
 			"Nothing changes now. The statements join the user's proposal and run only when the user applies them, in order. "+
 			"MongoDB: each statement is `use <database>;` then one call such as db.users.updateMany({ active: false }, { $set: { archived: true } }); "+
 			"allowed: insertOne, insertMany, updateOne, updateMany, replaceOne, deleteOne, deleteMany, createIndex, dropIndex, createCollection, drop. "+
-			"Redis: one command per statement such as SET key value, DEL key, HSET key field value, EXPIRE key 60; it runs on the connection's default database unless the statement starts with a line like SELECT 2. Wiping a whole database cannot be proposed.", shared.FunctionParameters{
+			"Redis: one command per statement such as SET key value, DEL key, HSET key field value, EXPIRE key 60; it runs on the connection's default database unless the statement starts with a line like SELECT 2. Wiping a whole database cannot be proposed. "+
+			"Elasticsearch: one request per statement with its JSON body on the next line, such as POST /orders/_update/1, PUT /orders/_doc/1, DELETE /orders/_doc/1 or POST /orders/_delete_by_query; a request on all indices is refused.", shared.FunctionParameters{
 			"type": "object",
 			"properties": map[string]any{
 				"statements": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "At most 20 write statements."},
@@ -184,13 +188,9 @@ func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompleti
 		}))
 	}
 
-	if !reports {
-		tools = slices.DeleteFunc(tools, func(t openai.ChatCompletionToolUnionParam) bool {
-			return t.OfFunction != nil && isNoSQLReportTool(t.OfFunction.Function.Name)
-		})
-	}
-
-	return tools
+	return slices.DeleteFunc(tools, func(t openai.ChatCompletionToolUnionParam) bool {
+		return t.OfFunction != nil && !AllowedNoSQLTool(agent, tier, engine, t.OfFunction.Function.Name)
+	})
 }
 
 func (r *Registry) nosqlRepo(ctx context.Context, connectionID int32) (databaseContract.NoSQLRepository, *model.Connection, error) {
@@ -263,7 +263,7 @@ const (
 )
 
 // ContainerNames walks the driver's tree: a node with no children of its own that opens in Browse is a container
-// (MongoDB: database/collection, Redis: db0). At most limit names come back.
+// (MongoDB: database/collection, Redis: db0, Elasticsearch: an index). At most limit names come back.
 func ContainerNames(ctx context.Context, repo databaseContract.NoSQLRepository, limit int) ([]string, error) {
 	root, err := repo.Tree(ctx, "")
 	if err != nil {
@@ -283,19 +283,27 @@ func ContainerNames(ctx context.Context, repo databaseContract.NoSQLRepository, 
 			continue
 		}
 
-		if !n.HasChildren {
-			continue
-		}
-
-		sub, err := repo.Tree(ctx, n.ID)
-		if err != nil {
-			continue
-		}
-
-		for _, c := range sub.Children {
-			if c.Type == databaseContract.TableNodeType && len(names) < limit {
-				names = append(names, c.ID)
+		// A long group ends in a node of its own type that holds the next page.
+		for group := n; group.HasChildren && group.Type != databaseContract.ServerContainerNodeType && len(names) < limit; {
+			sub, err := repo.Tree(ctx, group.ID)
+			if err != nil {
+				break
 			}
+
+			next := databaseContract.TreeNode{}
+
+			for _, c := range sub.Children {
+				// A leading dot marks an index the cluster keeps for itself.
+				if c.Type == databaseContract.TableNodeType && len(names) < limit && !strings.HasPrefix(c.ID, ".") {
+					names = append(names, c.ID)
+				}
+
+				if c.Type == n.Type {
+					next = c
+				}
+			}
+
+			group = next
 		}
 	}
 

@@ -1,7 +1,7 @@
 import api from '@/api';
 import { importBoard } from '@/components/common/AgentWorkspace/BoardView/boardJson';
 import { contextScope } from '@/components/common/AiChatPanel/utils/contextScope';
-import { isMongoDriver, isNoSQLType } from '@/core/db/connectionAliases';
+import { isElasticDriver, isMongoDriver, isNoSQLType } from '@/core/db/connectionAliases';
 import { TabMode } from '@/core/enums';
 import { useCurrentConnection } from '@/hooks';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
@@ -31,6 +31,7 @@ export type DashboardCommandParams = { dashboardId?: number; questionId?: number
 /** A new report starts as a valid read: MongoDB and Redis reports are a JSON command, not SQL. */
 const starterReportQuery = (type: string | undefined): string => {
   if (isMongoDriver(type)) return JSON.stringify({ command: 'show dbs' });
+  if (isElasticDriver(type)) return JSON.stringify({ command: 'GET /_cat/indices?h=index,docs.count' });
   if (isNoSQLType(type)) return JSON.stringify({ command: 'DBSIZE' });
   return 'SELECT 1';
 };

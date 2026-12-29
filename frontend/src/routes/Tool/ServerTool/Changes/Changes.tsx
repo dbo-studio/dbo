@@ -4,8 +4,8 @@ import FieldInput from '@/components/base/FieldInput/FieldInput';
 import locales from '@/locales';
 import { Box, Button, Typography } from '@mui/material';
 import { type JSX, useEffect, useRef, useState } from 'react';
-import { ServerFormStyled } from '../ServerTool.styled';
-import { SERVER_TOOL_MONO, type ServerToolProps } from '../serverToolShared';
+import { ServerFormStyled } from '@/components/common/ServerPanel/ServerPanel.styled';
+import { SERVER_TOOL_MONO, type ServerToolProps } from '@/components/common/ServerPanel/serverPanelShared';
 
 const SERVER_TOOL_MAX_CHANGES = 500;
 

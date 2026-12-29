@@ -112,7 +112,7 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 		deps.Logger,
 	)
 	schemaService := serviceSchema.NewSchemaService(repo.ConnectionRepo, cm, deps.Cache)
-	nosqlService := serviceNoSQL.NewService(repo.ConnectionRepo, cm, deps.Cache, jobManager, repo.NoSQLRecycleRepo)
+	nosqlService := serviceNoSQL.NewService(repo.ConnectionRepo, cm, deps.Cache, jobManager, repo.NoSQLRecycleRepo, repo.HistoryRepo)
 	aiChangesetService := serviceAiChangeset.NewAiChangesetService(repo.AiChangesetRepo, repo.AiAuditRepo, repo.AiChatRepo, repo.ConnectionRepo, schemaService, nosqlService, deps.Logger)
 	adminUsersService := serviceAdminUsers.NewAdminUsersService(repo.UserRepo, repo.WebSessionRepo)
 

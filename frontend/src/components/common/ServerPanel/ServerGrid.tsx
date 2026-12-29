@@ -39,7 +39,7 @@ export default function ServerGrid({
   }
 
   return (
-    <Box sx={{ height: Math.min(Math.max(rows.length + 1, 3) * 41, 450), minWidth: 0 }} data-testid='server-grid'>
+    <Box sx={{ display: 'flex', flexDirection: 'column', maxHeight: 450, minWidth: 0 }} data-testid='server-grid'>
       <DataTable
         rows={rows}
         columns={columns}

@@ -16,10 +16,10 @@ type (
 		Regenerate bool `json:"regenerate"`
 		// AgentTier is the connection's agent level, set by the server, never by the client.
 		AgentTier string `json:"-"`
-		// NoSQL is set by the server for MongoDB and Redis connections, which get their own read-only tools.
+		// NoSQL is set by the server for NoSQL connections, which get their own read-only tools.
 		NoSQL bool `json:"-"`
-		// Redis is set by the server for the Redis family, which has no reports.
-		Redis bool `json:"-"`
+		// Engine is the connection type, set by the server; it decides which of those tools fit.
+		Engine string `json:"-"`
 	}
 
 	AiContextOptions struct {

@@ -224,7 +224,7 @@ export const useActionDetection = (
                 // A collection's sub-pages: Documents is its browse tab, the rest are tabs of their own.
                 const collection = containerId.slice(containerId.indexOf('/') + 1);
                 if (panel === 'documents') addBrowseTab(collection, containerId);
-                else addCollectionTab(containerId, panel, `${node.name} · ${collection}`);
+                else addCollectionTab(containerId, panel, `${node.action.title} · ${collection}`);
               } else {
                 addBrowseTab(node.name, node.id);
               }

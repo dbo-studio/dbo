@@ -220,25 +220,30 @@ export default function ReportEditor({
           )}
         </Stack>
       </ToolbarStyled>
-      {building && !!connectionId && dialect && dialect !== 'redis' && dialect !== 'mongodb' && (
-        <VisualQuery
-          engine={dialect}
-          connectionId={Number(connectionId)}
-          database={database}
-          schema={schema}
-          meta={autocomplete ?? EMPTY_AUTOCOMPLETE}
-          onClose={() => setBuilding(false)}
-          onApply={(built) => {
-            setSql(built.sql);
-            setParams(built.params);
-            setEdited((current) => ({ ...current, sql: built.sql, params: built.params, rows: [], columns: [] }));
-            setElapsed(undefined);
-            setView('chart');
-            setBuilding(false);
-            run(built);
-          }}
-        />
-      )}
+      {building &&
+        !!connectionId &&
+        dialect &&
+        dialect !== 'redis' &&
+        dialect !== 'mongodb' &&
+        dialect !== 'elasticsearch' && (
+          <VisualQuery
+            engine={dialect}
+            connectionId={Number(connectionId)}
+            database={database}
+            schema={schema}
+            meta={autocomplete ?? EMPTY_AUTOCOMPLETE}
+            onClose={() => setBuilding(false)}
+            onApply={(built) => {
+              setSql(built.sql);
+              setParams(built.params);
+              setEdited((current) => ({ ...current, sql: built.sql, params: built.params, rows: [], columns: [] }));
+              setElapsed(undefined);
+              setView('chart');
+              setBuilding(false);
+              run(built);
+            }}
+          />
+        )}
       <ResizableYBox
         direction='ttb'
         height={height}

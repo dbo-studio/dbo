@@ -6,6 +6,9 @@ import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import { ExportModalContainerStyled } from '@/components/common/ExportModal/ExportModal.styled';
 import { tools } from '@/core/utils/tools';
+import { isElasticDriver } from '@/core/db/connectionAliases';
+import { useCurrentConnection } from '@/hooks';
+import { containerName } from '@/core/db/containerName';
 import locales from '@/locales';
 import { Box, Button, Typography } from '@mui/material';
 import { type JSX, useState } from 'react';
@@ -13,10 +16,15 @@ import { toast } from 'sonner';
 
 type Format = 'json' | 'ndjson' | 'csv';
 
-const FORMATS: { value: Format; label: string; hint: string }[] = [
-  { value: 'json', label: 'JSON', hint: locales.mongo_export_json_hint },
-  { value: 'ndjson', label: 'NDJSON', hint: locales.mongo_export_ndjson_hint },
-  { value: 'csv', label: 'CSV', hint: locales.mongo_export_csv_hint }
+const FORMATS: { value: Format; label: string; hint: string; elasticHint: string }[] = [
+  { value: 'json', label: 'JSON', hint: locales.mongo_export_json_hint, elasticHint: locales.es_export_json_hint },
+  {
+    value: 'ndjson',
+    label: 'NDJSON',
+    hint: locales.mongo_export_ndjson_hint,
+    elasticHint: locales.es_export_ndjson_hint
+  },
+  { value: 'csv', label: 'CSV', hint: locales.mongo_export_csv_hint, elasticHint: locales.es_export_csv_hint }
 ];
 
 type Props = { connectionId: number; containerId: string; onClose: () => void };
@@ -25,8 +33,10 @@ type Props = { connectionId: number; containerId: string; onClose: () => void };
 export default function MongoExportDialog({ connectionId, containerId, onClose }: Props): JSX.Element {
   const [format, setFormat] = useState<Format>('json');
   const [filter, setFilter] = useState('');
+  const isElastic = isElasticDriver(useCurrentConnection()?.type);
   const [busy, setBusy] = useState(false);
-  const collection = containerId.split('/').slice(1).join('/');
+  const collection = containerName(containerId);
+  const chosen = FORMATS.find((f) => f.value === format);
 
   const run = async (): Promise<void> => {
     setBusy(true);
@@ -66,7 +76,7 @@ export default function MongoExportDialog({ connectionId, containerId, onClose }
               options={FORMATS.map(({ value, label }) => ({ value, label }))}
             />
             <Typography variant='caption' color='textSecondary' component='p'>
-              {FORMATS.find((f) => f.value === format)?.hint}
+              {isElastic ? chosen?.elasticHint : chosen?.hint}
             </Typography>
           </Box>
           <Box>
@@ -75,13 +85,13 @@ export default function MongoExportDialog({ connectionId, containerId, onClose }
               multiline
               minRows={3}
               label={locales.mongo_export_filter}
-              placeholder='{ "status": "active" }'
+              placeholder={isElastic ? 'status:active' : '{ "status": "active" }'}
               value={filter}
               onChange={(e): void => setFilter(e.target.value)}
               inputProps={{ 'aria-label': 'mongo-export-filter', 'data-testid': 'mongo-export-filter' }}
             />
             <Typography variant='caption' color='textSecondary' component='p'>
-              {locales.mongo_export_filter_hint}
+              {isElastic ? locales.es_export_filter_hint : locales.mongo_export_filter_hint}
             </Typography>
           </Box>
         </Box>

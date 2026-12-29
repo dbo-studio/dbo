@@ -56,6 +56,104 @@ services:
       - "./docker/data/mongo:/data/db"
       - "./docs/sample_db/mongo-seed.js:/docker-entrypoint-initdb.d/seed.js:ro"
 
+  # Search engines are heavy, so they only start with `--profile elasticsearch`.
+  sample-es7:
+    container_name: dbo-studio-sample-es7
+    profiles: ["elasticsearch"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.28
+    ports:
+      - "${ES7_TEST_PORT-49207}:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      path.repo: /tmp/snapshots
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  sample-es8:
+    container_name: dbo-studio-sample-es8
+    profiles: ["elasticsearch"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    ports:
+      - "${ES8_TEST_PORT-49208}:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      path.repo: /tmp/snapshots
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  sample-es9:
+    container_name: dbo-studio-sample-es9
+    profiles: ["elasticsearch"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.1.0
+    ports:
+      - "${ES9_TEST_PORT-49209}:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      path.repo: /tmp/snapshots
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  sample-opensearch:
+    container_name: dbo-studio-sample-opensearch
+    profiles: ["elasticsearch"]
+    image: opensearchproject/opensearch:2.19.1
+    ports:
+      - "${OPENSEARCH_TEST_PORT-49202}:9200"
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms384m -Xmx384m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      path.repo: /tmp/snapshots
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  sample-es-secure:
+    container_name: dbo-studio-sample-es-secure
+    profiles: ["elasticsearch"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    ports:
+      - "${ES_SECURE_TEST_PORT-49243}:9200"
+    environment:
+      discovery.type: single-node
+      ELASTIC_PASSWORD: secret
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: certs/es.key
+      xpack.security.http.ssl.certificate: certs/es.crt
+      ES_JAVA_OPTS: "-Xms384m -Xmx384m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - "./docs/sample_db/certs/es.crt:/usr/share/elasticsearch/config/certs/es.crt:ro"
+      - "./docs/sample_db/certs/es.key:/usr/share/elasticsearch/config/certs/es.key:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsk -u elastic:secret 'https://localhost:9200/_cluster/health?wait_for_status=yellow'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
   sample-mssql:
     container_name: dbo-studio-sample-mssql
     image: mcr.microsoft.com/mssql/server:2022-latest

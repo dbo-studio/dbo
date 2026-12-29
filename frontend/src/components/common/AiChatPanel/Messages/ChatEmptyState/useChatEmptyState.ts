@@ -1,4 +1,4 @@
-import { isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
+import { isElasticDriver, isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
 import { getAiStatus } from '@/core/ai/aiStatus';
 import { TabMode } from '@/core/enums';
 import { useAiStore } from '@/store/aiStore/ai.store';
@@ -18,7 +18,13 @@ export function useChatEmptyState(): { ready: boolean; hasConnection: boolean; p
 
   const selectedTab = tabs.find((tab) => tab.id === selectedTabId);
   const editorQuery = selectedTab?.mode === TabMode.Query ? (getQuery(selectedTab.id) || '').trim() : '';
-  const engine = isMongoDriver(connectionType) ? 'mongo' : isRedisDriver(connectionType) ? 'redis' : 'sql';
+  const engine = isMongoDriver(connectionType)
+    ? 'mongo'
+    : isRedisDriver(connectionType)
+      ? 'redis'
+      : isElasticDriver(connectionType)
+        ? 'elastic'
+        : 'sql';
   const promptKeys = useMemo(
     () => getChatPromptSuggestions(context, editorQuery, engine),
     [context, editorQuery, engine]

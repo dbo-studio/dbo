@@ -132,6 +132,10 @@ func (s *Service) ApplyStatement(ctx context.Context, connectionID int32, statem
 		return nil, "", driverErr(err)
 	}
 
+	if res.Failed != "" {
+		return nil, "", apperror.BadRequest(errors.New(res.Failed))
+	}
+
 	if capErr != nil {
 		return nil, "it could not be read before it ran", capErr
 	}

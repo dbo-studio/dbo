@@ -90,6 +90,23 @@ func (h *NoSQLHandler) Browse(c fiber.Ctx) error {
 	return response.SuccessBuilder().WithData(result).Send(c)
 }
 
+func (h *NoSQLHandler) CloseCursor(c fiber.Ctx) error {
+	req := new(dto.NoSQLCloseCursorRequest)
+	if err := c.Bind().Body(req); err != nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	if err := req.Validate(); err != nil {
+		return response.ErrorBuilder().FromError(apperror.Validation(err)).Send(c)
+	}
+
+	if err := h.service.CloseCursor(c, req.ConnectionID, req.Cursor); err != nil {
+		return h.fail(c, err)
+	}
+
+	return response.SuccessBuilder().Send(c)
+}
+
 func (h *NoSQLHandler) Get(c fiber.Ctx) error {
 	req := &dto.NoSQLItemRequest{
 		ConnectionID: fiber.Query[int32](c, "connectionId"),

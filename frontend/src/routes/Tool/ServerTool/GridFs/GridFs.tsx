@@ -9,10 +9,10 @@ import { Box, Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type JSX, useState } from 'react';
 import { toast } from 'sonner';
-import ServerGrid from '../ServerGrid/ServerGrid';
-import ServerRowActions from '../ServerGrid/ServerRowActions';
-import { ServerFormStyled } from '../ServerTool.styled';
-import { pickServerOption, type ServerToolProps } from '../serverToolShared';
+import ServerGrid from '@/components/common/ServerPanel/ServerGrid';
+import ServerRowActions from '@/components/common/ServerPanel/ServerRowActions';
+import { ServerFormStyled } from '@/components/common/ServerPanel/ServerPanel.styled';
+import { pickServerOption, type ServerToolProps } from '@/components/common/ServerPanel/serverPanelShared';
 
 export default function GridFs({ connectionId }: ServerToolProps): JSX.Element {
   const qc = useQueryClient();

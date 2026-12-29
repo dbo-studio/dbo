@@ -23,6 +23,10 @@ const (
 
 	Mongo = "mongodb"
 
+	// Elasticsearch and OpenSearch share one driver; it reads the real flavor from the server.
+	Elasticsearch = "elasticsearch"
+	OpenSearch    = "opensearch"
+
 	// PostgreSQL-protocol branding aliases (same dialer/repo as Postgresql).
 	Supabase           = "supabase"
 	Neon               = "neon"
@@ -69,7 +73,7 @@ var MysqlFamily = []string{
 var RedisFamily = []string{Redis, Valkey, KeyDB, Dragonfly}
 
 // ValidConnectionTypes is every type Create/Ping may accept.
-var ValidConnectionTypes = append(append(append(append([]string{}, PostgresFamily...), MysqlFamily...), RedisFamily...), Sqlite, SQLServer, ClickHouse, Mongo)
+var ValidConnectionTypes = append(append(append(append([]string{}, PostgresFamily...), MysqlFamily...), RedisFamily...), Sqlite, SQLServer, ClickHouse, Mongo, Elasticsearch, OpenSearch)
 
 // NoSQLFixture is the in-memory test driver. It is deliberately absent from
 // ValidConnectionTypes, so it can never be created as a user connection.
@@ -79,7 +83,7 @@ const NoSQLFixture = "nosql_fixture"
 func NoSQLFixtureEnabled() bool { return os.Getenv("DBO_ENABLE_NOSQL_FIXTURE") == "1" }
 
 // NoSQLTypes lists connection types served by NoSQLRepository instead of DatabaseRepository.
-var NoSQLTypes = append(append([]string{NoSQLFixture}, RedisFamily...), Mongo)
+var NoSQLTypes = append(append([]string{NoSQLFixture}, RedisFamily...), Mongo, Elasticsearch, OpenSearch)
 
 // IsHostSQL reports whether connectionType is a host/port SQL server served by the generic driver.
 func IsHostSQL(connectionType string) bool {
@@ -88,6 +92,11 @@ func IsHostSQL(connectionType string) bool {
 
 // IsMongo reports whether connectionType uses the MongoDB driver.
 func IsMongo(connectionType string) bool { return connectionType == Mongo }
+
+// IsElastic reports whether connectionType uses the Elasticsearch/OpenSearch driver.
+func IsElastic(connectionType string) bool {
+	return connectionType == Elasticsearch || connectionType == OpenSearch
+}
 
 // IsRedisFamily reports whether connectionType uses the Redis driver.
 func IsRedisFamily(connectionType string) bool { return slices.Contains(RedisFamily, connectionType) }

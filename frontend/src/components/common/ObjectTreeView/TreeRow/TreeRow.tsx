@@ -1,6 +1,8 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import type { IconTypes } from '@/components/base/CustomIcon/types';
 import type { TreeNodeType } from '@/types/Tree';
+import locales from '@/locales';
+import { Box } from '@mui/material';
 import { type JSX, memo } from 'react';
 import HighlightedName from '../HighlightedName/HighlightedName';
 import { NodeLabel, NodeName, NodeRowContent, NodeToggleSlot } from '../ObjectTreeView.styled';
@@ -30,6 +32,12 @@ export type TreeRowProps = {
   onRenameCancel: () => void;
 };
 
+const HEALTH_COLOR: Record<string, string | undefined> = {
+  green: 'success.main',
+  yellow: 'warning.main',
+  red: 'error.main'
+};
+
 const slug = (name: string): string => name.toLowerCase().replace(/\s+/g, '-');
 
 function TreeRow({
@@ -55,6 +63,7 @@ function TreeRow({
   onRenameCancel
 }: TreeRowProps): JSX.Element {
   const hasChildren = Boolean(node.hasChildren);
+  const health = HEALTH_COLOR[String(node.metadata?.health)];
 
   return (
     <TreeRowPosition top={top}>
@@ -105,6 +114,17 @@ function TreeRow({
             <NodeName>
               <HighlightedName name={node.name} term={searchTerm.trim()} />
             </NodeName>
+          )}
+          {health && (
+            <Box
+              component='span'
+              role='img'
+              aria-label={`${locales.es_health}: ${String(node.metadata?.health)}`}
+              title={String(node.metadata?.health)}
+              data-testid='tree-health'
+              data-health={String(node.metadata?.health)}
+              sx={{ width: 8, height: 8, ml: 0.75, flexShrink: 0, borderRadius: '50%', bgcolor: health }}
+            />
           )}
         </NodeRowContent>
       </NodeLabel>

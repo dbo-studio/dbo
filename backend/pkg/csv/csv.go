@@ -115,17 +115,19 @@ func Rows(headers []string, rows []map[string]any) string {
 	return content.String()
 }
 
-// csvEscapeCell quotes the cell when needed and neutralizes spreadsheet
-// formula injection: values starting with =, +, -, @, tab or CR would be
+// GuardFormula neutralizes spreadsheet formula injection: values starting with =, +, -, @, tab or CR would be
 // interpreted as formulas by Excel/LibreOffice when the export is opened.
-func csvEscapeCell(value string) string {
-	if value == "" {
-		return ""
+func GuardFormula(value string) string {
+	if value != "" && needsFormulaGuard(value) {
+		return "'" + value
 	}
 
-	if needsFormulaGuard(value) {
-		value = "'" + value
-	}
+	return value
+}
+
+// csvEscapeCell guards against formulas and quotes the cell when needed.
+func csvEscapeCell(value string) string {
+	value = GuardFormula(value)
 
 	if strings.ContainsAny(value, ",\"\n\r") {
 		return fmt.Sprintf("\"%s\"", strings.ReplaceAll(value, "\"", "\"\""))

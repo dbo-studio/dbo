@@ -49,6 +49,11 @@ export const browse = async ({ filters, sorts, ...params }: NoSQLBrowseRequest):
     })
   ).data.data;
 
+/** Frees what the server keeps for a list that will not be read further. Failing is harmless: it expires by itself. */
+export const closeCursor = async (connectionId: number, containerId: string, cursor: string): Promise<void> => {
+  await api.post('/nosql/browse/close', { connectionId, containerId, cursor }, { silent: true }).catch(() => undefined);
+};
+
 export const getItem = async (params: NoSQLItemRef): Promise<NoSQLItem> =>
   (await api.get<{ data: NoSQLItem }>('/nosql/item', { params })).data.data;
 
@@ -142,7 +147,9 @@ export const exportCollection = async (
   (
     await api.get<Blob>('/nosql/export', {
       params: { connectionId, containerId, filter, format },
-      responseType: 'blob'
+      responseType: 'blob',
+      // A large export streams for as long as it takes.
+      timeout: 0
     })
   ).data;
 
@@ -237,8 +244,9 @@ export const bulkDelete = async (req: {
   confirmName: string;
 }): Promise<number> => (await api.post<{ data: { jobId: number } }>('/nosql/bulk-delete', req)).data.data.jobId;
 
-export const runCommand = async (req: NoSQLCommandRequest): Promise<unknown> =>
-  (await api.post<{ data: { output: unknown } }>('/nosql/tools/cli/run', req)).data.data.output;
+export const runCommand = async (req: NoSQLCommandRequest, signal?: AbortSignal): Promise<unknown> =>
+  (await api.post<{ data: { output: unknown } }>('/nosql/tools/cli/run', req, { signal, silent: !!signal })).data.data
+    .output;
 
 export const pubsubChannels = async (connectionId: number, pattern = ''): Promise<string[]> =>
   (await api.get<{ data: string[] }>('/nosql/tools/pubsub/channels', { params: { connectionId, pattern } })).data.data;

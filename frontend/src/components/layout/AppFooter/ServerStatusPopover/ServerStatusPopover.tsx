@@ -1,6 +1,7 @@
 import api from '@/api';
 import * as server from '@/api/server';
-import { isMongoDriver } from '@/core/db/connectionAliases';
+import { isElasticDriver, isMongoDriver } from '@/core/db/connectionAliases';
+import { elasticGet } from '@/core/db/elasticRequest';
 import { formatServerUptime, serverMetricLabels } from '@/core/utils/serverStatus';
 import locales from '@/locales';
 import type { ConnectionType } from '@/types';
@@ -26,6 +27,23 @@ const loadRows = async (connection: ConnectionType): Promise<Row[]> => {
       [locales.server_replica, s.replica || locales.server_standalone],
       [locales.server_connections, group(s.connections)],
       [locales.server_memory, group(s.memoryMb)]
+    ];
+  }
+  if (isElasticDriver(connection.type)) {
+    const [info, health] = await Promise.all([
+      elasticGet<{ cluster_name: string; version: { number: string } }>(connection.id, '/'),
+      elasticGet<{ status: string; number_of_nodes: number; active_shards: number; unassigned_shards: number }>(
+        connection.id,
+        '/_cluster/health'
+      )
+    ]);
+    return [
+      [locales.server_version, info.version.number],
+      [locales.es_cluster, info.cluster_name],
+      [locales.es_health, health.status],
+      [locales.es_nodes, String(health.number_of_nodes)],
+      [locales.es_shards_active, String(health.active_shards)],
+      [locales.es_shards_unassigned, String(health.unassigned_shards)]
     ];
   }
   const caps = await server.capabilities(connection.id);

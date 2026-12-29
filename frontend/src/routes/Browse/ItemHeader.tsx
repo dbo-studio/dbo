@@ -1,4 +1,5 @@
 import type { NoSQLItem } from '@/api/nosql/types';
+import { elasticDocId } from '@/core/db/elasticQuery';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import locales from '@/locales';
 import { Box, Button, Chip, IconButton, Popover, TextField, Tooltip, Typography } from '@mui/material';
@@ -64,8 +65,8 @@ export default function ItemHeader({ item, canRename, canTtl, onRename, onTtl }:
     <Box
       sx={{ display: 'flex', gap: 1, px: 1.5, py: 1, alignItems: 'center', borderBottom: 1, borderColor: 'divider' }}
     >
-      <Typography sx={{ minWidth: 0, flexShrink: 1, fontWeight: 600 }} noWrap title={item.id}>
-        {item.id}
+      <Typography sx={{ minWidth: 0, flexShrink: 1, fontWeight: 600 }} noWrap title={elasticDocId(item.id)}>
+        {elasticDocId(item.id)}
       </Typography>
       {type && <Chip label={type} variant='outlined' />}
       {item.meta?.readonly ? <Chip label={locales.nosql_readonly} color='warning' variant='outlined' /> : null}

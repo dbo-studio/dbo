@@ -20,13 +20,14 @@ import { useSettingStore } from '@/store/settingStore/setting.store';
 import { useDataStore } from '@/store/dataStore/data.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { useSyncEditorContext } from '@/hooks/useSyncEditorContext';
-import type { ColumnType, EditorTabType, RowType } from '@/types';
+import type { EditorTabType } from '@/types';
 import Editor, { useMonaco, type OnMount } from '@monaco-editor/react';
 import { Box, Button, CircularProgress, Menu, MenuItem } from '@mui/material';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import type * as Monaco from 'monaco-editor';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
+import { asDocs, downloadResult, toTable } from '../documentResult';
 import { QueryContainerStyled, QueryEditorBoxStyled } from '../Query.styled';
 
 type Outcome = { text: string; error: boolean; docs?: Record<string, unknown>[]; input?: string };
@@ -44,35 +45,6 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
 const outcomes = new Map<string, Outcome>();
 
 const SELECTION_RUN = 'mongo-run';
-
-const isDoc = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** A result worth a grid: a non-empty list of documents. */
-const asDocs = (output: unknown): Record<string, unknown>[] | undefined =>
-  Array.isArray(output) && output.length > 0 && output.every(isDoc) ? output : undefined;
-
-const cellOf = (v: unknown): unknown => (isDoc(v) || Array.isArray(v) ? JSON.stringify(v) : v);
-
-function toTable(docs: Record<string, unknown>[]): { rows: RowType[]; columns: ColumnType[] } {
-  const names = [...new Set(docs.flatMap((d) => Object.keys(d)))];
-  const columns = names.map((name): ColumnType => ({
-    name,
-    type: 'any',
-    notNull: false,
-    length: '',
-    default: '',
-    comment: '',
-    mappedType: docs.some((d) => isDoc(d[name]) || Array.isArray(d[name])) ? 'json' : 'unknown',
-    isActive: true,
-    isPrimaryKey: name === '_id'
-  }));
-  const rows = docs.map((d, i): RowType => ({
-    dbo_index: i,
-    ...Object.fromEntries(names.map((n) => [n, cellOf(d[n])]))
-  }));
-
-  return { rows, columns };
-}
 
 function errorText(e: unknown): string {
   return (e as { response?: { data?: { message?: string } } }).response?.data?.message ?? locales.action_failed;
@@ -165,23 +137,7 @@ export default function MongoQuery(): JSX.Element {
       toast.error(locales.empty_query);
       return;
     }
-    const csvCell = (v: unknown): string => {
-      const t = v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v);
-      return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-    };
-    const asCsv = kind === 'csv' && !!table;
-    const text = asCsv
-      ? [
-          table.columns.map((c) => csvCell(c.name)).join(','),
-          ...table.rows.map((r) => table.columns.map((c) => csvCell(r[c.name])).join(','))
-        ].join('\n')
-      : outcome.text;
-    const url = URL.createObjectURL(new Blob([text], { type: asCsv ? 'text/csv' : 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `mongo-result.${asCsv ? 'csv' : 'json'}`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadResult('mongo-result', kind, outcome.text, table);
   };
 
   const format = (): void => void editorRef.current?.getAction('editor.action.formatDocument')?.run();

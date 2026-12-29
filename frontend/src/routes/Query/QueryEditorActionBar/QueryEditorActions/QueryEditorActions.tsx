@@ -4,6 +4,8 @@ import type { EditorTabType } from '@/types';
 import api from '@/api';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { ExportModal } from '@/components/common/ExportModal/ExportModal';
+import { isElasticDriver } from '@/core/db/connectionAliases';
+import { elasticConsoleInput } from '@/core/db/elasticConsole';
 import { shortcuts, tools } from '@/core/utils';
 import { useCurrentConnection, useFeaturePermissions, useShortcut } from '@/hooks';
 import locales from '@/locales';
@@ -39,9 +41,17 @@ export default function QueryEditorActions({
       toast.error(locales.empty_query);
       return;
     }
+    // An Elasticsearch report holds its requests as a command document.
+    const elastic = isElasticDriver(currentConnection?.type);
+    const command = elasticConsoleInput(sql, currentConnection?.type === 'opensearch');
     addQuestionTab({
       name: locales.question_untitled,
-      draft: { sql, database: tab?.database, schema: tab?.schema, preview: true }
+      draft: {
+        sql: elastic ? JSON.stringify({ command }, null, 2) : sql,
+        database: tab?.database,
+        schema: tab?.schema,
+        preview: true
+      }
     });
   };
   const perms = useFeaturePermissions();
