@@ -217,6 +217,27 @@ export const desktopShortcuts: { [key: string]: ShortcutType } = {
     monaco: [KeyMod.CtrlCmd | KeyCode.KeyR],
     shortcut: (event: KeyboardEvent) => isMod(event) && event.code === 'KeyR'
   },
+  saveSqlAll: {
+    id: 'saveSqlAll',
+    group: 'editor',
+    label: 'Save All',
+    command: [modKey(), altKey(), 'S'],
+    shortcut: (event: KeyboardEvent) => isMod(event) && event.altKey && !event.shiftKey && event.code === 'KeyS'
+  },
+  saveSqlAs: {
+    id: 'saveSqlAs',
+    group: 'editor',
+    label: 'Save As…',
+    command: [modKey(), shiftKey(), 'S'],
+    shortcut: (event: KeyboardEvent) => isMod(event) && !event.altKey && event.shiftKey && event.code === 'KeyS'
+  },
+  saveSql: {
+    id: 'saveSql',
+    group: 'editor',
+    label: 'Save',
+    command: [modKey(), 'S'],
+    shortcut: (event: KeyboardEvent) => isMod(event) && !event.altKey && !event.shiftKey && event.code === 'KeyS'
+  },
   saveGrid: {
     id: 'saveGrid',
     group: 'grid',

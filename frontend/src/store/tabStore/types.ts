@@ -1,3 +1,4 @@
+import type { SqlBinding } from '@/types/Tab';
 import type { TabMode } from '@/core/enums';
 import type { PaneId, SelectedByPane } from './tabs';
 import type {
@@ -64,7 +65,7 @@ export type TabSettingSlice = {
   addBrowseTab: (name: string, containerId: string) => BrowseTabType;
   addCollectionTab: (containerId: string, panel: CollectionPanel, name: string) => CollectionTabType;
   addToolTab: (toolId: string, name: string) => ToolTabType;
-  addEditorTab: (query?: string, options?: { forceNew?: boolean }) => TabType;
+  addEditorTab: (query?: string, options?: { forceNew?: boolean; file?: SqlBinding }) => TabType;
   addDiagramTab: (args: { database: string; schema: string; focusTables?: string[] }) => DiagramTabType;
   addDashboardTab: (dashboard: { id: number; name: string }) => DashboardTabType;
   addQuestionTab: (

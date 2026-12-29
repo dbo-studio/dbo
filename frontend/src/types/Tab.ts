@@ -1,3 +1,4 @@
+import type { SqlFormat, SqlFileInfo } from '@/core/tauri/types';
 import type { TabMode } from '@/core/enums';
 import type { EditorContextSource } from '@/core/db';
 import type { RowType } from './Data';
@@ -56,7 +57,11 @@ export type DataTabType = BaseTab & {
   editable: boolean;
 };
 
+export type SqlBinding = SqlFileInfo & SqlFormat & { savedHash: number; savedLength: number };
 export type EditorTabType = BaseTab & {
+  file?: SqlBinding;
+  dirty?: boolean;
+  textRevision?: number;
   name: string;
   database: string;
   schema: string;

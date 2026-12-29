@@ -1,3 +1,6 @@
+import { tools } from '@/core/utils';
+import { sqlTab } from '@/store/tabStore/sqlDocuments';
+import { guardSql } from '@/hooks/sqlRecovery';
 import api from '@/api';
 import locales from '@/locales';
 import { useTransactionStore } from '@/store/transactionStore/transaction.store';
@@ -40,6 +43,7 @@ export const useRemoveTab = (): useRemoveTabReturn => {
       return true;
     }
 
+    if (tab.mode === TabMode.Query && (await tools.isTauri())) return false;
     if (tab.mode === TabMode.Query && useTabStore.getState().getQuery(tab.id) !== '') {
       return true;
     }
@@ -69,6 +73,13 @@ export const useRemoveTab = (): useRemoveTabReturn => {
         return;
       }
 
+      if (
+        selectedTab.mode === TabMode.Query &&
+        sqlTab(tabId)?.dirty &&
+        (await tools.isTauri()) &&
+        !(await guardSql([tabId]))
+      )
+        return;
       if (await needConfirm(selectedTab)) {
         const hasTransaction = selectedTab.id in useTransactionStore.getState().byTab;
         warning(
