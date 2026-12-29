@@ -67,7 +67,13 @@ export default function FieldInput({
       }}
     >
       <FieldInputLabelRowStyled>
-        <Typography color={'textText'} variant='caption' component='label' htmlFor={inputId}>
+        <Typography
+          color={'textText'}
+          variant='caption'
+          component='label'
+          htmlFor={inputId}
+          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+        >
           {label}
         </Typography>
         <Typography color={'textText'} variant='caption'>

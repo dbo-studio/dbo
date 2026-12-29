@@ -3,12 +3,12 @@ import { useTheme } from '@mui/material';
 import type { JSX } from 'react';
 
 // Marks come from @lobehub/icons-static-svg (MIT) and live in /public/icons like the connection logos.
-// Gemini is in colour; the others are black marks, inverted in dark mode.
-const COLORED: ReadonlyArray<AiProviderType['type']> = ['gemini'];
+// Coloured marks keep their brand palette; monochrome black marks are inverted in dark mode.
+const COLORED: ReadonlyArray<AiProviderType['type']> = ['gemini', 'claude_code', 'codex'];
 
 export default function ProviderLogo({
   type,
-  size = 28
+  size = 24
 }: {
   type: AiProviderType['type'];
   size?: number;

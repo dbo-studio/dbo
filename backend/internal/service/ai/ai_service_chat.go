@@ -45,7 +45,7 @@ func (s *AiServiceImpl) Chat(ctx context.Context, req *dto.AiChatRequest) (*dto.
 
 	repeated := req.Regenerate && forgetLastTurn(chat, req.Message)
 
-	s.refreshSummary(ctx, provider, dbProvider.Model, chat)
+	s.refreshSummary(ctx, provider, dbProvider, chat)
 
 	chat.Messages = append(chat.Messages, model.AiChatMessage{
 		Role:    model.AiChatMessageRoleUser,
@@ -53,8 +53,14 @@ func (s *AiServiceImpl) Chat(ctx context.Context, req *dto.AiChatRequest) (*dto.
 	})
 
 	providerReq := buildProviderChatRequest(chat, dbProvider.Model, contextStr, req, conn.ConnectionType)
+	providerReq.Effort = dbProvider.ReasoningEffort
+
+	startedAt := time.Now()
 
 	providerResp, providerResErr := provider.Chat(ctx, providerReq)
+	if providerResp != nil {
+		s.recordUsage(ctx, dbProvider.Type, dbProvider.Model, dbProvider.ReasoningEffort, model.AiUsageKindChat, providerResp.Usage, time.Since(startedAt))
+	}
 
 	if err := s.saveChatMessages(ctx, chat, lo.Ternary(repeated, "", req.Message), nil, providerResp, dbProvider.Model); err != nil {
 		s.logger.Error(fmt.Sprintf("Failed to save chat messages: %v", err))

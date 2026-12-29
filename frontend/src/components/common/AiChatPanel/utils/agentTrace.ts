@@ -1,6 +1,6 @@
-import type { AiAgentItem, AiMessageType, AiPlanStep, AiToolTrace, AiTraceMessageKind } from '@/types';
+import type { AiAction, AiAgentItem, AiMessageType, AiPlanStep, AiToolTrace, AiTraceMessageKind } from '@/types';
 
-const TRACE_KINDS: ReadonlySet<string> = new Set<AiTraceMessageKind>(['tool', 'diagram_diff', 'plan']);
+const TRACE_KINDS: ReadonlySet<string> = new Set<AiTraceMessageKind>(['tool', 'diagram_diff', 'plan', 'action']);
 
 export const isTraceMessage = (message: AiMessageType): boolean => TRACE_KINDS.has(message.type);
 
@@ -15,6 +15,8 @@ export const traceMessageToItem = (message: AiMessageType): AiAgentItem | undefi
         return { kind: 'diagram_diff', changesetId: (payload as { changesetId: number }).changesetId };
       case 'plan':
         return { kind: 'plan', steps: (payload as { steps: AiPlanStep[] }).steps };
+      case 'action':
+        return { kind: 'action', action: payload as AiAction };
       default:
         return undefined;
     }
@@ -46,6 +48,8 @@ export const agentItemToMessage = (item: AiAgentItem): AiMessageType => {
       return { ...base, type: 'diagram_diff', content: JSON.stringify({ changesetId: item.changesetId }) };
     case 'plan':
       return { ...base, type: 'plan', content: JSON.stringify({ steps: item.steps }) };
+    case 'action':
+      return { ...base, type: 'action', content: JSON.stringify(item.action) };
   }
 };
 

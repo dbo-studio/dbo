@@ -1,4 +1,5 @@
 import api from '@/api';
+import InfoTooltip from '@/components/base/InfoTooltip/InfoTooltip';
 import SyntaxHighlighter from '@/components/base/SyntaxHighlighter/SyntaxHighlighter';
 import locales from '@/locales';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
@@ -25,10 +26,15 @@ export default function AiAuditPanel(): JSX.Element {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 2 }} data-testid='ai-audit'>
-      <Typography color='text.secondary' variant='caption'>
-        {connectionId === undefined ? locales.ai_audit_no_connection : locales.ai_audit_description}
-      </Typography>
-      {connectionId !== undefined && entries?.length === 0 ? (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Typography variant='subtitle2'>{locales.ai_audit_heading}</Typography>
+        <InfoTooltip title={locales.ai_audit_description} />
+      </Box>
+      {connectionId === undefined ? (
+        <Typography color='text.secondary' variant='body2'>
+          {locales.ai_audit_no_connection}
+        </Typography>
+      ) : entries?.length === 0 ? (
         <Typography variant='body2'>{locales.ai_audit_empty}</Typography>
       ) : null}
       {entries?.map((entry) => (

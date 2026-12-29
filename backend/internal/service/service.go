@@ -101,7 +101,6 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 	dashboardService := serviceDashboard.NewDashboardService(repo.DashboardRepo, repo.QuestionRepo, repo.ConnectionRepo)
 	dashboardShareService := serviceDashboard.NewShareService(repo.DashboardShareRepo, repo.DashboardRepo, questionService, deps.Config, deps.CipherKey, deps.Logger)
 	dashboardSubscriptionService := serviceDashboard.NewSubscriptionService(repo.DashboardSubscriptionRepo, repo.DashboardRepo, questionService, deps.Config, deps.CipherKey, deps.Logger, notificationService)
-	mcpService := serviceMCP.NewMcpService(repo.McpSettingsRepo, repo.UserRepo, toolRegistry, deps.Logger, deps.Config)
 	safeModePasswordService := serviceSafemode.NewPasswordService(repo.SafeModePasswordRepo, deps.Config, deps.Logger, deps.Cache)
 	authService := serviceAuth.NewAuthService(
 		repo.UserRepo,
@@ -117,6 +116,9 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 	adminUsersService := serviceAdminUsers.NewAdminUsersService(repo.UserRepo, repo.WebSessionRepo)
 
 	queryService := serviceQuery.NewQueryService(repo.ConnectionRepo, repo.HistoryRepo, cm, deps.Cache, jobManager)
+	backupService := serviceBackup.NewBackupService(jobManager, repo.ConnectionRepo, repo.ConnectionShareRepo, repo.BackupArtifactRepo, repo.BackupConnectorRepo, connectorService, deps.Config, deps.Cache)
+	jobService := serviceJob.NewJobService(repo.JobRepo, jobManager)
+	mcpService := serviceMCP.NewMcpService(repo.McpSettingsRepo, repo.UserRepo, repo.ConnectionRepo, toolRegistry, backupService, jobService, deps.Logger, deps.Config)
 
 	return &Service{
 		ConnectionService:            serviceConnection.NewConnectionService(repo.ConnectionRepo, repo.ConnectionShareRepo, repo.UserRepo, cm, ss, safeModePasswordService, deps.Cache, deps.Logger),
@@ -133,13 +135,13 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 		CLIService:                   serviceCLI.NewService(repo.ConnectionRepo, queryService, nosqlService, deps.Logger),
 		QueryService:                 queryService,
 		ImportExportService:          serviceImportExport.NewImportExportService(jobManager, deps.Config, deps.Logger, repo.ConnectionRepo, cm, ss, deps.Cache),
-		JobService:                   serviceJob.NewJobService(repo.JobRepo, jobManager),
+		JobService:                   jobService,
 		JobManager:                   jobManager,
 		ConnectorService:             connectorService,
 		BackupScheduleService:        serviceBackup.NewBackupScheduleService(jobManager, repo.ConnectionRepo, repo.ConnectionShareRepo, repo.BackupScheduleRepo, repo.BackupConnectorRepo, ss),
 		BackupScheduler:              serviceBackup.NewScheduler(repo.BackupScheduleRepo, jobManager, repo.JobRepo, repo.ConnectionRepo, connectorService, deps.Logger),
-		BackupService:                serviceBackup.NewBackupService(jobManager, repo.ConnectionRepo, repo.ConnectionShareRepo, repo.BackupArtifactRepo, repo.BackupConnectorRepo, connectorService, deps.Config, deps.Cache),
-		AiService:                    serviceAI.NewAiService(repo.ConnectionRepo, repo.AiProviderRepo, repo.AiChatRepo, aiChangesetService, questionService, dashboardService, schemaService, nosqlService, cm, toolRegistry, deps.Logger, deps.Cache),
+		BackupService:                backupService,
+		AiService:                    serviceAI.NewAiService(repo.ConnectionRepo, repo.AiProviderRepo, repo.AiChatRepo, repo.AiUsageRepo, aiChangesetService, questionService, dashboardService, schemaService, nosqlService, backupService, cm, toolRegistry, deps.Logger, deps.Cache, deps.Config),
 		AiProviderService:            aiProviderService,
 		AiChatService:                serviceAiChat.NewAiChatService(repo.AiChatRepo, repo.ConnectionRepo, deps.Config),
 		AiChangesetService:           aiChangesetService,

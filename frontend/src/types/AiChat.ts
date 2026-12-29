@@ -35,7 +35,35 @@ export type AiMessageType = {
 
 export type AiChatMode = 'ask' | 'agent';
 
-export type AiTraceMessageKind = 'tool' | 'diagram_diff' | 'plan';
+export type AiTraceMessageKind = 'tool' | 'diagram_diff' | 'plan' | 'action';
+
+export type AiActionEnd = {
+  connectionId: number;
+  connectionName: string;
+  database?: string;
+  schema?: string;
+};
+
+/** A backup or download the agent started, or a restore or copy it proposed for the user to approve. */
+export type AiAction = {
+  id: string;
+  kind: 'backup' | 'download' | 'restore' | 'copy';
+  status: 'pending' | 'queued' | 'rejected' | 'ready';
+  source?: AiActionEnd;
+  /** What a restore or copy overwrites. */
+  target?: AiActionEnd;
+  artifactId?: number;
+  fileName?: string;
+  /** Approving a restore of it asks for the backup's passphrase. */
+  encrypted?: boolean;
+  savePath?: string;
+  /** The backup or restore job; backupJobId is a copy's backup of the source. */
+  jobId?: number;
+  backupJobId?: number;
+  /** What approving a restore or copy runs. */
+  restore?: { safetyBackup?: boolean; createDatabase?: boolean };
+  copy?: { safetyBackup?: boolean; createDatabase?: boolean };
+};
 
 export type AiToolStatus = 'running' | 'done' | 'error' | 'blocked' | 'cancelled';
 
@@ -145,7 +173,8 @@ export type AiPlanStep = {
 export type AiAgentItem =
   | { kind: 'tool'; trace: AiToolTrace }
   | { kind: 'diagram_diff'; changesetId: number }
-  | { kind: 'plan'; steps: AiPlanStep[] };
+  | { kind: 'plan'; steps: AiPlanStep[] }
+  | { kind: 'action'; action: AiAction };
 
 export type AiContextType = {
   input: string;

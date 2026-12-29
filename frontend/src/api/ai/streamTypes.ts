@@ -1,4 +1,4 @@
-import type { AiChangeset, AiPlanStep, AiMessageType } from '@/types';
+import type { AiAction, AiChangeset, AiPlanStep, AiMessageType } from '@/types';
 
 export type AiStreamEvent =
   | { type: 'status'; label: string }
@@ -20,6 +20,7 @@ export type AiStreamEvent =
     }
   | { type: 'diagram_diff'; id: string; data: AiChangeset }
   | { type: 'plan_delta'; id: string; data: { steps: AiPlanStep[] } }
+  | { type: 'action'; id: string; data: AiAction }
   | { type: 'ping' }
   | { type: 'done'; chatId: number; title: string; messages: AiMessageType[] }
   | { type: 'error'; message: string };
