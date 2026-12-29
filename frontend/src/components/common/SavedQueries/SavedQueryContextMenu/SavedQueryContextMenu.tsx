@@ -1,8 +1,10 @@
 import api from '@/api';
 import ContextMenu from '@/components/base/ContextMenu/ContextMenu';
 import type { MenuType } from '@/components/base/ContextMenu/types';
+import { eolOf } from '@/core/sqlFiles/encoding';
 import locales from '@/locales';
 import { useConfirmModalStore } from '@/store/confirmModal/confirmModal.store';
+import { exportSqlFile } from '@/store/tabStore/sqlDocuments';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { useMutation } from '@tanstack/react-query';
 import type { JSX } from 'react';
@@ -65,6 +67,12 @@ export default function SavedQueryContextMenu({
       icon: 'copy',
       action: handleCopy,
       closeAfterAction: true
+    },
+    {
+      name: locales.sql_file_export,
+      icon: 'export',
+      action: () => void exportSqlFile(query.name, query.query, { encoding: 'utf-8', eol: eolOf(query.query) }),
+      closeBeforeAction: true
     },
     {
       name: locales.rename,

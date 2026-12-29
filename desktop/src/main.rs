@@ -2,6 +2,7 @@
 
 mod menu;
 mod recovery;
+mod scripts;
 mod sql_files;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use sql_files::is_sql_file;
@@ -84,6 +85,18 @@ fn main() {
             recovery::sql_dirty,
             recovery::resolve_sql_exit,
             sql_files::recent_sql_files,
+            sql_files::remember_sql_file,
+            sql_files::pin_recent_sql_file,
+            sql_files::clear_recent_sql_files,
+            scripts::script_folders,
+            scripts::add_script_folder,
+            scripts::remove_script_folder,
+            scripts::list_scripts,
+            scripts::index_scripts,
+            scripts::create_script,
+            scripts::rename_script,
+            scripts::delete_script,
+            scripts::reveal_script,
             set_window_toolbar,
             tray::set_keep_running,
             tray::update_tray_status,
@@ -121,6 +134,9 @@ fn main() {
                 grants.authorize(initial.iter().map(PathBuf::from));
             }
             app.manage(Arc::new(grants));
+            app.manage(scripts::Watcher::default());
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || scripts::watch(&handle));
             setup_macos_toolbar(app)?;
             menu::setup_menu(app)?;
             tray::setup(app)?;
@@ -185,6 +201,11 @@ fn setup_close_to_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error
             window_for_events
                 .state::<Arc<sql_files::SqlFiles>>()
                 .authorize(paths.iter().cloned());
+        }
+        // A recent file may have been deleted while another app had the focus.
+        if let tauri::WindowEvent::Focused(true) = event {
+            let app = window_for_events.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || menu::refresh_recent(&app));
         }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             if tray::hide_instead_of_close(&window_for_events)

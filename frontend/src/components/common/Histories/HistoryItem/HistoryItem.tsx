@@ -1,4 +1,5 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import { sqlFileName } from '@/core/sqlFiles/binding';
 import { buttonProps } from '@/core/utils/keyboard';
 import locales from '@/locales';
 import { useTabStore } from '@/store/tabStore/tab.store';
@@ -94,6 +95,19 @@ export default function HistoryItem({ history, selected, onClick, context }: His
       >
         {history.query.replace(/\s+/g, ' ').trim()}
       </Typography>
+      {history.sourceFile && (
+        <Tooltip title={history.sourceFile}>
+          <Typography
+            variant='caption'
+            color='textSubdued'
+            noWrap
+            data-testid='history-source'
+            sx={{ maxWidth: 160, flexShrink: 0 }}
+          >
+            {sqlFileName(history.sourceFile)}
+          </Typography>
+        </Tooltip>
+      )}
       <Box className='history-actions' sx={{ display: 'flex', flexShrink: 0 }}>
         <Tooltip title={locales.run}>
           <IconButton aria-label={locales.run} onClick={open}>

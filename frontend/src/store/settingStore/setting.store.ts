@@ -59,6 +59,7 @@ export const useSettingStore: UseBoundStore<StoreApi<SettingState>> = create<Set
           backgroundAfterSeconds: 10,
           displayTimeZone: 'stored',
           keepRunningInBackground: true,
+          reopenSqlFiles: true,
           notifications: {
             enabled: true,
             onlyWhenUnfocused: true,

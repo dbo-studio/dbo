@@ -1,6 +1,7 @@
 import { useSwitchConnection } from '@/hooks/useSwitchConnection';
 import { bindDocument, tabAtPath } from '@/store/tabStore/sqlDocuments';
 import type { EditorTabType } from '@/types';
+import { sqlIo } from '@/core/sqlFiles/io';
 import { commands, streams, type SqlDocument } from '@/core/tauri';
 import { tools } from '@/core/utils';
 import locales from '@/locales';
@@ -25,6 +26,7 @@ const flushWaiting = (): void => {
 
 let focusExisting: ((tab: EditorTabType) => Promise<void>) | undefined;
 export const openSqlPaths = async (paths: string[]): Promise<void> => {
+  const io = await sqlIo();
   for (const path of paths) {
     try {
       const open = tabAtPath(path);
@@ -32,7 +34,8 @@ export const openSqlPaths = async (paths: string[]): Promise<void> => {
         await focusExisting(open);
         continue;
       }
-      const doc = await commands.readSqlFile(path);
+      const doc = await io.readSqlFile(path);
+      void io.rememberSqlFile(doc.path).catch(() => undefined);
       const duplicate = tabAtPath(doc.path);
       if (duplicate && focusExisting) {
         await focusExisting(duplicate);
@@ -41,15 +44,21 @@ export const openSqlPaths = async (paths: string[]): Promise<void> => {
       if (!waiting.has(doc.path)) waiting.set(doc.path, doc);
       if (useConnectionStore.getState().currentConnectionId) flushWaiting();
       else toast.info(locales.open_sql_file_select_connection);
-    } catch {
-      toast.error(locales.open_sql_file_failed);
+    } catch (error) {
+      toast.error(
+        error === 'TooLarge'
+          ? locales.sql_file_too_large
+          : error === 'NotFound'
+            ? locales.sql_file_not_found
+            : locales.open_sql_file_failed
+      );
     }
   }
 };
 
 export const pickAndOpenSqlFile = async (): Promise<void> => {
   try {
-    await openSqlPaths(await commands.chooseSqlFiles());
+    await openSqlPaths(await (await sqlIo()).chooseSqlFiles());
   } catch {
     toast.error(locales.open_sql_file_failed);
   }

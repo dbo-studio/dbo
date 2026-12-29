@@ -4,6 +4,13 @@ import { openBottomPanel } from '@/core/bottomPanel';
 import { openBackup } from '@/core/backup/openBackup';
 import { openDocs } from '@/core/help/openDocs';
 import { openSettings } from '@/core/settings/openSettings';
+import { hasEditorTab } from '@/core/db/connectionAliases';
+import { sqlFileName } from '@/core/sqlFiles/binding';
+import { commands } from '@/core/tauri';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
+import { useSaveToLibrary } from '@/hooks/useSaveToLibrary';
+import { openSqlPaths, pickAndOpenSqlFile } from '@/hooks/useSqlFiles';
+import { saveSqlFile, sqlTab } from '@/store/tabStore/sqlDocuments';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import { useSwitchConnection } from '@/hooks/useSwitchConnection';
 import locales from '@/locales';
@@ -45,7 +52,69 @@ export function useCommands(query: string): Command[] {
     staleTime: 15_000
   });
 
+  const desktop = useIsDesktop();
+  const { data: recentFiles } = useQuery({
+    queryKey: ['recent-sql-files'],
+    queryFn: commands.recentSqlFiles,
+    enabled: desktop,
+    refetchOnMount: 'always'
+  });
+  const { data: scripts } = useQuery({
+    queryKey: ['scripts', 'index'],
+    queryFn: commands.indexScripts,
+    enabled: desktop && q.length >= 2,
+    refetchOnMount: 'always'
+  });
+  const saveToLibrary = useSaveToLibrary();
+  const editorId = useTabStore((s) => sqlTab(s.selectedTabId ?? '')?.id);
+
   return useMemo(() => {
+    const fileActions: Command[] =
+      connection && hasEditorTab(connection.type)
+        ? [
+            {
+              id: 'open-sql-file',
+              group: locales.command_group_files,
+              label: locales.command_open_sql_file,
+              icon: 'sql',
+              run: () => void pickAndOpenSqlFile()
+            },
+            ...(editorId
+              ? ([
+                  {
+                    id: 'save-sql-file',
+                    group: locales.command_group_files,
+                    label: locales.sql_file_save_to_file,
+                    icon: 'save',
+                    run: () => void saveSqlFile(editorId)
+                  },
+                  {
+                    id: 'save-sql-file-as',
+                    group: locales.command_group_files,
+                    label: locales.command_save_sql_file_as,
+                    icon: 'save',
+                    run: () => void saveSqlFile(editorId, true)
+                  },
+                  {
+                    id: 'save-to-library',
+                    group: locales.command_group_files,
+                    label: locales.sql_file_save_to_library,
+                    icon: 'bookmark',
+                    run: () => void saveToLibrary(editorId)
+                  }
+                ] satisfies Command[])
+              : [])
+          ]
+        : [];
+    const fileCommand = (path: string, group: string): Command => ({
+      id: `file-${path}`,
+      group,
+      label: sqlFileName(path),
+      hint: path,
+      icon: 'sql',
+      run: () => void openSqlPaths([path])
+    });
+
     const actions: Command[] = [
       {
         id: 'editor',
@@ -176,8 +245,20 @@ export function useCommands(query: string): Command[] {
 
     const needle = q.toLowerCase();
     const match = (c: Command): boolean => !needle || `${c.label} ${c.hint ?? ''}`.toLowerCase().includes(needle);
-    const staticMatches = [...actions, ...schedulesCommands, ...connectionCommands].filter(match);
+    const staticMatches = [...fileActions, ...actions, ...schedulesCommands, ...connectionCommands].filter(match);
 
-    return [...objectCommands, ...staticMatches].filter((c) => c.id !== 'editor' || !!connection);
-  }, [q, schedules, connections, connection, objects, switchConnection]);
+    // The recent list opens the palette; once the user types, the script folders are searched too.
+    const recent = (recentFiles ?? []).map((file) => fileCommand(file.path, locales.recent_files)).filter(match);
+    const known = new Set(recent.map((file) => file.id));
+    const files = !needle
+      ? recent.slice(0, 10)
+      : [
+          ...recent,
+          ...(q.length >= 2 ? (scripts ?? []) : [])
+            .map((path) => fileCommand(path, locales.scripts))
+            .filter((file) => !known.has(file.id) && match(file))
+        ].slice(0, 20);
+
+    return [...files, ...objectCommands, ...staticMatches].filter((c) => c.id !== 'editor' || !!connection);
+  }, [q, schedules, connections, connection, objects, switchConnection, recentFiles, scripts, editorId, saveToLibrary]);
 }

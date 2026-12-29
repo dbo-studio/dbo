@@ -23,6 +23,8 @@ export type RunRawQueryRequestType = {
   limit?: number;
   page?: number;
   backgroundAfterSeconds?: number;
+  /** The .sql file the query comes from, kept in the history. */
+  sourceFile?: string;
   /** The tab whose open transaction the query runs in. */
   transactionTab?: string;
 };

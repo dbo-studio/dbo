@@ -116,6 +116,8 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Query CRUD SQLite        | `sqlite/query-crud-sqlite.spec.ts`            | same split + JOIN                                       |
 | Query format             | `shared/query-format.spec.ts`                 | Beautify / format messy SQL                              |
 | SQL files | `sqlite/sql-files.spec.ts` | Desktop IPC, binding, Save As, close/quit guards and draft recovery |
+| SQL files on the desktop | `sqlite/sql-files-desktop.spec.ts` | changes on disk (reload, compare, keep mine, deleted), encodings and large files, recent files and reopening the last session, script folders, saved query/selection/history round trip |
+| SQL files in the browser | `sqlite/sql-files-web.spec.ts` | file handles: open, save, restart, changes on disk, save as; upload and download without them |
 | SQL editor context       | `shared/editor-context.spec.ts`               | PG/MySQL/SQLite: select visibility + autofill           |
 | Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + missing-column driver error + grid-save driver error + in-flight submit lock + Ctrl+A stays in preview |
 | Import / Export          | `pg\|mysql\|sqlite/import-export.spec.ts`     | CSV/JSON/SQL export+import, round-trip, continue-on-error |

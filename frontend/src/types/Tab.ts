@@ -62,6 +62,8 @@ export type EditorTabType = BaseTab & {
   file?: SqlBinding;
   dirty?: boolean;
   textRevision?: number;
+  /** The file the rows on screen came from. */
+  resultSource?: string;
   name: string;
   database: string;
   schema: string;

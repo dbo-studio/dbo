@@ -9,6 +9,31 @@ const shiftKey = (): string => (tools.isMac() ? '⇧' : 'Shift');
 
 const isMod = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey;
 
+/** Listed before `saveGrid`, whose keys they share on the desktop. */
+const sqlFileShortcuts: { [key: string]: ShortcutType } = {
+  saveSqlAll: {
+    id: 'saveSqlAll',
+    group: 'editor',
+    label: locales.shortcut_save_sql_all,
+    command: [modKey(), altKey(), 'S'],
+    shortcut: (event: KeyboardEvent) => isMod(event) && event.altKey && !event.shiftKey && event.code === 'KeyS'
+  },
+  saveSqlAs: {
+    id: 'saveSqlAs',
+    group: 'editor',
+    label: locales.shortcut_save_sql_as,
+    command: [modKey(), shiftKey(), 'S'],
+    shortcut: (event: KeyboardEvent) => isMod(event) && !event.altKey && event.shiftKey && event.code === 'KeyS'
+  },
+  saveSql: {
+    id: 'saveSql',
+    group: 'editor',
+    label: locales.shortcut_save_sql,
+    command: [modKey(), 'S'],
+    shortcut: (event: KeyboardEvent) => isMod(event) && !event.altKey && !event.shiftKey && event.code === 'KeyS'
+  }
+};
+
 export const webShortcuts: { [key: string]: ShortcutType } = {
   runQuery: {
     id: 'runQuery',
@@ -58,6 +83,7 @@ export const webShortcuts: { [key: string]: ShortcutType } = {
     monaco: [KeyMod.Alt | KeyCode.KeyR],
     shortcut: (event: KeyboardEvent) => event.altKey && event.code === 'KeyR'
   },
+  ...sqlFileShortcuts,
   saveGrid: {
     id: 'saveGrid',
     group: 'grid',
@@ -217,27 +243,7 @@ export const desktopShortcuts: { [key: string]: ShortcutType } = {
     monaco: [KeyMod.CtrlCmd | KeyCode.KeyR],
     shortcut: (event: KeyboardEvent) => isMod(event) && event.code === 'KeyR'
   },
-  saveSqlAll: {
-    id: 'saveSqlAll',
-    group: 'editor',
-    label: 'Save All',
-    command: [modKey(), altKey(), 'S'],
-    shortcut: (event: KeyboardEvent) => isMod(event) && event.altKey && !event.shiftKey && event.code === 'KeyS'
-  },
-  saveSqlAs: {
-    id: 'saveSqlAs',
-    group: 'editor',
-    label: 'Save As…',
-    command: [modKey(), shiftKey(), 'S'],
-    shortcut: (event: KeyboardEvent) => isMod(event) && !event.altKey && event.shiftKey && event.code === 'KeyS'
-  },
-  saveSql: {
-    id: 'saveSql',
-    group: 'editor',
-    label: 'Save',
-    command: [modKey(), 'S'],
-    shortcut: (event: KeyboardEvent) => isMod(event) && !event.altKey && !event.shiftKey && event.code === 'KeyS'
-  },
+  ...sqlFileShortcuts,
   saveGrid: {
     id: 'saveGrid',
     group: 'grid',

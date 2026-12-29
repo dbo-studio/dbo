@@ -87,6 +87,8 @@ export type GeneralSettings = {
   displayTimeZone: string;
   /** Desktop: closing the window hides DBO in the tray instead of quitting. */
   keepRunningInBackground: boolean;
+  /** Desktop: open last session's SQL files again at launch. */
+  reopenSqlFiles: boolean;
   notifications: NotificationSettings;
 };
 

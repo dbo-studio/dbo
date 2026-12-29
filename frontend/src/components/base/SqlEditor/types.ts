@@ -11,6 +11,13 @@ export type SqlEditorProps = {
   onBlur?: (value: string) => void;
   onMount?: () => void;
   onRunQuery: (query?: string) => void;
+  /** Right-click: run only the statement the cursor is in. */
+  onRunStatement?: (sql: string) => void;
+  /** Right-click: save the selected text as a file. */
+  onSaveSelection?: (sql: string) => void;
+  readOnly?: boolean;
+  /** Plain text without checks or suggestions, for very large scripts. */
+  light?: boolean;
   onAiSelection?: (sql: string, action: AiSelectionAction) => void;
 };
 

@@ -1,6 +1,8 @@
 import type { SqlEditorProps, SqlEditorRef } from '@/components/base/SqlEditor/types.ts';
 import { getEditorFontFamily } from '@/core/fonts';
 import { focusAssistant } from '@/hooks/useAiBridge';
+import { useLatestRef } from '@/hooks/useLatestRef';
+import { statementAt } from '@/core/sqlFiles/statementAt';
 import { shortcuts, tools } from '@/core/utils';
 import locales from '@/locales';
 import { useSettingStore } from '@/store/settingStore/setting.store.ts';
@@ -24,6 +26,10 @@ export default function SqlEditor({
   onBlur,
   onMount,
   onRunQuery,
+  onRunStatement,
+  onSaveSelection,
+  readOnly = false,
+  light = false,
   onAiSelection
 }: SqlEditorProps & { ref?: React.RefObject<SqlEditorRef | null> }): JSX.Element {
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor>(null);
@@ -32,8 +38,11 @@ export default function SqlEditor({
   const monaco = useMonaco();
   const selectedTabId = useTabStore((state) => state.selectedTabId);
 
-  useInlineAITrigger(mountedEditor);
-  useSqlValidation(mountedEditor, value);
+  useInlineAITrigger(light ? null : mountedEditor);
+  useSqlValidation(mountedEditor, light ? '' : value);
+  // Monaco actions are registered once; the refs keep them calling the latest handlers.
+  const runStatementRef = useLatestRef(onRunStatement);
+  const saveSelectionRef = useLatestRef(onSaveSelection);
 
   const handleEditorDidMount: OnMount = (editorInstance) => {
     editorRef.current = editorInstance;
@@ -64,6 +73,34 @@ export default function SqlEditor({
           onChange?.(formatted);
         },
         label: shortcuts.formatSql.label
+      });
+    }
+
+    if (onRunStatement) {
+      editorInstance.addAction({
+        id: 'run-statement',
+        label: locales.run_statement,
+        contextMenuGroupId: '1_run',
+        run: (ed): void => {
+          const model = ed.getModel();
+          const position = ed.getPosition();
+          const sql = model && position && statementAt(model.getValue(), model.getOffsetAt(position));
+          if (sql) runStatementRef.current?.(sql);
+        }
+      });
+    }
+
+    if (onSaveSelection) {
+      editorInstance.addAction({
+        id: 'save-selection',
+        label: locales.sql_file_save_selection,
+        precondition: 'editorHasSelection',
+        contextMenuGroupId: '1_run',
+        run: (ed): void => {
+          const selection = ed.getSelection();
+          const sql = selection && ed.getModel()?.getValueInRange(selection);
+          if (sql) saveSelectionRef.current?.(sql);
+        }
       });
     }
 
@@ -164,10 +201,11 @@ export default function SqlEditor({
         height={editorHeight ?? '100%'}
         width='100%'
         theme={theme.editorTheme}
-        language='sql'
+        language={light ? 'plaintext' : 'sql'}
         value={value}
         options={{
           ...editorConfig,
+          readOnly,
           // The right-click menu carries the AI Explain/Optimize/Fix actions.
           contextmenu: !!onAiSelection,
           fontSize: theme.editorFontSize,
