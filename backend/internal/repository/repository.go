@@ -41,7 +41,7 @@ type IConnectionSharedSecretRepo interface {
 
 type IHistoryRepo interface {
 	Index(ctx context.Context, pagination *dto.HistoryListRequest) (*[]model.History, error)
-	Create(ctx context.Context, connectionID uint, query string, isSystem bool) error
+	Create(ctx context.Context, connectionID uint, query, sourceFile string, isSystem bool) error
 	DeleteAll(_ context.Context, connectionID uint) error
 }
 
@@ -183,6 +183,8 @@ type IAiChangesetRepo interface {
 }
 
 type IQuestionRepo interface {
+	// Published is true while a board with this report has a live share link or an active schedule.
+	Published(ctx context.Context, id uint) (bool, error)
 	Visible(ctx context.Context, id uint) (*model.Question, error)
 	List(ctx context.Context, connectionID uint) ([]model.Question, error)
 	Find(ctx context.Context, id uint) (*model.Question, error)
@@ -192,6 +194,8 @@ type IQuestionRepo interface {
 }
 
 type IDashboardRepo interface {
+	// Published is true while the board has a live share link or an active schedule.
+	Published(ctx context.Context, id uint) (bool, error)
 	Collections(ctx context.Context, connectionID uint) ([]model.ReportCollection, error)
 	CollectionTeams(ctx context.Context, connectionID uint) ([]model.CollectionTeam, error)
 	SaveCollectionTeam(ctx context.Context, team model.CollectionTeam, remove bool) error
@@ -248,6 +252,14 @@ type INotificationRepo interface {
 	Delete(ctx context.Context, ownerID string, id uint) error
 }
 
+// ICatalogRepo stores the object names of each connection, separately for every owner.
+type ICatalogRepo interface {
+	Load(ctx context.Context, ownerID string, connectionID uint) (*model.CatalogState, []model.CatalogLevel, error)
+	// Save writes the state and replaces or deletes only the given levels, all in one transaction.
+	Save(ctx context.Context, state *model.CatalogState, upserts []model.CatalogLevel, deletes []string) error
+	DeleteByConnection(ctx context.Context, connectionID uint) error
+}
+
 type IAiAuditRepo interface {
 	Create(ctx context.Context, entry *model.AiAuditEntry) error
 	List(ctx context.Context, req *dto.AiAuditListRequest) ([]model.AiAuditEntry, error)
@@ -280,6 +292,7 @@ type Repository struct {
 	SafeModePasswordRepo       ISafeModePasswordRepo
 	NoSQLRecycleRepo           INoSQLRecycleRepo
 	TotpLoginChallengeRepo     ITotpLoginChallengeRepo
+	CatalogRepo                ICatalogRepo
 }
 
 func NewRepository(db *gorm.DB, aiCipherKey []byte) *Repository {
@@ -310,5 +323,6 @@ func NewRepository(db *gorm.DB, aiCipherKey []byte) *Repository {
 		SafeModePasswordRepo:       NewSafeModePasswordRepo(db),
 		NoSQLRecycleRepo:           NewNoSQLRecycleRepo(db),
 		TotpLoginChallengeRepo:     NewTotpLoginChallengeRepo(db),
+		CatalogRepo:                NewCatalogRepo(db),
 	}
 }

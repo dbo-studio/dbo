@@ -10,6 +10,9 @@ import type { TreeNodeType } from '@/types/Tree';
 
 type Props = {
   rows: FlatRow[];
+  loadingIds: ReadonlySet<string>;
+  /** The root while the whole tree is read again. */
+  reloadingId: string | undefined;
   scrollElement: HTMLDivElement | null;
   contentWidth: number;
   searchTerm: string;
@@ -34,6 +37,8 @@ type Props = {
 
 export default function ObjectTreeVirtualBody({
   rows,
+  loadingIds,
+  reloadingId,
   scrollElement,
   contentWidth,
   searchTerm,
@@ -89,6 +94,7 @@ export default function ObjectTreeVirtualBody({
               isActive={row.key === currentId}
               isTabStop={row.key === tabStopId}
               isFocused={hasFocus}
+              isRefreshing={row.key === reloadingId || loadingIds.has(row.key)}
               isRenaming={row.key === renamingId}
               reveal={row.parentId !== null && row.parentId === revealParentId}
               searchTerm={searchTerm}

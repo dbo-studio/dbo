@@ -11,6 +11,8 @@ import { useEditorSessionContext } from '@/hooks/useEditorSessionContext';
 import { useSelectedTab } from '@/hooks/useSelectedTab';
 import { useSyncEditorContext } from '@/hooks/useSyncEditorContext';
 import locales from '@/locales';
+import SqlFileNotice from '@/components/common/SqlFileNotice/SqlFileNotice';
+import { exportSqlFile, isLargeSql, sqlTab } from '@/store/tabStore/sqlDocuments';
 import BackgroundQueryNotice from '@/components/common/BackgroundQueryNotice/BackgroundQueryNotice';
 import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
 import { useDataStore, useDataStoreApi } from '@/store/dataStore/data.store';
@@ -54,10 +56,11 @@ export default function Query(): JSX.Element {
 
   const [value, setValue] = useState(() => getQuery(selectedTab?.id));
   const [mobileView, setMobileView] = useState<QueryMobileView>('editor');
-  const [prevTabId, setPrevTabId] = useState(selectedTab?.id);
-
-  if (selectedTab?.id !== prevTabId) {
-    setPrevTabId(selectedTab?.id);
+  // A disk reload can replace the document without changing tabs.
+  const documentKey = String(selectedTab?.id) + ':' + (selectedTab?.textRevision ?? 0);
+  const [previousDocument, setPreviousDocument] = useState(documentKey);
+  if (previousDocument !== documentKey) {
+    setPreviousDocument(documentKey);
     setValue(getQuery(selectedTab?.id));
     setMobileView('editor');
   }
@@ -206,6 +209,11 @@ export default function Query(): JSX.Element {
     setMobileView(nextView);
   };
 
+  const saveSelection = (sql: string): void => {
+    const file = sqlTab()?.file;
+    void exportSqlFile(locales.sql_file_selection_name, sql, { encoding: 'utf-8', eol: file?.eol ?? 'LF' });
+  };
+
   const displayRows = rows;
   const displayColumns = useMemo(() => getActiveColumns(allColumns), [allColumns]);
 
@@ -222,8 +230,9 @@ export default function Query(): JSX.Element {
         onAiExplain={handleAiExplain}
         databases={autocomplete?.databases ?? []}
         schemas={autocomplete?.schemas ?? []}
-        onFormat={(): void => setValue(getQuery())}
+        onFormat={(): void => setValue(getQuery(selectedTab?.id))}
       />
+      {selectedTab && <SqlFileNotice key={selectedTab.id} tab={selectedTab} text={value} />}
       {showMobileTabs && (
         <Tabs className='MuiTabs-flat' value={mobileView} onChange={handleMobileViewChange} variant='fullWidth'>
           <Tab className='Mui-flat' value='editor' label={locales.query_editor} />
@@ -237,6 +246,10 @@ export default function Query(): JSX.Element {
               ref={sqlEditorRef}
               onRunQuery={() => void runQuery()}
               onChange={handleUpdateState}
+              onRunStatement={(sql) => void executeRawQuery(sql)}
+              onSaveSelection={saveSelection}
+              readOnly={selectedTab?.file?.encoding === 'other'}
+              light={isLargeSql(value)}
               onAiSelection={(sql, action) => askAboutSelection(sql, action)}
               autocomplete={
                 autocomplete ?? {
@@ -258,11 +271,21 @@ export default function Query(): JSX.Element {
         ) : hasResults ? (
           isMobile ? (
             mobileView === 'results' && (
-              <QueryResultGrid loading={isDataFetching} rows={displayRows} columns={displayColumns} />
+              <QueryResultGrid
+                loading={isDataFetching}
+                rows={displayRows}
+                columns={displayColumns}
+                source={selectedTab?.resultSource}
+              />
             )
           ) : (
             <ResizableYBox height={resultsPanelHeight} direction={'btt'}>
-              <QueryResultGrid loading={isDataFetching} rows={displayRows} columns={displayColumns} />
+              <QueryResultGrid
+                loading={isDataFetching}
+                rows={displayRows}
+                columns={displayColumns}
+                source={selectedTab?.resultSource}
+              />
             </ResizableYBox>
           )
         ) : (

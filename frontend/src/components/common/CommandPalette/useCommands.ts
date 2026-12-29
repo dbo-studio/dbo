@@ -4,6 +4,13 @@ import { openBottomPanel } from '@/core/bottomPanel';
 import { openBackup } from '@/core/backup/openBackup';
 import { openDocs } from '@/core/help/openDocs';
 import { openSettings } from '@/core/settings/openSettings';
+import { hasEditorTab } from '@/core/db/connectionAliases';
+import { sqlFileName } from '@/core/sqlFiles/binding';
+import { commands } from '@/core/tauri';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
+import { useSaveToLibrary } from '@/hooks/useSaveToLibrary';
+import { openSqlPaths, pickAndOpenSqlFile } from '@/hooks/useSqlFiles';
+import { saveSqlFile, sqlTab } from '@/store/tabStore/sqlDocuments';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import { useSwitchConnection } from '@/hooks/useSwitchConnection';
 import locales from '@/locales';
@@ -12,7 +19,7 @@ import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 
 export type Command = {
   id: string;
@@ -30,22 +37,54 @@ const toggleSidebar = (side: 'showLeft' | 'showRight'): void => {
   useSettingStore.getState().updateUI({ sidebar: { ...sidebar, [side]: !sidebar[side] } });
 };
 
-/** Everything the palette can run, filtered by the query. Objects come from the server's tree search. */
-export function useCommands(query: string): Command[] {
+/** Everything the palette can run: actions, backup schedules and other connections. */
+export function useCommands(): Command[] {
   const connection = useCurrentConnection();
   const connections = useConnectionStore((s) => s.connections) ?? EMPTY_CONNECTIONS;
   const { switchConnection } = useSwitchConnection();
   const { data: schedules = [] } = useQuery({ queryKey: ['backup-schedules'], queryFn: api.backup.schedules });
-  const q = useDeferredValue(query.trim());
 
-  const { data: objects } = useQuery({
-    queryKey: ['command-objects', connection?.id, q],
-    queryFn: () => api.tree.searchTree({ connectionId: connection?.id as number, query: q, limit: 8 }),
-    enabled: !!connection && q.length >= 2,
-    staleTime: 15_000
-  });
+  const saveToLibrary = useSaveToLibrary();
+  const editorId = useTabStore((s) => sqlTab(s.selectedTabId ?? '')?.id);
 
   return useMemo(() => {
+    const fileActions: Command[] =
+      connection && hasEditorTab(connection.type)
+        ? [
+            {
+              id: 'open-sql-file',
+              group: locales.command_group_files,
+              label: locales.command_open_sql_file,
+              icon: 'sql',
+              run: () => void pickAndOpenSqlFile()
+            },
+            ...(editorId
+              ? ([
+                  {
+                    id: 'save-sql-file',
+                    group: locales.command_group_files,
+                    label: locales.sql_file_save_to_file,
+                    icon: 'save',
+                    run: () => void saveSqlFile(editorId)
+                  },
+                  {
+                    id: 'save-sql-file-as',
+                    group: locales.command_group_files,
+                    label: locales.command_save_sql_file_as,
+                    icon: 'save',
+                    run: () => void saveSqlFile(editorId, true)
+                  },
+                  {
+                    id: 'save-to-library',
+                    group: locales.command_group_files,
+                    label: locales.sql_file_save_to_library,
+                    icon: 'bookmark',
+                    run: () => void saveToLibrary(editorId)
+                  }
+                ] satisfies Command[])
+              : [])
+          ]
+        : [];
     const actions: Command[] = [
       {
         id: 'editor',
@@ -160,24 +199,43 @@ export function useCommands(query: string): Command[] {
         run: () => void switchConnection(c)
       }));
 
-    const objectCommands: Command[] = (objects?.results ?? []).map((r) => ({
-      id: `object-${r.node.id}`,
-      group: locales.command_group_objects,
-      label: r.node.name,
-      hint: r.path.map((p) => p.name).join(' › '),
-      icon: 'sheet',
-      run: () => {
-        // Same dispatch as the sidebar: NoSQL collections are table nodes whose action is browse, not a SQL data tab.
-        if (r.node.action?.params?.path === 'browse') useTabStore.getState().addBrowseTab(r.node.name, r.node.id);
-        else if (r.node.type === 'table' || r.node.type === 'view')
-          useTabStore.getState().addDataTab(r.node.name, r.node.id, r.node.type === 'table');
-      }
-    }));
+    return [...fileActions, ...actions, ...schedulesCommands, ...connectionCommands].filter(
+      (c) => c.id !== 'editor' || !!connection
+    );
+  }, [schedules, connections, connection, switchConnection, editorId, saveToLibrary]);
+}
 
-    const needle = q.toLowerCase();
-    const match = (c: Command): boolean => !needle || `${c.label} ${c.hint ?? ''}`.toLowerCase().includes(needle);
-    const staticMatches = [...actions, ...schedulesCommands, ...connectionCommands].filter(match);
+const fileCommand = (path: string, group: string): Command => ({
+  id: `file-${path}`,
+  group,
+  label: sqlFileName(path),
+  hint: path,
+  icon: 'sql',
+  run: () => void openSqlPaths([path])
+});
 
-    return [...objectCommands, ...staticMatches].filter((c) => c.id !== 'editor' || !!connection);
-  }, [q, schedules, connections, connection, objects, switchConnection]);
+/** SQL files on disk: the recent ones, and once the user types, those in the script folders too. */
+export function useFileCommands(searching: boolean): Command[] {
+  const desktop = useIsDesktop();
+  const { data: recentFiles } = useQuery({
+    queryKey: ['recent-sql-files'],
+    queryFn: commands.recentSqlFiles,
+    enabled: desktop,
+    refetchOnMount: 'always'
+  });
+  const { data: scripts } = useQuery({
+    queryKey: ['scripts', 'index'],
+    queryFn: commands.indexScripts,
+    enabled: desktop && searching,
+    refetchOnMount: 'always'
+  });
+
+  return useMemo(() => {
+    const recent = (recentFiles ?? []).map((file) => fileCommand(file.path, locales.recent_files));
+    const known = new Set(recent.map((file) => file.id));
+    const others = (searching ? (scripts ?? []) : [])
+      .map((path) => fileCommand(path, locales.scripts))
+      .filter((file) => !known.has(file.id));
+    return [...recent, ...others];
+  }, [recentFiles, scripts, searching]);
 }

@@ -5,16 +5,19 @@ import { tabPane } from '@/store/tabStore/tabs';
 import type { TabType } from '@/types';
 import { useMemo } from 'react';
 import { useRemoveTab } from './useRemoveTab';
+import { useSqlFileMenu } from './useSqlFileMenu';
 
 export const usePanelTabMenu = (tab: TabType): MenuType[] => {
   const selectedTabId = useTabStore((state) => state.selectedTabId);
   const getTabs = useTabStore((state) => state.getTabs);
-  const switchTab = useTabStore((state) => state.switchTab);
+
   const moveTabToPane = useTabStore((state) => state.moveTabToPane);
   const { handleRemoveTab } = useRemoveTab();
+  const fileMenu = useSqlFileMenu(tab);
 
   const menu = useMemo<MenuType[]>(
     () => [
+      ...fileMenu,
       {
         name: tab && tabPane(tab) === 1 ? locales.move_to_left_pane : locales.split_right,
         action: (): void => {
@@ -48,12 +51,11 @@ export const usePanelTabMenu = (tab: TabType): MenuType[] => {
           for (const t of getTabs()) {
             handleRemoveTab(t.id).catch(() => undefined);
           }
-          switchTab(null);
         },
         closeAfterAction: true
       }
     ],
-    [tab, selectedTabId, getTabs, handleRemoveTab, switchTab, moveTabToPane]
+    [fileMenu, tab, selectedTabId, getTabs, handleRemoveTab, moveTabToPane]
   );
 
   return menu;

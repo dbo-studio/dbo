@@ -13,6 +13,8 @@
     "updater:default",
     "fs:default",
     "dialog:allow-open",
+    "allow-sql-documents",
+    "allow-script-folders",
     "core:window:default",
     "opener:default",
     "opener:allow-default-urls",

@@ -5,11 +5,31 @@ import type { TreeNodeType } from '@/types/Tree';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 
-import type { TreeStore } from './types';
+import { mergeTree, refreshPins, treeIds } from './mergeTree';
+import type { TreeIndexProgress, TreeStore } from './types';
 
 const getCurrentConnectionId = (): number | undefined => {
   const connectionStore = useConnectionStore.getState();
   return connectionStore.currentConnectionId ? Number(connectionStore.currentConnectionId) : undefined;
+};
+
+/** Grows when a connection's tree is reloaded or closed: a load that began before is dropped when it answers. */
+const requestIds = new Map<number, number>();
+/** The newest load of each node, so an older answer never replaces a newer one. */
+const nodeLoads = new Map<string, number>();
+
+/** Call when a load starts; the returned function says whether its result may still be written. */
+export const startTreeLoad = (connectionId: number, nodeId: string): (() => boolean) => {
+  const requestId = requestIds.get(connectionId) ?? 0;
+  requestIds.set(connectionId, requestId);
+  const key = `${connectionId}:${nodeId}`;
+  const load = (nodeLoads.get(key) ?? 0) + 1;
+  nodeLoads.set(key, load);
+  return () => requestIds.get(connectionId) === requestId && nodeLoads.get(key) === load;
+};
+
+const dropTreeLoads = (connectionId: number): void => {
+  requestIds.set(connectionId, (requestIds.get(connectionId) ?? 0) + 1);
 };
 
 export const useTreeStore: UseBoundStore<StoreApi<TreeStore>> = create<TreeStore>()(
@@ -21,7 +41,8 @@ export const useTreeStore: UseBoundStore<StoreApi<TreeStore>> = create<TreeStore
         loadedParentIds: {},
         focusedNodeId: {},
         pinnedNodes: {},
-        isLoading: false,
+        loading: {},
+        indexing: {},
         treeError: undefined,
 
         pinNodes: (nodes: TreeNodeType[]): void => {
@@ -165,20 +186,7 @@ export const useTreeStore: UseBoundStore<StoreApi<TreeStore>> = create<TreeStore
           });
         },
 
-        getLoadedParentIds: (): string[] => {
-          const currentConnection = getCurrentConnectionId();
-          if (!currentConnection) return [];
-
-          return get().loadedParentIds[currentConnection] || [];
-        },
-
-        setNodeChildren: (nodeId: string, children: TreeNodeType[]): void => {
-          const currentConnection = getCurrentConnectionId();
-          if (!currentConnection) return;
-
-          const currentTree = get().tree[currentConnection];
-          if (!currentTree) return;
-
+        setNodeChildren: (connectionId: number, nodeId: string, children: TreeNodeType[]): void => {
           const updateNodeChildren = (node: TreeNodeType): TreeNodeType => {
             if (node.id === nodeId) {
               return { ...node, children };
@@ -196,16 +204,12 @@ export const useTreeStore: UseBoundStore<StoreApi<TreeStore>> = create<TreeStore
 
           set(
             (state) => {
-              const pins = state.pinnedNodes[currentConnection];
-              const refreshedPins = pins?.map((pin) => {
-                const node = children.find((child) => child.id === pin.id);
-                return node ? { ...node, children: [] } : pin;
-              });
+              const tree = state.tree[connectionId];
+              if (!tree) return state;
+
               return {
-                tree: { ...state.tree, [currentConnection]: updateNodeChildren(currentTree) },
-                ...(refreshedPins?.some((node, i) => node !== pins?.[i])
-                  ? { pinnedNodes: { ...state.pinnedNodes, [currentConnection]: refreshedPins } }
-                  : {})
+                tree: { ...state.tree, [connectionId]: updateNodeChildren(tree) },
+                pinnedNodes: refreshPins(state.pinnedNodes, connectionId, children)
               };
             },
             undefined,
@@ -213,65 +217,93 @@ export const useTreeStore: UseBoundStore<StoreApi<TreeStore>> = create<TreeStore
           );
         },
 
+        // Everything visible stays on screen while this runs: all opened levels are read side by side, then
+        // swapped in with one write.
         reloadTree: async (fromCache: boolean): Promise<void> => {
-          const currentConnection = getCurrentConnectionId();
-          if (!currentConnection) return;
+          const connectionId = getCurrentConnectionId();
+          if (!connectionId) return;
 
-          // The user may switch connection while a request is in flight; its result must not land on the new one.
-          const isStale = (): boolean => getCurrentConnectionId() !== currentConnection;
+          dropTreeLoads(connectionId);
+          const isCurrent = startTreeLoad(connectionId, '');
+          set((state) => ({ loading: { ...state.loading, [connectionId]: true }, treeError: undefined }));
 
-          set({ isLoading: true, treeError: undefined });
+          const parentIds = get().loadedParentIds[connectionId] ?? [];
+          const levels = new Map<string, TreeNodeType[]>();
+          let failed = false;
+
+          const loadLevels = (): Promise<unknown> =>
+            Promise.all(
+              parentIds.map(async (parentId) => {
+                const isNewest = startTreeLoad(connectionId, parentId);
+                try {
+                  const level = await api.tree.getTree({ parentId, connectionId, fromCache });
+                  if (level?.children && isNewest()) levels.set(parentId, level.children);
+                } catch (error) {
+                  failed = true;
+                  console.error(`Failed to reload children for node ${parentId}:`, error);
+                }
+              })
+            );
 
           try {
-            const treeData = await getTree({
-              parentId: null,
-              connectionId: currentConnection || 0,
-              fromCache
-            });
+            const hadTree = Boolean(get().tree[connectionId]);
+            const opened = hadTree ? loadLevels() : undefined;
+            const root = await getTree({ parentId: null, connectionId, fromCache });
+            if (!root || !isCurrent()) return;
 
-            if (!treeData || isStale()) {
-              set({ isLoading: false, treeError: undefined });
-              return;
-            }
+            if (!hadTree) set((state) => ({ tree: { ...state.tree, [connectionId]: root } }), undefined, 'setTree');
+            await (opened ?? loadLevels());
+            if (!isCurrent()) return;
 
-            get().setTree(treeData);
-
-            const loadedParentIds = get().getLoadedParentIds();
-
-            for (const parentId of loadedParentIds) {
-              try {
-                const childrenData = await api.tree.getTree({
-                  parentId,
-                  connectionId: currentConnection || 0,
-                  fromCache
-                });
-
-                if (isStale()) break;
-                if (childrenData?.children) {
-                  get().setNodeChildren(parentId, childrenData.children);
-                }
-              } catch (childError) {
-                console.error(`Failed to reload children for node ${parentId}:`, childError);
-              }
-            }
-
-            set({ isLoading: false, treeError: undefined });
+            set(
+              (state) => {
+                const tree = mergeTree(root, state.tree[connectionId], levels);
+                const present = treeIds(tree);
+                return {
+                  tree: { ...state.tree, [connectionId]: tree },
+                  pinnedNodes: refreshPins(state.pinnedNodes, connectionId, [...levels.values()].flat()),
+                  // Folders that are gone need no further reads; after a failure "gone" is not certain.
+                  loadedParentIds: failed
+                    ? state.loadedParentIds
+                    : {
+                        ...state.loadedParentIds,
+                        [connectionId]: (state.loadedParentIds[connectionId] ?? []).filter((id) => present.has(id))
+                      }
+                };
+              },
+              undefined,
+              'reloadTree'
+            );
           } catch (error) {
             console.error('Failed to reload tree:', error);
-            set({ isLoading: false, treeError: isStale() ? undefined : (error as Error) });
+            if (isCurrent() && getCurrentConnectionId() === connectionId) set({ treeError: error as Error });
+          } finally {
+            if (isCurrent()) set((state) => ({ loading: { ...state.loading, [connectionId]: false } }));
           }
         },
-        toggleIsLoading(isLoading: boolean): void {
-          set({ isLoading });
+
+        cancelLoads: (connectionId: number): void => {
+          dropTreeLoads(connectionId);
+          set((state) => ({
+            loading: { ...state.loading, [connectionId]: false },
+            indexing: { ...state.indexing, [connectionId]: undefined }
+          }));
         },
+
+        setIndexing: (connectionId: number, progress: TreeIndexProgress | undefined): void => {
+          set((state) => ({ indexing: { ...state.indexing, [connectionId]: progress } }));
+        },
+
         reset: (): void => {
+          [...requestIds.keys()].forEach(dropTreeLoads);
           set(
             {
               tree: {},
               expandedNodes: {},
               loadedParentIds: {},
               focusedNodeId: {},
-              isLoading: false,
+              loading: {},
+              indexing: {},
               treeError: undefined
             },
             undefined,

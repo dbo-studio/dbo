@@ -1,6 +1,6 @@
+import { openNodeTab } from '@/core/tree/openNodeTab';
 import api from '@/api';
 import type { SaveObjectRequestType } from '@/api/tree/types';
-import { openBottomPanel } from '@/core/bottomPanel';
 import { useCloseOverlaySidebar } from '@/components/common/Boards/useDashboardCommands';
 import { isMongoDriver } from '@/core/db/connectionAliases';
 import { TabMode } from '@/core/enums';
@@ -9,11 +9,9 @@ import { useCurrentConnection } from '@/hooks';
 import locales from '@/locales';
 import { useConfirmModalStore } from '@/store/confirmModal/confirmModal.store';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
-import { useDataStore } from '@/store/dataStore/data.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { matchConnectionId } from '@/store/tabStore/connectionId';
 import { useTreeStore } from '@/store/treeStore/tree.store';
-import type { CollectionPanel } from '@/types/Tab';
 import { TreeNodeType } from '@/types/Tree';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
@@ -49,11 +47,6 @@ export const useActionDetection = (
   const currentConnection = useCurrentConnection();
   const closeLeftSidebar = useCloseOverlaySidebar();
 
-  const addDataTab = useTabStore((state) => state.addDataTab);
-  const addObjectTab = useTabStore((state) => state.addObjectTab);
-  const addBrowseTab = useTabStore((state) => state.addBrowseTab);
-  const addCollectionTab = useTabStore((state) => state.addCollectionTab);
-  const addToolTab = useTabStore((state) => state.addToolTab);
   const reloadTree = useTreeStore((state) => state.reloadTree);
   const setFocusedNodeId = useTreeStore((state) => state.setFocusedNodeId);
 
@@ -197,52 +190,7 @@ export const useActionDetection = (
       switch (node.action.type) {
         case 'tab': {
           setFocusedNodeId(node.id);
-          switch (node.action.params.path) {
-            case 'object': {
-              addObjectTab(node.action.title, node.id, node.action.name, TabMode.Object);
-              break;
-            }
-            case 'object-detail': {
-              addObjectTab(node.action.title, node.id, node.action.name, TabMode.ObjectDetail);
-              break;
-            }
-            case 'tool': {
-              // The CLI is the bottom-panel terminal, not a tab; other tools (Pub/Sub) are tabs.
-              if (node.action.params.tool === 'cli') {
-                openBottomPanel('terminal');
-              } else {
-                addToolTab(node.action.params.tool as string, node.action.title);
-              }
-              break;
-            }
-            case 'browse': {
-              const { panel, containerId } = node.action.params as {
-                panel?: CollectionPanel | 'documents';
-                containerId?: string;
-              };
-              if (panel && containerId) {
-                // A collection's sub-pages: Documents is its browse tab, the rest are tabs of their own.
-                const collection = containerId.slice(containerId.indexOf('/') + 1);
-                if (panel === 'documents') addBrowseTab(collection, containerId);
-                else addCollectionTab(containerId, panel, `${node.action.title} · ${collection}`);
-              } else {
-                addBrowseTab(node.name, node.id);
-              }
-              break;
-            }
-            case 'query': {
-              // A server insight or a statement template: open the editor with it, and run it unless run is false.
-              const store = useDataStore.getState();
-              const query = node.action.params.query as string;
-              if (node.action.params.run === false) store.insertQueryInEditor(query);
-              else store.runQueryInEditor(query);
-              break;
-            }
-            case 'data': {
-              addDataTab(node.action.params.table as string, node.id, node.action.params.editable as boolean);
-              break;
-            }
-          }
+          openNodeTab(node);
           closeLeftSidebar();
           break;
         }
@@ -285,21 +233,7 @@ export const useActionDetection = (
         }
       }
     },
-    [
-      expandNode,
-      addObjectTab,
-      addBrowseTab,
-      addCollectionTab,
-      addToolTab,
-      addDataTab,
-      closeLeftSidebar,
-      currentConnection,
-      confirmDanger,
-      runTreeAction,
-      reloadTree,
-      copy,
-      setFocusedNodeId
-    ]
+    [expandNode, closeLeftSidebar, currentConnection, confirmDanger, runTreeAction, reloadTree, copy, setFocusedNodeId]
   );
 
   return { actionDetection, renameNode, dropNodes };

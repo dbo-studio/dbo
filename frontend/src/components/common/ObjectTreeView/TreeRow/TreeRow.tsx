@@ -2,10 +2,10 @@ import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import type { IconTypes } from '@/components/base/CustomIcon/types';
 import type { TreeNodeType } from '@/types/Tree';
 import locales from '@/locales';
-import { Box } from '@mui/material';
+import { Box, CircularProgress } from '@mui/material';
 import { type JSX, memo } from 'react';
 import HighlightedName from '../HighlightedName/HighlightedName';
-import { NodeLabel, NodeName, NodeRowContent, NodeToggleSlot } from '../ObjectTreeView.styled';
+import { NodeLabel, NodeName, NodeRowContent, NodeToggleSlot, TreeSpinnerStyled } from '../ObjectTreeView.styled';
 import RenameField from '../RenameField/RenameField';
 import { TreeRowPosition } from './TreeRow.styled';
 
@@ -20,6 +20,7 @@ export type TreeRowProps = {
   isActive: boolean;
   isTabStop: boolean;
   isFocused: boolean;
+  isRefreshing: boolean;
   isRenaming: boolean;
   reveal: boolean;
   searchTerm: string;
@@ -51,6 +52,7 @@ function TreeRow({
   isActive,
   isTabStop,
   isFocused,
+  isRefreshing,
   isRenaming,
   reveal,
   searchTerm,
@@ -125,6 +127,11 @@ function TreeRow({
               data-health={String(node.metadata?.health)}
               sx={{ width: 8, height: 8, ml: 0.75, flexShrink: 0, borderRadius: '50%', bgcolor: health }}
             />
+          )}
+          {isRefreshing && (
+            <TreeSpinnerStyled>
+              <CircularProgress size={10} aria-label={locales.tree_loading} />
+            </TreeSpinnerStyled>
           )}
         </NodeRowContent>
       </NodeLabel>

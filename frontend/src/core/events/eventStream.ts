@@ -4,11 +4,20 @@ import { useJobEventsStore, type JobEvent } from '@/store/jobEvents/jobEvents.st
 
 const JOB_EVENTS = ['job.running', 'job.progress', 'job.completed', 'job.failed', 'job.canceled'] as const;
 
+export type CatalogProgress = {
+  connectionId: number;
+  status: 'running' | 'done' | 'canceled';
+  done: number;
+  total: number;
+};
+
 type Handlers = {
   /** A job moved: progress, or its end. */
   onJob: (event: JobEvent) => void;
   /** An entry reached the notification center. */
   onNotification: (notification: NotificationType) => void;
+  /** The object names of a connection are being read for search. */
+  onCatalog: (progress: CatalogProgress) => void;
   /** The stream is up again after a break: anything missed has to be fetched. */
   onReconnect: () => void;
 };
@@ -17,7 +26,7 @@ type Handlers = {
  * One live stream to the server. It only wakes the client up; results and the inbox are fetched from the
  * API, so an event lost to a break costs nothing (onReconnect refetches). EventSource reconnects by itself.
  */
-export function startEventStream({ onJob, onNotification, onReconnect }: Handlers): () => void {
+export function startEventStream({ onJob, onNotification, onCatalog, onReconnect }: Handlers): () => void {
   const source = new EventSource(`${api.defaults.baseURL ?? '/api'}/events`, { withCredentials: true });
   let opened = false;
 
@@ -36,6 +45,10 @@ export function startEventStream({ onJob, onNotification, onReconnect }: Handler
 
   source.addEventListener('notification.created', (message) =>
     onNotification(JSON.parse((message as MessageEvent<string>).data) as NotificationType)
+  );
+
+  source.addEventListener('catalog.progress', (message) =>
+    onCatalog(JSON.parse((message as MessageEvent<string>).data) as CatalogProgress)
   );
 
   return () => source.close();

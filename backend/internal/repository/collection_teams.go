@@ -33,24 +33,9 @@ func (r DashboardRepoImpl) SaveCollectionTeam(ctx context.Context, team model.Co
 
 			if remove {
 				// Remove grants as well so the editor never resubmits a dangling team.
-				var rows []model.ReportCollection
-				if err := tx.Where("connection_id = ? AND owner_id = ?", team.ConnectionID, team.OwnerID).Find(&rows).Error; err != nil {
+				owned := tx.Where("connection_id = ? AND owner_id = ?", team.ConnectionID, team.OwnerID)
+				if err := dropGrant(tx, owned, teamKey(team.ID)); err != nil {
 					return err
-				}
-
-				for i := range rows {
-					row := &rows[i]
-
-					key := teamKey(team.ID)
-					if _, ok := row.Grants[key]; !ok {
-						continue
-					}
-
-					delete(row.Grants, key)
-
-					if err := tx.Model(row).Select("grants").Updates(row).Error; err != nil {
-						return err
-					}
 				}
 
 				return tx.Delete(&team).Error
@@ -104,6 +89,29 @@ func checkCollectionGrants(tx *gorm.DB, f model.ReportCollection) error {
 	for member, role := range f.Grants {
 		if strings.HasPrefix(member, "team:") && (!valid[member] || role == "none") {
 			return errors.New("invalid collection team")
+		}
+	}
+
+	return nil
+}
+
+// dropGrant removes one team or user from the grants of the collections in scope.
+func dropGrant(tx, scope *gorm.DB, key string) error {
+	var rows []model.ReportCollection
+	if err := scope.Find(&rows).Error; err != nil {
+		return err
+	}
+
+	for i := range rows {
+		row := &rows[i]
+		if _, ok := row.Grants[key]; !ok {
+			continue
+		}
+
+		delete(row.Grants, key)
+
+		if err := tx.Model(row).Select("grants").Updates(row).Error; err != nil {
+			return err
 		}
 	}
 

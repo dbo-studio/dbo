@@ -449,7 +449,7 @@ func (s *Service) RunCommand(ctx context.Context, req *dto.NoSQLCommandRequest) 
 
 	// A request to a security API can carry a password or key in its body, so it is not remembered.
 	if req.History && !strings.Contains(req.Input, "_security") {
-		if err := s.historyRepo.Create(ctx, uint(req.ConnectionID), req.Input, false); err != nil {
+		if err := s.historyRepo.Create(ctx, uint(req.ConnectionID), req.Input, "", false); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}
 	}

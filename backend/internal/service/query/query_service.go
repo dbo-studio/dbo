@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
@@ -12,6 +13,7 @@ import (
 	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/internal/repository"
+	serviceCatalog "github.com/dbo-studio/dbo/internal/service/catalog"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
 	serviceJob "github.com/dbo-studio/dbo/internal/service/job"
 	serviceSafemode "github.com/dbo-studio/dbo/internal/service/safemode"
@@ -51,9 +53,12 @@ type IQueryServiceImpl struct {
 	unlockStore    *serviceSafemode.UnlockStore
 	jobs           serviceJob.IJobManager
 	transactions   *txsession.Store
+	catalog        serviceCatalog.ICatalogService
+	// uncommittedDDL holds what to read again once a tab's transaction commits: others do not see it before.
+	uncommittedDDL *sync.Map
 }
 
-func NewQueryService(connectionRepo repository.IConnectionRepo, historyRepo repository.IHistoryRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache, jobs serviceJob.IJobManager) IQueryService {
+func NewQueryService(connectionRepo repository.IConnectionRepo, historyRepo repository.IHistoryRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache, jobs serviceJob.IJobManager, catalog serviceCatalog.ICatalogService) IQueryService {
 	c := appCache
 
 	return &IQueryServiceImpl{
@@ -64,6 +69,8 @@ func NewQueryService(connectionRepo repository.IConnectionRepo, historyRepo repo
 		unlockStore:    serviceSafemode.NewUnlockStore(c),
 		jobs:           jobs,
 		transactions:   txsession.NewStore(),
+		catalog:        catalog,
+		uncommittedDDL: &sync.Map{},
 	}
 }
 
@@ -211,7 +218,7 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 
 	originalQuery := req.Query
 
-	err = i.historyRepo.Create(ctx, connection.ID, originalQuery, false)
+	err = i.historyRepo.Create(ctx, connection.ID, originalQuery, req.SourceFile, false)
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
@@ -227,6 +234,11 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 	execReq.Query = applied.Query
 	execReq.Limit = &limit
 	execReq.Page = &page
+
+	if mayChangeSchema(classification) {
+		// Also after a failure: some of the statements may have run.
+		defer i.touchCatalog(ctx, connection, req)
+	}
 
 	var resp *dto.RawQueryResponse
 
@@ -259,6 +271,33 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 	resp.Page = page
 
 	return resp, nil
+}
+
+// mayChangeSchema looks at each statement: the class of a batch is its riskiest one, which can hide a CREATE behind
+// a DELETE. An unknown statement, such as a procedure call, may do anything.
+func mayChangeSchema(batch sqlguard.Classification) bool {
+	return batch.Class.Rank() >= sqlguard.ClassDDL.Rank() && lo.SomeBy(batch.Statements, func(statement string) bool {
+		class := sqlguard.ClassifySQL(statement).Class
+
+		return class == sqlguard.ClassDDL || class == sqlguard.ClassCatastrophicDDL || class == sqlguard.ClassUnknown
+	})
+}
+
+// touchCatalog has the object names read again after a schema change. PostgreSQL statements cannot leave their
+// database; elsewhere a statement can name any of them.
+func (i IQueryServiceImpl) touchCatalog(ctx context.Context, connection *model.Connection, req *dto.RawQueryRequest) {
+	var nodeIDs []string
+	if databaseContract.IsPostgresFamily(connection.ConnectionType) {
+		nodeIDs = []string{lo.CoalesceOrEmpty(lo.FromPtr(req.Database), databaseConnection.DefaultPostgresqlDatabase(connection))}
+	}
+
+	if req.TransactionTab != "" {
+		i.uncommittedDDL.Store(txKey(ctx, req.ConnectionID, req.TransactionTab), nodeIDs)
+
+		return
+	}
+
+	i.catalog.Touch(ctx, connection.ID, nodeIDs...)
 }
 
 func (i IQueryServiceImpl) Update(ctx context.Context, req *dto.UpdateQueryRequest) (*dto.UpdateQueryResponse, error) {
@@ -419,7 +458,13 @@ func (i IQueryServiceImpl) TransactionBegin(ctx context.Context, req *dto.Transa
 }
 
 func (i IQueryServiceImpl) TransactionEnd(ctx context.Context, req *dto.TransactionRequest, commit bool) error {
-	err := i.transactions.End(txKey(ctx, req.ConnectionID, req.Tab), commit)
+	key := txKey(ctx, req.ConnectionID, req.Tab)
+	err := i.transactions.End(key, commit)
+
+	if nodeIDs, ok := i.uncommittedDDL.LoadAndDelete(key); ok && commit && err == nil {
+		i.catalog.Touch(ctx, uint(req.ConnectionID), nodeIDs.([]string)...) //nolint:errcheck,forcetypeassert // only touchCatalog stores here
+	}
+
 	if errors.Is(err, txsession.ErrMissing) {
 		return apperror.Conflict(err)
 	}

@@ -1,6 +1,6 @@
 import api from '@/api';
 import { useCurrentConnection } from './useCurrentConnection';
-import { useTreeStore } from '@/store/treeStore/tree.store';
+import { startTreeLoad, useTreeStore } from '@/store/treeStore/tree.store';
 import type { TreeNodeType } from '@/types/Tree';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -29,7 +29,7 @@ export const useTreeLevel = (nodeId?: string): TreeLevel => {
   const currentConnection = useCurrentConnection();
   const connectionId = currentConnection?.id;
   const tree = useTreeStore((state) => (connectionId ? (state.tree[connectionId] ?? null) : null));
-  const treeLoading = useTreeStore((state) => state.isLoading);
+  const treeLoading = useTreeStore((state) => Boolean(connectionId && state.loading[connectionId]));
   const treeError = useTreeStore((state) => state.treeError);
   const reloadTree = useTreeStore((state) => state.reloadTree);
   const setNodeChildren = useTreeStore((state) => state.setNodeChildren);
@@ -51,9 +51,10 @@ export const useTreeLevel = (nodeId?: string): TreeLevel => {
     queryFn: async (): Promise<TreeNodeType[]> => {
       const parentId = targetId as string;
       addLoadedParentId(parentId);
+      const isCurrent = startTreeLoad(connectionId ?? 0, parentId);
       const result = await api.tree.getTree({ parentId, connectionId: connectionId ?? 0, fromCache: true });
       const nodes = result?.children ?? [];
-      setNodeChildren(parentId, nodes);
+      if (isCurrent()) setNodeChildren(connectionId ?? 0, parentId, nodes);
       return nodes;
     }
   });

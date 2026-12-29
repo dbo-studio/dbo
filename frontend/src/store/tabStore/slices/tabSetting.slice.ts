@@ -1,3 +1,5 @@
+import { isSqlEditor, sqlFileName } from '@/core/sqlFiles/binding';
+import type { SqlBinding } from '@/types/Tab';
 import { connectionDatabase, resolveEditorContext } from '@/core/db';
 import { TabMode } from '@/core/enums';
 import { tools } from '@/core/utils';
@@ -85,7 +87,7 @@ export const createTabSettingSlice: StateCreator<
     return get().handleAddNewTab(tabs, newTab) as DataTabType;
   },
 
-  addEditorTab: (query?: string, options?: { forceNew?: boolean }): EditorTabType => {
+  addEditorTab: (query?: string, options?: { forceNew?: boolean; file?: SqlBinding }): EditorTabType => {
     const currentConnectionId = useConnectionStore.getState().currentConnectionId;
     if (!currentConnectionId) {
       throw new Error('No current connection id');
@@ -93,7 +95,7 @@ export const createTabSettingSlice: StateCreator<
 
     const tabs = selectTabs(get()) as EditorTabType[];
     const findTab = tabs.find(
-      (tab) => tab.mode === TabMode.Query && matchConnectionId(tab.connectionId, currentConnectionId)
+      (tab) => isSqlEditor(tab) && !tab.file && !tab.dirty && matchConnectionId(tab.connectionId, currentConnectionId)
     );
 
     const connection = useConnectionStore.getState().currentConnection();
@@ -140,7 +142,9 @@ export const createTabSettingSlice: StateCreator<
 
     const newTab: EditorTabType = {
       id: tools.uuid(),
-      name: query ? query.slice(0, 10) : 'Editor',
+      file: options?.file,
+      dirty: !options?.file && !!query,
+      name: options?.file ? sqlFileName(options.file.path) : query ? query.slice(0, 10) : 'Editor',
       connectionId: currentConnectionId,
       nodeId: '',
       mode: TabMode.Query,
@@ -156,7 +160,7 @@ export const createTabSettingSlice: StateCreator<
 
     const addedTab = get().handleAddNewTab(tabs, newTab);
     if (query) {
-      get().updateQuery(query);
+      get().updateQuery(query, addedTab.id);
     }
     return addedTab as EditorTabType;
   },
@@ -531,8 +535,11 @@ export const createTabSettingSlice: StateCreator<
     }
 
     const otherTabs = tabs.filter((tab) => !isGlobalTab(tab));
-    const nextTabs =
-      otherTabs.length < maxTabs ? [...tabs, newTab] : [...tabs.filter((tab) => tab.id !== otherTabs[0].id), newTab];
+    const evict =
+      otherTabs.length >= maxTabs
+        ? otherTabs.find((tab) => !isSqlEditor(tab) || (!tab.dirty && !tab.file && !get().getQuery(tab.id)))
+        : undefined;
+    const nextTabs = [...tabs.filter((tab) => tab !== evict), newTab];
 
     set({ tabs: nextTabs, ...selectionPatch(nextTabs, get().selectedByPane, newTab.id) }, undefined, 'handleAddNewTab');
 

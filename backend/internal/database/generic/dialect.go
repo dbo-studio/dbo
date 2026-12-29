@@ -56,6 +56,8 @@ type Dialect interface {
 	Namespaces(ctx context.Context, db *gorm.DB) ([]string, error)
 	Tables(ctx context.Context, db *gorm.DB, namespace string) ([]string, error)
 	Views(ctx context.Context, db *gorm.DB, namespace string) ([]string, error)
+	// Objects lists every object of a namespace in one query, by the container it is shown in, ordered by name.
+	Objects(ctx context.Context, db *gorm.DB, namespace string) (map[contract.TreeNodeType][]string, error)
 	Columns(ctx context.Context, db *gorm.DB, namespace, table string) ([]ColumnInfo, error)
 	ForeignKeys(ctx context.Context, db *gorm.DB, namespace, table string) ([]ForeignKey, error)
 	Indexes(ctx context.Context, db *gorm.DB, namespace, table string) ([]contract.StructureIndex, error)

@@ -3,7 +3,7 @@ import type { IconTypes } from '@/components/base/CustomIcon/types';
 import ContextMenu from '@/components/base/ContextMenu/ContextMenu';
 import Search from '@/components/base/Search/Search';
 import locales from '@/locales';
-import { Box, LinearProgress } from '@mui/material';
+import { Box, CircularProgress, Link, LinearProgress } from '@mui/material';
 import { type JSX } from 'react';
 import {
   NodeLabel,
@@ -12,6 +12,7 @@ import {
   PinnedSectionStyled,
   PinnedTitleStyled,
   TreeEmptyStyled,
+  TreeIndexingStyled,
   TreeSearchStatusStyled,
   TreeViewContainerStyled,
   TreeViewContentStyled
@@ -26,6 +27,7 @@ export default function ObjectTreeView(): JSX.Element {
     currentConnection,
     tree,
     isLoading,
+    indexing,
     searchTerm,
     setSearchTerm,
     setSearchInputEl,
@@ -69,7 +71,7 @@ export default function ObjectTreeView(): JSX.Element {
 
   return (
     <TreeViewContainerStyled onKeyDown={handleContainerKeyDown}>
-      <Box data-testid='tree-search' sx={{ mt: 1 }}>
+      <Box data-testid='tree-search' sx={{ mt: 1, position: 'relative' }}>
         <Search
           value={searchTerm}
           onChange={setSearchTerm}
@@ -77,8 +79,24 @@ export default function ObjectTreeView(): JSX.Element {
           onKeyDown={handleSearchKeyDown}
           placeholder={locales.tree_search_placeholder}
         />
+        {indexing && indexing.total > 0 && (
+          <TreeIndexingStyled
+            role='status'
+            data-testid='tree-indexing'
+            title={locales.tree_indexing
+              .replace('{done}', String(indexing.done))
+              .replace('{total}', String(indexing.total))}
+          >
+            <CircularProgress
+              role='presentation'
+              variant='determinate'
+              size={12}
+              value={(100 * indexing.done) / indexing.total}
+            />
+          </TreeIndexingStyled>
+        )}
       </Box>
-      {isLoading && (
+      {isLoading && !tree && (
         <Box sx={{ px: 1, py: 0.5 }}>
           <LinearProgress sx={{ height: 2 }} />
         </Box>
@@ -86,6 +104,13 @@ export default function ObjectTreeView(): JSX.Element {
       {searchStatus && (
         <TreeSearchStatusStyled aria-live='polite' data-testid='tree-search-status'>
           {searchStatus}
+        </TreeSearchStatusStyled>
+      )}
+      {search.searchServer && (
+        <TreeSearchStatusStyled>
+          <Link component='button' variant='inherit' onClick={search.searchServer} data-testid='tree-search-server'>
+            {locales.tree_search_server}
+          </Link>
         </TreeSearchStatusStyled>
       )}
       <Box
@@ -138,6 +163,8 @@ export default function ObjectTreeView(): JSX.Element {
       >
         <ObjectTreeVirtualBody
           rows={rows}
+          loadingIds={loadingIds}
+          reloadingId={isLoading ? tree?.id : undefined}
           scrollElement={scrollElement}
           contentWidth={contentWidth}
           searchTerm={searchTerm}

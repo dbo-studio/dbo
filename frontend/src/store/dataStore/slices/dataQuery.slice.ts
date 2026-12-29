@@ -14,6 +14,8 @@ import { withSafeModeRetry } from '@/core/utils/safeModeGate';
 import { getSafeModeError } from '@/core/utils/safeMode';
 import { debouncedSaveToIndexedDB } from '@/core/utils/indexedDbHelper';
 import { summarizeQueryResult } from '@/core/utils/queryResultSummary';
+import { isSqlEditor, sqlFileName } from '@/core/sqlFiles/binding';
+import { isWebPath } from '@/core/sqlFiles/webFiles';
 import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
@@ -25,6 +27,7 @@ import { DataTabType, EditorTabType } from '@/types';
 import type { StateCreator } from 'zustand';
 import { toast } from 'sonner';
 import { selectPaneSelectedTab, selectPaneSelectedTabId, useTabStore } from '@/store/tabStore/tab.store';
+import { sqlTab, updateSqlTab } from '@/store/tabStore/sqlDocuments';
 import type {
   DataColumnSlice,
   DataEditedRowsSlice,
@@ -257,6 +260,8 @@ export const createDataQuerySlice: StateCreator<
 
       const requestQuery = query ? query : useTabStore.getState().getQuery(selectedTabId);
       const controller = attachAbortController(abortController);
+      const path = isSqlEditor(selectedTab) ? selectedTab.file?.path : undefined;
+      const sourceFile = path && isWebPath(path) ? sqlFileName(path) : path;
 
       const execute = async (confirmed: boolean): Promise<RunQueryResponseType | BackgroundQueryType> => {
         const session = getEditorSessionContext();
@@ -266,6 +271,7 @@ export const createDataQuerySlice: StateCreator<
             query: requestQuery,
             database: session.database,
             schema: session.schema,
+            sourceFile,
             confirmed,
             limit: selectedTab?.pagination?.limit ?? 100,
             page: selectedTab?.pagination?.page ?? 1,
@@ -289,6 +295,10 @@ export const createDataQuerySlice: StateCreator<
           return;
         }
 
+        if (sqlTab(selectedTabId)?.resultSource !== sourceFile) {
+          updateSqlTab(selectedTabId, { resultSource: sourceFile });
+        }
+
         if (isBackgroundQuery(answer)) {
           useBackgroundQueryStore
             .getState()
@@ -299,7 +309,9 @@ export const createDataQuerySlice: StateCreator<
         }
 
         const res = answer;
-        if (res.query) {
+        // A result may contain just the executed selection. Never replace the SQL buffer with it.
+        const target = useTabStore.getState().tabs.find((item) => item.id === selectedTabId);
+        if (res.query && target?.mode !== TabMode.Query) {
           useTabStore.getState().updateQuery(res.query, selectedTabId);
         }
 

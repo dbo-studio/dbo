@@ -50,6 +50,7 @@ func (i IHistoryServiceImpl) Index(ctx context.Context, req *dto.HistoryListRequ
 			ID:           int64(h.ID),
 			ConnectionID: int32(h.ConnectionID),
 			Query:        h.Query,
+			SourceFile:   h.SourceFile,
 			CreatedAt:    h.CreatedAt.Format("2006-01-02 15:04:05"),
 		})
 	}

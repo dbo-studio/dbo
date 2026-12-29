@@ -115,6 +115,9 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Query CRUD MySQL         | `mysql/query-crud-mysql.spec.ts`              | same split + JOIN + editor `USE` database               |
 | Query CRUD SQLite        | `sqlite/query-crud-sqlite.spec.ts`            | same split + JOIN                                       |
 | Query format             | `shared/query-format.spec.ts`                 | Beautify / format messy SQL                              |
+| SQL files | `sqlite/sql-files.spec.ts` | Desktop IPC, binding, Save As, close/quit guards and draft recovery |
+| SQL files on the desktop | `sqlite/sql-files-desktop.spec.ts` | changes on disk (reload, compare, keep mine, deleted), encodings and large files, recent files and reopening the last session, script folders, saved query/selection/history round trip |
+| SQL files in the browser | `sqlite/sql-files-web.spec.ts` | file handles: open, save, restart, changes on disk, save as; upload and download without them |
 | SQL editor context       | `shared/editor-context.spec.ts`               | PG/MySQL/SQLite: select visibility + autofill           |
 | Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + missing-column driver error + grid-save driver error + in-flight submit lock + Ctrl+A stays in preview |
 | Import / Export          | `pg\|mysql\|sqlite/import-export.spec.ts`     | CSV/JSON/SQL export+import, round-trip, continue-on-error |
@@ -139,7 +142,9 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Grid time zone           | `pg/grid-time-zone.spec.ts`                   | datetimes that carry an offset paint in UTC / Asia/Tehran; editing keeps the stored value |
 | Data grid FK autocomplete| `shared/data-grid-fk-autocomplete.spec.ts`    | PG+MySQL+SQLite single-col pick/paste; SQLite composite fill; NOT NULL hides NULL |
 | Saved / history          | `shared/saved-history.spec.ts`                | history, save, run, copy on PG + MySQL                  |
+| Object tree search and refresh | `sqlite/{tree-search,tree-refresh}.spec.ts`, `pg\|mysql\|sqlite\|mssql\|clickhouse/tree-search-index.spec.ts` | names indexed after connecting and after DDL, word-part search, search the server, re-index; a refresh keeps folders, scroll and rows, drops stale answers, survives a failed folder |
 | Command palette          | `sqlite/command-palette.spec.ts`              | Alt+K open/toggle/Escape, filter + empty state, arrows + Enter, New editor, Open settings, object search opens data tab |
+| Search Everywhere        | `sqlite/search-everywhere.spec.ts`, `shared/search-matcher.spec.ts` | `@connection`, abbreviations, recents after reload, Shift+Enter structure, columns, saved queries, tabs, dropped table; grammar, ranking, 100k budget |
 | Mobile tab switcher      | `sqlite/mobile-tab-switcher.spec.ts`          | phone shell: tabs sheet lists tabs = badge, select closes sheet, close another tab |
 | Settings / theme         | `shared/settings-theme.spec.ts`               | theme persistence, settings tab + mode icon, search, Security password   |
 

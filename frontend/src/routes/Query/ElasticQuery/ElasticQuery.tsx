@@ -56,7 +56,8 @@ function failureText(e: unknown): string {
 
 /** Editor tab for Elasticsearch and OpenSearch: `METHOD /path` requests with JSON bodies, or one SQL statement. */
 export default function ElasticQuery(): JSX.Element {
-  const tabId = useSelectedTab<EditorTabType>()?.id ?? '';
+  const tab = useSelectedTab<EditorTabType>();
+  const tabId = tab?.id ?? '';
   const connection = useCurrentConnection();
   const connectionId = connection?.id ?? 0;
   const isOpenSearch = connection?.type === 'opensearch';
@@ -69,6 +70,13 @@ export default function ElasticQuery(): JSX.Element {
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const [value, setValue] = useState(() => useTabStore.getState().getQuery(tabId));
+  const [revision, setRevision] = useState(tab?.textRevision);
+  // A file reloaded from disk replaces the text without changing the tab.
+  if (tab?.textRevision !== revision) {
+    setRevision(tab?.textRevision);
+    setValue(useTabStore.getState().getQuery(tabId));
+  }
+
   const [outcome, setOutcome] = useState<Outcome | undefined>(() => outcomes.get(tabId));
   const [shown, setShown] = useState(() => Math.max(0, (outcomes.get(tabId)?.answers.length ?? 0) - 1));
   const [view, setView] = useState<'table' | 'json'>('table');

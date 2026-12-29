@@ -102,6 +102,19 @@ func (c clickhouse) Views(_ context.Context, db *gorm.DB, namespace string) ([]s
 	return c.objects(db, namespace, true)
 }
 
+func (clickhouse) Objects(_ context.Context, db *gorm.DB, namespace string) (map[contract.TreeNodeType][]string, error) {
+	return generic.GroupObjects(db, func(engine string) contract.TreeNodeType {
+		switch engine {
+		case "MaterializedView":
+			return contract.MaterializedViewContainerNodeType
+		case "View", "LiveView", "WindowView":
+			return contract.ViewContainerNodeType
+		default:
+			return contract.TableContainerNodeType
+		}
+	}, `SELECT engine AS kind, name FROM system.tables WHERE database = ? AND is_temporary = 0 ORDER BY name`, namespace)
+}
+
 func (clickhouse) Columns(_ context.Context, db *gorm.DB, namespace, table string) ([]generic.ColumnInfo, error) {
 	type row struct {
 		Name     string

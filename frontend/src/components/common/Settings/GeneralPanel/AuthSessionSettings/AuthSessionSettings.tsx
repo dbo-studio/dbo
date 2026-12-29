@@ -1,3 +1,4 @@
+import { forgetCatalog } from '@/core/search/catalog';
 import api from '@/api';
 import { SettingRow } from '@/components/common/Settings/SettingRow/SettingRow';
 import { applyUserWorkspaceScope } from '@/core/storage/applyUserWorkspace';
@@ -15,7 +16,7 @@ export function AuthSessionSettings(): JSX.Element | null {
   const show = mode === 'local';
 
   const { mutateAsync, isPending } = useMutation({
-    mutationFn: api.auth.logout,
+    mutationFn: () => forgetCatalog().then(api.auth.logout),
     onSuccess: async () => {
       clear();
       queryClient.clear();

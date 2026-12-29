@@ -19,6 +19,7 @@ var (
 	paramPattern = regexp.MustCompile(`\{\{\s*([A-Za-z_]\w*)\s*(?::\s*([a-z]+)\s*(?:=\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*)?)?\}\}`)
 	numberValue  = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
 	dateValue    = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$`)
+	dayValue     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	// FieldPattern is a bare table.column; it is written into SQL unquoted, so nothing else may pass.
 	FieldPattern = regexp.MustCompile(`^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$`)
 )
@@ -50,7 +51,8 @@ func Declared(sql string) []Decl {
 
 // bound collects the placeholders and values of one statement.
 type bound struct {
-	// prefix numbers the placeholders: "$" gives PostgreSQL's $1, "@p" gives SQL Server's @p1. Empty means ? in order.
+	// prefix numbers the placeholders: "$" gives PostgreSQL's $1, "@p" gives SQL Server's @p1. Empty means ? in order,
+	// and so does "?", which marks ClickHouse.
 	prefix string
 	args   []any
 }
@@ -60,7 +62,7 @@ type bound struct {
 func (b *bound) add(value any, cast string) string {
 	b.args = append(b.args, value)
 
-	if b.prefix == "" {
+	if b.prefix == "" || b.prefix == "?" {
 		return "?"
 	}
 
@@ -91,6 +93,20 @@ func (b *bound) scalar(value string) any {
 	}
 
 	return value
+}
+
+// endOfDay binds the last moment of a range's final day, so BETWEEN keeps the whole day on a column with a time.
+func (b *bound) endOfDay(day, cast string) string {
+	switch b.prefix {
+	case "@p":
+		// SQL Server's datetime takes three decimals and rounds .998 up to the next day.
+		return b.add(day+"T23:59:59.997", cast)
+	case "?":
+		// ClickHouse compares a Date only with a real time, not with text. A text column would need the plain day.
+		return "toDateTime64(" + b.add(day+"T23:59:59.999999", cast) + ", 6)"
+	}
+
+	return b.add(day+"T23:59:59.999999", cast)
 }
 
 // Date presets travel as names so a scheduled report resolves them again on each run.
@@ -176,12 +192,16 @@ func (b *bound) param(kind, field, value string) (string, error) {
 				return "", err
 			}
 
-			return b.add(low, "date") + " AND " + b.add(high, "date"), nil
+			return b.add(low, "date") + " AND " + b.endOfDay(high, "timestamp"), nil
 		}
 
 		low, high, found := strings.Cut(value, "..")
 		if !found || low == "" || high == "" {
 			return "", fmt.Errorf("%q is not a range (low..high)", value)
+		}
+
+		if dayValue.MatchString(high) {
+			return b.add(low, "") + " AND " + b.endOfDay(high, ""), nil
 		}
 
 		return b.add(b.scalar(low), "") + " AND " + b.add(b.scalar(high), ""), nil
@@ -193,7 +213,8 @@ func (b *bound) param(kind, field, value string) (string, error) {
 }
 
 // RenderParams replaces each {{filter}} with a placeholder and returns the values to bind to them, in order.
-// prefix is "$" for PostgreSQL ($1, $2, ...), "@p" for SQL Server (@p1, ...) and empty for the engines that use ?. An empty field filter matches every row
+// prefix is "$" for PostgreSQL ($1, $2, ...), "@p" for SQL Server (@p1, ...), "?" for ClickHouse and empty
+// for the other engines that use ?. An empty field filter matches every row
 // (1=1); any other empty filter fails.
 func RenderParams(sql string, values map[string]string, prefix string) (string, []any, error) {
 	var (

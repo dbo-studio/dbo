@@ -4,9 +4,10 @@ import { useContextMenu, useCurrentConnection, useSelectedTab } from '@/hooks';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import locales from '@/locales';
 import { useSettingStore } from '@/store/settingStore/setting.store';
-import { useTreeStore } from '@/store/treeStore/tree.store';
+import { startTreeLoad, useTreeStore } from '@/store/treeStore/tree.store';
 import type { TreeNodeType } from '@/types/Tree';
 import { useMutation } from '@tanstack/react-query';
+import { isRedisDriver } from '@/core/db/connectionAliases';
 import { alpha, useTheme } from '@mui/material';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -64,7 +65,8 @@ export function useObjectTreeView() {
   const theme = useTheme();
   const flashColor = alpha(theme.palette.primary.main, 0.25);
 
-  const isLoading = useTreeStore((state) => state.isLoading);
+  const isLoading = useTreeStore((state) => Boolean(connectionId && state.loading[connectionId]));
+  const indexing = useTreeStore((state) => (connectionId ? state.indexing[connectionId] : undefined));
   const treeError = useTreeStore((state) => state.treeError);
   const tree = useTreeStore((state) => (connectionId ? (state.tree[connectionId] ?? null) : null));
   const expandedList = useTreeStore((state) => (connectionId ? state.expandedNodes[connectionId] : undefined));
@@ -123,8 +125,8 @@ export function useObjectTreeView() {
 
   const expandedIds = useMemo(() => new Set(expandedList ?? EMPTY_IDS), [expandedList]);
   const rows = useMemo(
-    () => flattenTree(displayTree, expandedIds, loadingIds, searchTerm, collapsedDuringSearch, emptyIds),
-    [displayTree, expandedIds, loadingIds, searchTerm, collapsedDuringSearch, emptyIds]
+    () => flattenTree(displayTree, expandedIds, loadingIds, searchTerm, collapsedDuringSearch, emptyIds, search.hitIds),
+    [displayTree, expandedIds, loadingIds, searchTerm, collapsedDuringSearch, emptyIds, search.hitIds]
   );
 
   const setScrollContainer = useCallback((element: HTMLDivElement | null): void => {
@@ -224,16 +226,18 @@ export function useObjectTreeView() {
   const loadChildren = useCallback(
     async (node: TreeNodeType, fromCache: boolean): Promise<void> => {
       if (!connectionId) return;
+      const isCurrent = startTreeLoad(connectionId, node.id);
       setLoading(node.id, true);
       try {
         addLoadedParentId(node.id);
         const result = await getChildren({ parentId: node.id, connectionId, fromCache });
+        if (!isCurrent()) return;
         const children = result?.children ?? [];
-        useTreeStore.getState().setNodeChildren(node.id, children);
+        useTreeStore.getState().setNodeChildren(connectionId, node.id, children);
         if (children.length === 0) setEmptyIds((prev) => new Set(prev).add(node.id));
         else revealChildrenOf(node.id);
       } catch {
-        useTreeStore.getState().setNodeChildren(node.id, []);
+        // The API layer reports the error; whatever the folder showed stays.
       } finally {
         setLoading(node.id, false);
       }
@@ -305,22 +309,39 @@ export function useObjectTreeView() {
     }),
     [updateUI]
   );
+  // A refresh asks for the truth: the tree is read from the server again, and so are the names search uses.
+  const refreshAll = useCallback((): void => {
+    void reloadTree(false).catch(() => undefined);
+    if (connectionId) void api.tree.indexTree({ connectionId }).catch(() => undefined);
+  }, [connectionId, reloadTree]);
   const refreshItem = useMemo<MenuType>(
     () => ({
       name: locales.refresh,
       icon: 'refresh',
-      action: (): void => void reloadTree(true).catch(() => undefined),
+      action: refreshAll,
       closeBeforeAction: true
     }),
-    [reloadTree]
+    [refreshAll]
   );
+  // Redis keys are data, not structure: there is nothing to index.
+  const canIndex = !isRedisDriver(currentConnection?.type);
   const connectionNodeMenu = useMemo<MenuType[]>(
     () => [
       ...connectionMenu.filter((item) => item.name === locales.edit || item.name === locales.delete),
       newConnectionItem,
-      refreshItem
+      refreshItem,
+      ...(connectionId && canIndex
+        ? [
+            {
+              name: locales.tree_index,
+              icon: 'search' as const,
+              action: (): void => void api.tree.indexTree({ connectionId, optIn: true }).catch(() => undefined),
+              closeBeforeAction: true
+            }
+          ]
+        : [])
     ],
-    [connectionMenu, newConnectionItem, refreshItem]
+    [canIndex, connectionId, connectionMenu, newConnectionItem, refreshItem]
   );
   const buildMenu = useTreeNodeMenuBuilder(actionDetection, {
     onRename: (node, fromPin = false) => setRenaming({ id: node.id, fromPin }),
@@ -369,7 +390,7 @@ export function useObjectTreeView() {
   const refresh = useCallback(
     (node: TreeNodeType): void => {
       if (node.id === tree?.id) {
-        void reloadTree(false).catch(() => undefined);
+        refreshAll();
         return;
       }
       if (node.hasChildren && expandedIds.has(node.id)) {
@@ -380,7 +401,7 @@ export function useObjectTreeView() {
       const parentRow = rows.find((r) => r.key === parentId);
       if (parentRow?.kind === 'node') void loadChildren(parentRow.node, false);
     },
-    [expandedIds, loadChildren, reloadTree, rows, tree?.id]
+    [expandedIds, loadChildren, refreshAll, rows, tree?.id]
   );
 
   const edit = useCallback(
@@ -620,6 +641,7 @@ export function useObjectTreeView() {
     currentConnection,
     tree,
     isLoading,
+    indexing,
     searchTerm,
     setSearchTerm,
     setSearchInputEl,

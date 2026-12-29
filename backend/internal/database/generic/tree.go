@@ -100,8 +100,8 @@ func (r *Repository) buildRoot(ctx context.Context) (*contract.TreeNode, error) 
 	return root, nil
 }
 
-func (r *Repository) buildContainer(ctx context.Context, namespace string, container contract.TreeNodeType) (*contract.TreeNode, error) {
-	node := &contract.TreeNode{
+func (r *Repository) containerNode(namespace string, container contract.TreeNodeType) *contract.TreeNode {
+	return &contract.TreeNode{
 		ID:          fmt.Sprintf("%s.%s", namespace, container),
 		Name:        string(container),
 		Type:        container,
@@ -109,26 +109,25 @@ func (r *Repository) buildContainer(ctx context.Context, namespace string, conta
 		ContextMenu: r.ContextMenu(container),
 		Children:    make([]contract.TreeNode, 0),
 	}
+}
 
+func (r *Repository) buildContainer(ctx context.Context, namespace string, container contract.TreeNodeType) (*contract.TreeNode, error) {
+	node := r.containerNode(namespace, container)
 	db := r.base.DB().WithContext(ctx)
 
 	var (
-		names    []string
-		err      error
-		nodeType contract.TreeNodeType
+		names []string
+		err   error
 	)
 
 	switch container {
 	case contract.TableContainerNodeType:
 		names, err = r.d.Tables(ctx, db, namespace)
-		nodeType = contract.TableNodeType
 	case contract.ViewContainerNodeType:
 		names, err = r.d.Views(ctx, db, namespace)
 		if err == nil {
 			names, err = r.withoutMaterialized(ctx, db, namespace, names)
 		}
-
-		nodeType = contract.ViewNodeType
 	case contract.MaterializedViewContainerNodeType:
 		d, ok := r.materializedViewDialect()
 		if !ok {
@@ -136,16 +135,13 @@ func (r *Repository) buildContainer(ctx context.Context, namespace string, conta
 		}
 
 		names, err = d.MaterializedViews(ctx, db, namespace)
-		nodeType = contract.MaterializedViewNodeType
 	case contract.ProcedureContainerNodeType, contract.FunctionContainerNodeType:
 		d, ok := r.routineDialect()
 		if !ok {
 			return nil, fmt.Errorf("unsupported container type: %s", container)
 		}
 
-		procedure := container == contract.ProcedureContainerNodeType
-		names, err = d.Routines(ctx, db, namespace, procedure)
-		nodeType = lo.Ternary(procedure, contract.ProcedureNodeType, contract.FunctionNodeType)
+		names, err = d.Routines(ctx, db, namespace, container == contract.ProcedureContainerNodeType)
 	case contract.SequenceContainerNodeType:
 		d, ok := r.sequenceDialect()
 		if !ok {
@@ -153,7 +149,6 @@ func (r *Repository) buildContainer(ctx context.Context, namespace string, conta
 		}
 
 		names, err = d.Sequences(ctx, db, namespace)
-		nodeType = contract.SequenceNodeType
 	default:
 		return nil, fmt.Errorf("unsupported container type: %s", container)
 	}
@@ -163,31 +158,45 @@ func (r *Repository) buildContainer(ctx context.Context, namespace string, conta
 	}
 
 	for _, name := range names {
-		action := &contract.TreeNodeAction{
-			Type: contract.TreeNodeActionTypeTab,
-			Params: map[string]any{
-				"path":     "data",
-				"table":    name,
-				"editable": nodeType == contract.TableNodeType && r.d.Editable(),
-			},
-		}
-		// A routine has no rows to browse: opening it opens its definition.
-		if _, routine := isRoutineNode(nodeType); routine || nodeType == contract.SequenceNodeType {
-			action = &r.ContextMenu(nodeType)[0]
-		}
-
-		node.Children = append(node.Children, contract.TreeNode{
-			ID:          nodeID(namespace, name),
-			Name:        name,
-			Icon:        lo.ToPtr("sheet"),
-			Type:        nodeType,
-			Action:      action,
-			ContextMenu: r.ContextMenu(nodeType),
-			Children:    make([]contract.TreeNode, 0),
-		})
+		node.Children = append(node.Children, r.objectNode(namespace, container, name))
 	}
 
 	return node, nil
+}
+
+func (r *Repository) objectNode(namespace string, container contract.TreeNodeType, name string) contract.TreeNode {
+	nodeType := objectTypes[container]
+	action := &contract.TreeNodeAction{
+		Type: contract.TreeNodeActionTypeTab,
+		Params: map[string]any{
+			"path":     "data",
+			"table":    name,
+			"editable": nodeType == contract.TableNodeType && r.d.Editable(),
+		},
+	}
+	// A routine has no rows to browse: opening it opens its definition.
+	if _, routine := isRoutineNode(nodeType); routine || nodeType == contract.SequenceNodeType {
+		action = &r.ContextMenu(nodeType)[0]
+	}
+
+	return contract.TreeNode{
+		ID:          nodeID(namespace, name),
+		Name:        name,
+		Icon:        lo.ToPtr("sheet"),
+		Type:        nodeType,
+		Action:      action,
+		ContextMenu: r.ContextMenu(nodeType),
+		Children:    make([]contract.TreeNode, 0),
+	}
+}
+
+var objectTypes = map[contract.TreeNodeType]contract.TreeNodeType{
+	contract.TableContainerNodeType:            contract.TableNodeType,
+	contract.ViewContainerNodeType:             contract.ViewNodeType,
+	contract.MaterializedViewContainerNodeType: contract.MaterializedViewNodeType,
+	contract.ProcedureContainerNodeType:        contract.ProcedureNodeType,
+	contract.FunctionContainerNodeType:         contract.FunctionNodeType,
+	contract.SequenceContainerNodeType:         contract.SequenceNodeType,
 }
 
 func (r *Repository) ContextMenu(nodeType contract.TreeNodeType) []contract.TreeNodeAction {
