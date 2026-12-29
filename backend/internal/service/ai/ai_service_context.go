@@ -46,7 +46,7 @@ func buildProviderChatRequest(
 	return providerReq
 }
 
-// aiContext is what the assistant is told about the connection: the SQL schema, or for MongoDB and Redis the
+// aiContext is what the assistant is told about the connection: the SQL schema, or for NoSQL engines the
 // list of containers. The client may not name its own containers, so the list always comes from the driver.
 func (s *AiServiceImpl) aiContext(ctx context.Context, conn *model.Connection, req *dto.AiChatRequest) (string, error) {
 	if databaseContract.IsNoSQL(conn.ConnectionType) {

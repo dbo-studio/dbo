@@ -13,9 +13,9 @@ import { Button, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import ServerGrid from '../ServerGrid/ServerGrid';
-import ServerRowActions from '../ServerGrid/ServerRowActions';
-import { ServerToolBodyStyled, ServerToolStyled } from '../ServerTool.styled';
+import ServerGrid from '@/components/common/ServerPanel/ServerGrid';
+import ServerRowActions from '@/components/common/ServerPanel/ServerRowActions';
+import { ServerToolBodyStyled, ServerToolStyled } from '@/components/common/ServerPanel/ServerPanel.styled';
 import { formatServerUptime, serverMetricLabels } from '@/core/utils/serverStatus';
 
 const tabs = {

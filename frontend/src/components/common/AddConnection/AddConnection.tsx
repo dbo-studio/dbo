@@ -15,6 +15,7 @@ import Mysql from './Mysql/Mysql';
 import PostgreSQL from './Postgresql/Postgresql';
 import HostSql from './HostSql/HostSql';
 import Mongo from './Mongo/Mongo';
+import Elasticsearch from './Elasticsearch/Elasticsearch';
 import Redis from './Redis/Redis';
 import SQLite from './SQLite/SQLite';
 import { formatPingFailureMessage, formatPingSuccessMessage } from './pingDiagnostics';
@@ -32,6 +33,9 @@ function formForAlias(alias: ConnectionAliasDef): ComponentType<ConnectionSettin
   }
   if (alias.driver === 'mongodb') {
     return Mongo;
+  }
+  if (alias.driver === 'elasticsearch') {
+    return Elasticsearch;
   }
   if (alias.driver === 'sqlserver' || alias.driver === 'clickhouse') {
     const Form = (props: ConnectionSettingsProps): JSX.Element => <HostSql {...props} engine={alias.type} />;

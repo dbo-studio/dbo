@@ -28,6 +28,7 @@ const hasProjectFilter = process.argv.some(
  *   tests/sqlite/  — SQLite DB-critical
  *   tests/mssql/, tests/clickhouse/ — host SQL engines on the shared SQL driver
  *   tests/redis/, tests/mongo/ — NoSQL engines (need sample-redis / sample-mongo)
+ *   tests/elasticsearch/ — Elasticsearch / OpenSearch (need sample-es8 and friends)
  *
  * `postgres` project runs shared + pg (shared chrome once).
  * Full `npm test` runs all three projects.
@@ -72,6 +73,12 @@ const engineProjects = [
     name: "mongo",
     use: chromeUse,
     testMatch: ["**/mongo/**/*.spec.ts"],
+  },
+  {
+    // ES_TARGET picks the cluster (es7, es8, es9, opensearch); see tests/elasticsearch/_case.ts.
+    name: "elasticsearch",
+    use: chromeUse,
+    testMatch: ["**/elasticsearch/**/*.spec.ts"],
   },
 ];
 

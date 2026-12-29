@@ -9,13 +9,14 @@ import (
 	"github.com/samber/lo"
 )
 
-var errNoSQLFieldFilter = fmt.Errorf("a field filter needs a SQL connection; use {{name}} or {{name:type}} in a MongoDB or Redis report")
+var errNoSQLFieldFilter = fmt.Errorf("a field filter needs a SQL connection; use {{name}} or {{name:type}} in this report")
 
 // RenderNoSQLParams fills the {{filters}} of a MongoDB or Redis report. The query text is a JSON object, so values go
 // in as JSON, never as text pasted into a query: a string that is only a filter ("{{n}}") becomes the typed value
 // (a number, true/false, a {"$date": ...}), and a filter inside a longer string is replaced by its text. In a Redis
-// command a value with spaces or quotes is quoted for the command line.
-func RenderNoSQLParams(spec string, values map[string]string) (string, error) {
+// command a value with spaces or quotes is quoted for the command line. console is true on Elasticsearch, whose command
+// is a request line with a JSON body.
+func RenderNoSQLParams(spec string, values map[string]string, console bool) (string, error) {
 	if len(Declared(spec)) == 0 {
 		return spec, nil
 	}
@@ -54,6 +55,10 @@ func RenderNoSQLParams(spec string, values map[string]string) (string, error) {
 
 			return x
 		case string:
+			if inCommand && console {
+				return renderConsole(x, values, &missing, fail)
+			}
+
 			return renderString(x, values, inCommand, &missing, fail)
 		}
 

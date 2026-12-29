@@ -10,6 +10,7 @@ import (
 
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
+	csvfile "github.com/dbo-studio/dbo/pkg/csv"
 	"github.com/goccy/go-json"
 )
 
@@ -122,12 +123,12 @@ func cellText(v any) string {
 	case nil:
 		return ""
 	case string:
-		return x
+		return csvfile.GuardFormula(x)
 	case bool:
 		return strconv.FormatBool(x)
 	case float64:
 		return strconv.FormatFloat(x, 'f', -1, 64)
 	default:
-		return fmt.Sprint(x)
+		return csvfile.GuardFormula(fmt.Sprint(x))
 	}
 }

@@ -55,7 +55,14 @@ export type NoSQLBrowseRequest = {
   projection?: string;
 };
 
-export type NoSQLBrowsePage = { items: NoSQLItem[]; nextCursor: string };
+export type NoSQLBrowsePage = {
+  items: NoSQLItem[];
+  nextCursor: string;
+  /** First page only, from stores that count while they search. */
+  total?: number;
+  /** The real total is higher than `total`. */
+  totalCapped?: boolean;
+};
 
 export type NoSQLItemRef = { connectionId: number; containerId: string; itemId: string };
 
@@ -85,7 +92,13 @@ export type NoSQLStreamMessage = {
   message?: string;
 };
 
-export type NoSQLCommandRequest = { connectionId: number; input: string; confirmed?: boolean };
+export type NoSQLCommandRequest = {
+  connectionId: number;
+  input: string;
+  confirmed?: boolean;
+  /** Keep the input in the query history. */
+  history?: boolean;
+};
 
 export type NoSQLBulkDeletePreview = { count: number; capped: boolean };
 

@@ -16,6 +16,7 @@
     "test:clickhouse": "node scripts/run-e2e.mjs --project=clickhouse",
     "test:redis": "node scripts/run-e2e.mjs --project=redis",
     "test:mongo": "node scripts/run-e2e.mjs --project=mongo",
+    "test:elasticsearch": "node scripts/run-e2e.mjs --project=elasticsearch",
     "test:ui": "node scripts/run-e2e.mjs --ui",
     "test:ui:pg": "node scripts/run-e2e.mjs --ui --project=postgres",
     "test:ui:mysql": "node scripts/run-e2e.mjs --ui --project=mysql",

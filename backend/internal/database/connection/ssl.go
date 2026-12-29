@@ -314,3 +314,8 @@ func loadCertMaterial(value string) ([]byte, error) {
 
 	return data, nil
 }
+
+// TLSConfig builds the client TLS settings for drivers that dial outside the ConnectionManager.
+func TLSConfig(ssl *dto.ConnectionSSLParams, serverName string) (*tls.Config, error) {
+	return buildTLSConfig(ssl, serverName)
+}

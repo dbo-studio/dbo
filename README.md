@@ -99,6 +99,8 @@
 | MySQL — plus MariaDB, Percona, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
 | SQLite | Supported |
 | MongoDB | Supported |
+| Elasticsearch 7, 8 and 9 | Supported |
+| OpenSearch 2 | Supported |
 | Redis, Valkey, KeyDB, Dragonfly | Supported |
 | SQL Server, ClickHouse | Beta — browse, query, edit rows, create and alter tables (ClickHouse: mutations, engines, materialized views) |
 

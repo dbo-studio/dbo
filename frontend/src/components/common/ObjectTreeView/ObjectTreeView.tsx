@@ -115,7 +115,8 @@ export default function ObjectTreeView(): JSX.Element {
       )}
       <Box
         aria-live='polite'
-        sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}
+        // Pixels as text: the number 1 means 100% in sx, which made the whole sidebar scrollable.
+        sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}
       >
         {loadingIds.size > 0 ? locales.tree_loading : ''}
       </Box>

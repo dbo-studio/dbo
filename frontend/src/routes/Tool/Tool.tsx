@@ -3,6 +3,11 @@ import { useSelectedTab } from '@/hooks';
 import type { ToolTabType } from '@/types/Tab';
 import { Typography } from '@mui/material';
 import type { ComponentType, JSX } from 'react';
+import ElasticCluster from './ElasticTool/ElasticCluster';
+import ElasticCreateIndex from './ElasticTool/ElasticCreateIndex';
+import ElasticSnapshots from './ElasticTool/ElasticSnapshots';
+import ElasticTasks from './ElasticTool/ElasticTasks';
+import ElasticTemplates from './ElasticTool/ElasticTemplates';
 import PubSubTool from './PubSubTool';
 import ServerTool from './ServerTool';
 import Changes from './ServerTool/Changes/Changes';
@@ -18,7 +23,12 @@ const TOOLS: Record<string, ComponentType<{ connectionId: number }>> = {
   'server-status': serverPage(ServerStatus),
   'server-operations': serverPage(Operations),
   'server-gridfs': serverPage(GridFs),
-  'server-changes': serverPage(Changes)
+  'server-changes': serverPage(Changes),
+  'es-cluster': serverPage(ElasticCluster),
+  'es-tasks': serverPage(ElasticTasks),
+  'es-templates': serverPage(ElasticTemplates),
+  'es-snapshots': serverPage(ElasticSnapshots),
+  'es-create-index': serverPage(ElasticCreateIndex)
 };
 
 export default function Tool(): JSX.Element {

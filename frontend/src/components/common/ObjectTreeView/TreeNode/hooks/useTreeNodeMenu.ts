@@ -1,6 +1,14 @@
 import type { MenuType } from '@/components/base/ContextMenu/types';
-import { isMongoDriver, isNoSQLType, isRedisDriver, supportsBackup } from '@/core/db/connectionAliases';
+import {
+  isDocumentDriver,
+  isElasticDriver,
+  isMongoDriver,
+  isNoSQLType,
+  isRedisDriver,
+  supportsBackup
+} from '@/core/db/connectionAliases';
 import { diagramScopeFromTreeNode } from '@/core/diagram/scopeFromTree';
+import { useElasticIndexActions } from '@/components/common/ElasticIndex/useElasticIndexActions';
 import { useAiBridge } from '@/hooks/useAiBridge';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import { PERM } from '@/core/auth/permissions';
@@ -61,27 +69,32 @@ function nosqlAiMenu(
   prefillChat: ReturnType<typeof useAiBridge>['prefillChat']
 ): MenuType {
   const run = (message: string): void => prefillChat(message, true, { input: message });
-  const mongo = isMongoDriver(type);
-  const target = mongo ? `the collection ${node.id}` : `the Redis database ${node.id}`;
+  const elastic = isElasticDriver(type);
+  const docs = isDocumentDriver(type);
+  const target = elastic
+    ? `the index ${node.id}`
+    : docs
+      ? `the collection ${node.id}`
+      : `the Redis database ${node.id}`;
 
   return {
     name: locales.ai_menu,
     children: [
       {
-        name: mongo ? locales.ai_find_documents : locales.ai_find_keys,
+        name: docs ? locales.ai_find_documents : locales.ai_find_keys,
         action: () =>
           run(
-            mongo
-              ? `Write a find query for ${target}. Ask me what to filter on if it is not obvious.`
+            docs
+              ? `Write a ${elastic ? 'search' : 'find'} query for ${target}. Ask me what to filter on if it is not obvious.`
               : `Write a command to find keys in ${target}.`
           ),
         closeAfterAction: true
       },
-      ...(mongo
+      ...(docs
         ? [
             {
               name: locales.ai_aggregate,
-              action: () => run(`Write an aggregation pipeline for ${target}.`),
+              action: () => run(`Write an aggregation${elastic ? '' : ' pipeline'} for ${target}.`),
               closeAfterAction: true
             },
             {
@@ -89,11 +102,17 @@ function nosqlAiMenu(
               action: () => run(`Describe the fields and types of ${target}.`),
               closeAfterAction: true
             },
-            {
-              name: locales.ai_suggest_indexes,
-              action: () => run(`Which indexes would help ${target}? Check the existing ones first.`),
-              closeAfterAction: true
-            }
+            elastic
+              ? {
+                  name: locales.es_review_mapping,
+                  action: () => run(`Review the mapping and settings of ${target} and suggest improvements.`),
+                  closeAfterAction: true
+                }
+              : {
+                  name: locales.ai_suggest_indexes,
+                  action: () => run(`Which indexes would help ${target}? Check the existing ones first.`),
+                  closeAfterAction: true
+                }
           ]
         : []),
       { name: locales.ai_ask, action: () => run(`Tell me about ${target}.`), closeAfterAction: true }
@@ -156,6 +175,7 @@ export function useTreeNodeMenuBuilder(
   const askBrowse = useBrowseActionStore((state) => state.ask);
   const openMongoExport = useTransferStore((state) => state.openMongoExport);
   const openMongoImport = useTransferStore((state) => state.openMongoImport);
+  const elasticActions = useElasticIndexActions(currentConnection?.id ?? 0);
 
   const run = (node: TreeNodeType, action: TreeNodeActionType): MenuType => ({
     name: action.title,
@@ -274,8 +294,21 @@ export function useTreeNodeMenuBuilder(
       });
     }
 
-    // A MongoDB collection has its own export and import wizards: formats and duplicate handling that fit documents.
-    if (isMongoDriver(currentConnection?.type) && node.type === 'table' && currentConnection) {
+    // One index (not an alias or data stream, which stand for several) can be refreshed, closed, copied and deleted.
+    const index =
+      isElasticDriver(currentConnection?.type) && node.type === 'table' && node.metadata?.docs !== undefined;
+    const indexActions = index && can(PERM.dataCli) ? elasticActions(node.id, node.metadata?.status === 'close') : [];
+    if (indexActions.length > 0) {
+      view.push({
+        name: locales.es_index_actions,
+        children: indexActions
+          .filter((action) => !action.danger)
+          .map((action) => ({ name: action.label, action: action.run, closeAfterAction: true }))
+      });
+    }
+
+    // A collection or index has its own export and import wizards: formats and duplicate handling that fit documents.
+    if (isDocumentDriver(currentConnection?.type) && node.type === 'table' && currentConnection) {
       if (perms.export) {
         data.push({
           name: locales.tree_mongo_export,
@@ -342,7 +375,7 @@ export function useTreeNodeMenuBuilder(
       });
     }
 
-    const nosqlAi = isMongoDriver(currentConnection?.type) || isRedisDriver(currentConnection?.type);
+    const nosqlAi = isDocumentDriver(currentConnection?.type) || isRedisDriver(currentConnection?.type);
     const ai: MenuType[] =
       node.type !== 'table'
         ? []
@@ -355,7 +388,12 @@ export function useTreeNodeMenuBuilder(
       ...actions.filter(isUtility).map((a) => run(node, a))
     ];
 
-    const danger: MenuType[] = actions.filter(isDrop).map((a) => ({ ...run(node, a), destructive: true }));
+    const danger: MenuType[] = [
+      ...actions.filter(isDrop).map((a) => ({ ...run(node, a), destructive: true })),
+      ...indexActions
+        .filter((action) => action.danger)
+        .map((action) => ({ name: action.label, action: action.run, destructive: true, closeAfterAction: true }))
+    ];
 
     return grouped(open, view, data, ai, utility, danger);
   };

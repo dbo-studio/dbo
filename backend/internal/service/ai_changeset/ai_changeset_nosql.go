@@ -13,7 +13,7 @@ import (
 	"github.com/samber/lo"
 )
 
-// On MongoDB and Redis a change is a statement: a "write" op holds it in SQL, and the statements that put things back
+// On NoSQL engines a change is a statement: a "write" op holds it in SQL, and the statements that put things back
 // are "undo" ops. Everything else (review, edit, tiers, audit) is shared with the SQL flow.
 
 // undoSeparator joins the several statements that undo one write into the single UndoSQL column.
@@ -22,7 +22,22 @@ const undoSeparator = "\n-- next --\n"
 // nosqlStructure matches the statements that change a collection's structure rather than its documents.
 var nosqlStructure = regexp.MustCompile(`\.(createIndex|dropIndex|dropIndexes|createCollection|drop|renameCollection)\(|\bdb\.createCollection\(`)
 
-func isNoSQLStructure(statement string) bool { return nosqlStructure.MatchString(statement) }
+// An Elasticsearch request writes documents when its API is one of these; every other write changes an index or the
+// cluster. Names that start with "_" or are percent-encoded are never read as an index, so they cannot hide another API.
+var (
+	elasticWrite     = regexp.MustCompile(`(?m)^\s*(?:POST|PUT|DELETE|PATCH)\s+(\S+)`)
+	elasticDocuments = regexp.MustCompile(`^/?(?:[^/?_%][^/?]*/)?(?:_doc|_create|_update|_bulk|_delete_by_query|_update_by_query|_reindex)(?:[/?]|$)`)
+)
+
+func isNoSQLStructure(statement string) bool {
+	for _, m := range elasticWrite.FindAllStringSubmatch(statement, -1) {
+		if !elasticDocuments.MatchString(m[1]) {
+			return true
+		}
+	}
+
+	return nosqlStructure.MatchString(statement)
+}
 
 func (s IAiChangesetServiceImpl) isNoSQL(ctx context.Context, connectionID uint) bool {
 	conn, err := s.connectionRepo.Find(ctx, int32(connectionID))

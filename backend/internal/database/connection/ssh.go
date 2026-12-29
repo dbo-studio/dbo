@@ -410,6 +410,10 @@ func defaultDBPort(connectionType string) string {
 		return "27017"
 	}
 
+	if databaseContract.IsElastic(connectionType) {
+		return "9200"
+	}
+
 	if databaseContract.IsRedisFamily(connectionType) {
 		return "6379"
 	}

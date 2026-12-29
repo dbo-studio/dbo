@@ -74,6 +74,8 @@ type (
 		Input        string `json:"input"`
 		Confirmed    bool   `json:"confirmed"`
 		Database     string `json:"database,omitempty"`
+		// History keeps the input in the user's query history; set for what was typed, not for what a page sends.
+		History bool `json:"history,omitempty"`
 	}
 
 	NoSQLPubSubRequest struct {
@@ -383,3 +385,16 @@ type (
 		Mode         string `json:"mode,omitempty"`
 	}
 )
+
+// NoSQLCloseCursorRequest frees the server side of a browse cursor nobody will read further.
+type NoSQLCloseCursorRequest struct {
+	ConnectionID int32  `json:"connectionId"`
+	Cursor       string `json:"cursor"`
+}
+
+func (r NoSQLCloseCursorRequest) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.ConnectionID, validation.Required),
+		validation.Field(&r.Cursor, validation.Required),
+	)
+}

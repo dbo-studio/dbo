@@ -9,6 +9,7 @@ import (
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
+	databaseElasticsearch "github.com/dbo-studio/dbo/internal/database/elasticsearch"
 	databaseGeneric "github.com/dbo-studio/dbo/internal/database/generic"
 	databaseMongo "github.com/dbo-studio/dbo/internal/database/mongo"
 	_ "github.com/dbo-studio/dbo/internal/database/mssql" // registers the SQL Server driver
@@ -49,6 +50,7 @@ var (
 	fixtureOnce sync.Once
 	redisOnce   sync.Once
 	mongoOnce   sync.Once
+	elasticOnce sync.Once
 	fixtureRepo *databaseNoSQLFixture.Repository
 )
 
@@ -73,6 +75,10 @@ func NewNoSQLRepository(ctx context.Context, connection *model.Connection, cm *d
 		mongoOnce.Do(func() { databaseMongo.Register(cm) })
 
 		return databaseMongo.New(ctx, connection, cm)
+	case databaseContract.IsElastic(connection.ConnectionType):
+		elasticOnce.Do(func() { databaseElasticsearch.Register(cm) })
+
+		return databaseElasticsearch.New(ctx, connection, cm)
 	default:
 		return nil, fmt.Errorf("unsupported nosql type: %s", connection.ConnectionType)
 	}

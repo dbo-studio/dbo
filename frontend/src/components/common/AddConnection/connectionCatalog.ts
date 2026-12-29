@@ -30,5 +30,10 @@ export const CATALOG_GROUPS: CatalogGroup[] = [
     id: 'nosql',
     label: locales.connection_group_nosql,
     types: ['mongodb', 'redis', 'valkey', 'keydb', 'dragonfly']
+  },
+  {
+    id: 'search',
+    label: locales.connection_group_search,
+    types: ['elasticsearch', 'opensearch']
   }
 ];

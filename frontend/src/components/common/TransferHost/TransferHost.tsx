@@ -1,5 +1,6 @@
 import { useTransferStore } from '@/store/transfer/transfer.store';
 import type { JSX } from 'react';
+import ElasticIndexDialogs from '../ElasticIndex/ElasticIndexDialogs';
 import { ExportModal } from '../ExportModal/ExportModal';
 import { ImportModal } from '../ImportModal/ImportModal';
 import MongoExportDialog from '../MongoTransfer/MongoExportDialog';
@@ -28,6 +29,7 @@ export default function TransferHost(): JSX.Element {
         scope={importRequest?.scope}
         onClose={close}
       />
+      <ElasticIndexDialogs />
       {mongoExport && <MongoExportDialog {...mongoExport} onClose={close} />}
       {mongoImport && <MongoImportDialog {...mongoImport} onClose={close} />}
     </>

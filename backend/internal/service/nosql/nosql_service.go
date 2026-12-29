@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,6 +41,8 @@ var ErrToolNotSupported = errors.New("tool not supported by this connection")
 type INoSQLService interface {
 	Describe(ctx context.Context, req *dto.NoSQLContainerRequest) (*contract.ContainerSpec, error)
 	Browse(ctx context.Context, req *dto.NoSQLBrowseRequest) (*contract.BrowsePage, error)
+	// CloseCursor frees what an abandoned browse page still holds open on the server.
+	CloseCursor(ctx context.Context, connectionID int32, cursor string) error
 	Get(ctx context.Context, req *dto.NoSQLItemRequest) (*contract.Item, error)
 	Save(ctx context.Context, req *dto.NoSQLSaveRequest) error
 	Insert(ctx context.Context, req *dto.NoSQLInsertRequest) (string, error)
@@ -93,12 +96,13 @@ type Service struct {
 	unlockStore    *serviceSafemode.UnlockStore
 	jobManager     serviceJob.IJobManager
 	recycleRepo    repository.INoSQLRecycleRepo
+	historyRepo    repository.IHistoryRepo
 
 	mu   sync.Mutex
 	subs map[string]int
 }
 
-func NewService(cr repository.IConnectionRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache, jm serviceJob.IJobManager, rr repository.INoSQLRecycleRepo) *Service {
+func NewService(cr repository.IConnectionRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache, jm serviceJob.IJobManager, rr repository.INoSQLRecycleRepo, hr repository.IHistoryRepo) *Service {
 	// Expired recycle entries also go on a timer, not only when someone lists or deletes.
 	go func() {
 		for range time.Tick(time.Hour) {
@@ -112,6 +116,7 @@ func NewService(cr repository.IConnectionRepo, cm *databaseConnection.Connection
 		unlockStore:    serviceSafemode.NewUnlockStore(appCache),
 		jobManager:     jm,
 		recycleRepo:    rr,
+		historyRepo:    hr,
 		subs:           map[string]int{},
 	}
 }
@@ -171,7 +176,7 @@ func (s *Service) guard(ctx context.Context, repo contract.NoSQLRepository, conn
 func (s *Service) require(ctx context.Context, repo contract.NoSQLRepository, containerID string, caps ...contract.Capability) error {
 	spec, err := repo.Describe(ctx, containerID)
 	if err != nil {
-		return apperror.InternalServerError(err)
+		return driverErr(err)
 	}
 
 	for _, c := range caps {
@@ -191,7 +196,7 @@ func (s *Service) Describe(ctx context.Context, req *dto.NoSQLContainerRequest) 
 
 	spec, err := repo.Describe(ctx, req.ContainerID)
 	if err != nil {
-		return nil, apperror.InternalServerError(err)
+		return nil, driverErr(err)
 	}
 
 	return spec, nil
@@ -215,6 +220,24 @@ func (s *Service) Browse(ctx context.Context, req *dto.NoSQLBrowseRequest) (*con
 	}
 
 	return page, nil
+}
+
+func (s *Service) CloseCursor(ctx context.Context, connectionID int32, cursor string) error {
+	repo, _, err := s.open(ctx, connectionID)
+	if err != nil {
+		return err
+	}
+
+	closer, ok := repo.(contract.CursorCloser)
+	if !ok {
+		return nil
+	}
+
+	if err := closer.CloseCursor(ctx, cursor); err != nil {
+		return driverErr(err)
+	}
+
+	return nil
 }
 
 func (s *Service) Get(ctx context.Context, req *dto.NoSQLItemRequest) (*contract.Item, error) {
@@ -340,7 +363,7 @@ func (s *Service) BulkDeletePreview(ctx context.Context, req *dto.NoSQLBulkDelet
 
 	n, capped, err := deleter.CountMatching(ctx, req.ContainerID, req.Pattern, maxBulkPreview)
 	if err != nil {
-		return nil, apperror.InternalServerError(err)
+		return nil, driverErr(err)
 	}
 
 	return &dto.NoSQLBulkDeletePreview{Count: n, Capped: capped}, nil
@@ -422,6 +445,13 @@ func (s *Service) RunCommand(ctx context.Context, req *dto.NoSQLCommandRequest) 
 	if err != nil {
 		// A rejected command is a user error, not a server fault.
 		return nil, apperror.BadRequest(err)
+	}
+
+	// A request to a security API can carry a password or key in its body, so it is not remembered.
+	if req.History && !strings.Contains(req.Input, "_security") {
+		if err := s.historyRepo.Create(ctx, uint(req.ConnectionID), req.Input, "", false); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
 	}
 
 	return res, nil

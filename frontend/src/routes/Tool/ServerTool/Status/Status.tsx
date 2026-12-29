@@ -3,9 +3,9 @@ import locales from '@/locales';
 import { Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import type { JSX } from 'react';
-import Facts from '../Facts/Facts';
+import Facts from '@/components/common/ServerPanel/Facts';
 import { formatServerUptime } from '@/core/utils/serverStatus';
-import type { ServerToolProps } from '../serverToolShared';
+import type { ServerToolProps } from '@/components/common/ServerPanel/serverPanelShared';
 
 export default function Status({ connectionId }: ServerToolProps): JSX.Element {
   const { data, isError } = useQuery({

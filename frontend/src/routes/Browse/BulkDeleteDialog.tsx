@@ -1,9 +1,20 @@
 import api from '@/api';
-import { isMongoDriver } from '@/core/db/connectionAliases';
+import { isDocumentDriver, isElasticDriver } from '@/core/db/connectionAliases';
+import { elasticDocId } from '@/core/db/elasticQuery';
 import { useCurrentConnection } from '@/hooks';
 import locales from '@/locales';
 import { useJobResultModalStore } from '@/store/jobResultModal/jobResultModal.store';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  TextField,
+  Typography
+} from '@mui/material';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { useState } from 'react';
@@ -45,7 +56,17 @@ export default function BulkDeleteDialog({
     onError: () => toast.error(locales.action_failed)
   });
 
-  const docs = isMongoDriver(connection?.type);
+  const docs = isDocumentDriver(connection?.type);
+  const elastic = isElasticDriver(connection?.type);
+  const sample = useQuery({
+    queryKey: ['nosql', 'bulk-sample', connectionId, containerId, pattern],
+    queryFn: async () => {
+      const page = await api.nosql.browse({ connectionId, containerId, filter: pattern, limit: 5 });
+      if (page.nextCursor) void api.nosql.closeCursor(connectionId, containerId, page.nextCursor);
+      return page.items;
+    },
+    enabled: elastic
+  });
   const count = preview.data?.count ?? 0;
   const name = connection?.name ?? '';
   const countText = preview.isPending
@@ -73,6 +94,18 @@ export default function BulkDeleteDialog({
         <Alert severity={count > 0 ? 'warning' : 'info'} data-testid='bulk-delete-count'>
           {countText}
         </Alert>
+        {(sample.data?.length ?? 0) > 0 && (
+          <Box data-testid='bulk-delete-sample'>
+            <Typography variant='caption' color='text.secondary'>
+              {locales.es_delete_sample}
+            </Typography>
+            {sample.data?.map((item) => (
+              <Typography key={item.id} variant='caption' component='div' noWrap sx={{ fontFamily: 'monospace' }}>
+                {typeof item.value === 'string' ? item.value : elasticDocId(item.id)}
+              </Typography>
+            ))}
+          </Box>
+        )}
         <Typography variant='body2' color='text.secondary'>
           {docs ? locales.nosql_bulk_delete_hint_docs : locales.nosql_bulk_delete_hint}
         </Typography>

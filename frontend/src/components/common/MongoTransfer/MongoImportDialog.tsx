@@ -7,6 +7,7 @@ import { JobProgressModal } from '@/components/common/JobProgressModal/JobProgre
 import ImportButton from '@/components/common/ImportModal/ImportButton/ImportButton';
 import { ImportModalBodyStyled, ImportModalContainerStyled } from '@/components/common/ImportModal/ImportModal.styled';
 import { withSafeModeRetry } from '@/core/utils/safeModeGate';
+import { containerName } from '@/core/db/containerName';
 import locales from '@/locales';
 import { Box, Button, Typography } from '@mui/material';
 import { type JSX, useState } from 'react';
@@ -45,7 +46,7 @@ export default function MongoImportDialog({ connectionId, containerId, onClose }
   const [mode, setMode] = useState<Mode>('stop');
   const [busy, setBusy] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
-  const collection = containerId.split('/').slice(1).join('/');
+  const collection = containerName(containerId);
 
   const run = async (): Promise<void> => {
     if (!file) return;

@@ -11,7 +11,7 @@ import { SQL_KEYWORDS } from '@/components/base/SqlEditor/helpers/constants';
 import { getSqlFunctions } from '@/components/base/SqlEditor/helpers/sqlParser';
 import { cyan, dim, green, magenta, yellow } from './format';
 
-export type TerminalLanguage = 'sql' | 'mongo' | 'redis';
+export type TerminalLanguage = 'sql' | 'mongo' | 'redis' | 'elastic';
 
 /** What completion knows about the connection. */
 export type TerminalSchema = Partial<AutoCompleteType> & {
@@ -30,6 +30,9 @@ const REDIS_COMMANDS =
   'APPEND BITCOUNT COPY DBSIZE DECR DECRBY DEL DUMP ECHO EXISTS EXPIRE EXPIREAT FLUSHALL FLUSHDB GEOADD GEODIST GEOPOS GEOSEARCH GET GETBIT GETDEL GETRANGE GETSET HDEL HEXISTS HGET HGETALL HINCRBY HKEYS HLEN HMGET HSCAN HSET HSETNX HVALS INCR INCRBY INCRBYFLOAT INFO LINDEX LINSERT LLEN LPOP LPUSH LRANGE LREM LSET LTRIM MEMORY MGET MSET OBJECT PERSIST PEXPIRE PFADD PFCOUNT PING PTTL PUBLISH PUBSUB RANDOMKEY RENAME RPOP RPUSH SADD SCAN SCARD SDIFF SELECT SET SETBIT SETEX SETNX SINTER SISMEMBER SMEMBERS SMOVE SPOP SRANDMEMBER SREM SSCAN STRLEN SUNION TIME TTL TYPE UNLINK XADD XDEL XINFO XLEN XRANGE XREVRANGE XTRIM ZADD ZCARD ZCOUNT ZINCRBY ZRANGE ZRANGEBYSCORE ZRANK ZREM ZREVRANGE ZSCAN ZSCORE'.split(
     ' '
   );
+
+const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD'];
+const ELASTIC_APIS = '_search _count _mapping _settings _alias _stats _refresh _cat/indices _cat/shards _cat/nodes _cat/aliases _cluster/health _cluster/settings _tasks'.split(' '); // prettier-ignore
 
 const SQL_WORDS = [...new Set([...SQL_KEYWORDS.flatMap((k) => k.split(' ')), 'EXPLAIN', 'WITH', 'RETURNING', 'DESC', 'ASC', 'BEGIN', 'COMMIT', 'ROLLBACK', 'TRUNCATE', 'PRIMARY', 'KEY', 'DEFAULT', 'REFERENCES', 'USING'])]; // prettier-ignore
 const SQL_FUNCTION_NAMES = getSqlFunctions().map((f) => f.label);
@@ -51,6 +54,9 @@ export function highlight(line: string, language: TerminalLanguage): string {
     if (!word) return token;
     if (language === 'redis') {
       return !line.slice(0, offset).trim() && REDIS_HIGHLIGHT.has(token.toUpperCase()) ? cyan(token) : token;
+    }
+    if (language === 'elastic') {
+      return !line.slice(0, offset).trim() && HTTP_METHODS.includes(token) ? cyan(token) : token;
     }
     if (language === 'sql') return SQL_HIGHLIGHT.has(token.toUpperCase()) ? cyan(token) : token;
     const isMethod = line[offset - 1] === '.' && line[offset + token.length] === '(';
@@ -125,7 +131,10 @@ export function complete(
   if (inString(before)) return { word, options: [] };
 
   let options: string[];
-  if (language === 'mongo') options = mongoOptions(before, schema);
+  if (language === 'elastic') {
+    if (!before.trim()) options = [...HTTP_METHODS, ...BUILTINS];
+    else options = before.endsWith('/') ? [...(schema.tables ?? []), ...ELASTIC_APIS] : [];
+  } else if (language === 'mongo') options = mongoOptions(before, schema);
   else if (language === 'sql') options = sqlOptions(before, word, pending + line, schema);
   else if (before.trim()) options = [];
   else options = [...(word && word === word.toLowerCase() ? REDIS_COMMANDS.map((c) => c.toLowerCase()) : REDIS_COMMANDS), ...BUILTINS]; // prettier-ignore

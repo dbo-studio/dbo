@@ -1,4 +1,9 @@
-import type { MysqlOptionsType, PostgresqlOptionsType, SQLiteOptionsType } from '@/api/connection/types';
+import type {
+  ElasticOptionsType,
+  MysqlOptionsType,
+  PostgresqlOptionsType,
+  SQLiteOptionsType
+} from '@/api/connection/types';
 import type { ConnectionEngine } from '@/core/db/connectionAliases';
 
 export type ConnectionSafeMode = 'silent' | 'alert' | 'alert_write' | 'safe' | 'safe_write';
@@ -10,7 +15,7 @@ export type AgentTier = 'read_only' | 'data_write' | 'schema_change';
 
 export type ConnectionAccess = 'owner' | 'viewer' | 'editor';
 
-export type ConnectionOptionsType = PostgresqlOptionsType | MysqlOptionsType | SQLiteOptionsType;
+export type ConnectionOptionsType = PostgresqlOptionsType | MysqlOptionsType | SQLiteOptionsType | ElasticOptionsType;
 
 export interface ConnectionType {
   id: number;

@@ -31,6 +31,16 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `clickhouse/storage.spec.ts`
 - `clickhouse/tree-search-index.spec.ts`
 
+## elasticsearch
+- `elasticsearch/admin.spec.ts`
+- `elasticsearch/ai.spec.ts`
+- `elasticsearch/aws.spec.ts`
+- `elasticsearch/browse.spec.ts`
+- `elasticsearch/cluster.spec.ts`
+- `elasticsearch/connection.spec.ts`
+- `elasticsearch/console.spec.ts`
+- `elasticsearch/driver.spec.ts`
+
 ## mongo
 - `mongo/aggregate.spec.ts`
 - `mongo/ai-agent.spec.ts`

@@ -15,7 +15,7 @@ import (
 // maxReportRows bounds a NoSQL report like a SQL one: the chart and table never get more than this.
 const maxReportRows = 100
 
-// NoSQLQuerySpec is what a report on a MongoDB or Redis connection stores in its query text: one aggregation
+// NoSQLQuerySpec is what a report on a NoSQL connection stores in its query text: one aggregation
 // pipeline on a collection, or one read-only command. Which of the two is told by the field that is set.
 type NoSQLQuerySpec struct {
 	Container string          `json:"container,omitempty"`
@@ -61,7 +61,7 @@ func (s *NoSQLQuerySpec) validate() error {
 func ParseNoSQLQuerySpec(text string) (*NoSQLQuerySpec, error) {
 	var spec NoSQLQuerySpec
 	if err := json.Unmarshal([]byte(text), &spec); err != nil {
-		return nil, fmt.Errorf("a MongoDB or Redis report is a JSON object with a pipeline and container, or a command")
+		return nil, fmt.Errorf("a report on this connection is a JSON object with a pipeline and container, or a command")
 	}
 
 	if err := spec.validate(); err != nil {
@@ -161,6 +161,12 @@ func (r *Registry) RunNoSQLQuery(ctx context.Context, connectionID int32, text s
 		}
 
 		output = res.Output
+
+		if t, ok := repo.(databaseContract.CommandTabulator); ok {
+			if output, err = t.CommandRows(res.Output); err != nil {
+				return "", err
+			}
+		}
 	}
 
 	columns, rows := tabulate(output)

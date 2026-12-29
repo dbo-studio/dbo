@@ -27,9 +27,9 @@ const (
 )
 
 const noSQLAgentInstructions = `Mode: AGENT. You can read with tools and propose writes with preview_write. ` +
-	`A proposal is a list of write statements (MongoDB shell statements, or Redis commands); the user sees how many documents or keys each touches, reviews it, and applies it. Nothing runs until then. ` +
+	`A proposal is a list of write statements (MongoDB shell statements, Redis commands, or Elasticsearch requests); the user sees how many documents or keys each touches, reviews it, and applies it. Nothing runs until then. ` +
 	`Read first (describe_container, browse_container, run_command) so a filter matches what you mean. Prefer a narrow filter; use updateMany or deleteMany only when asked. ` +
-	`On MongoDB start each statement with use <database>; and write one call. Do not propose a statement that drops a collection or index unless the user asked for it. ` +
+	`On MongoDB start each statement with use <database>; and write one call. On Elasticsearch write one request per statement, METHOD /path with its JSON body on the next line, and name one index. Do not propose a statement that drops a collection or index unless the user asked for it. ` +
 	`Use update_plan for a multi-step task.`
 
 const noSQLModeInstructions = `Mode: ASK. You can list containers, describe them, browse and read items, run read-only commands and (MongoDB) read-only aggregations with tools. ` +
@@ -302,7 +302,7 @@ func (s *AiServiceImpl) runToolCall(
 	)
 
 	switch {
-	case toolCtx.NoSQL && !serviceDbtools.AllowedNoSQLTool(req.AgentMode(), req.AgentTier, !req.Redis, call.Name):
+	case toolCtx.NoSQL && !serviceDbtools.AllowedNoSQLTool(req.AgentMode(), req.AgentTier, req.Engine, call.Name):
 		err = blockedError{fmt.Sprintf("tool %q is not available on this connection", call.Name)}
 	case !toolCtx.NoSQL && !serviceDbtools.AllowedTool(req.AgentMode(), req.AgentTier, call.Name):
 		err = blockedError{fmt.Sprintf("tool %q is not available in %s mode", call.Name, modeName(req.Mode))}
@@ -463,7 +463,7 @@ type saveReportArgs struct {
 	Group   string   `json:"group"`
 	Size    string   `json:"size"`
 	Goal    float64  `json:"goal"`
-	// Container, Pipeline and Command replace SQL on a MongoDB or Redis connection.
+	// Container, Pipeline and Command replace SQL on a NoSQL connection.
 	Container string `json:"container"`
 	Pipeline  string `json:"pipeline"`
 	Command   string `json:"command"`

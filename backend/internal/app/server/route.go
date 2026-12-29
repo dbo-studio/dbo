@@ -71,6 +71,7 @@ func (r *Server) routing() {
 	nosql := api.Group("nosql")
 	nosql.Get("/describe", r.handlers.NoSQL.Describe)
 	nosql.Get("/browse", r.handlers.NoSQL.Browse)
+	nosql.Post("/browse/close", r.handlers.NoSQL.CloseCursor)
 	nosql.Get("/item", r.handlers.NoSQL.Get)
 	nosql.Put("/item", clearBody, r.handlers.NoSQL.Save)
 	nosql.Post("/item", clearBody, r.handlers.NoSQL.Insert)

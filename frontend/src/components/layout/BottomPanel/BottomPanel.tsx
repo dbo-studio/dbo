@@ -7,7 +7,8 @@ import DbTerminal from '@/components/common/DbTerminal/DbTerminal';
 import Histories from '@/components/common/Histories/Histories';
 import { canUseCli } from '@/core/auth/permissions';
 import { closeBottomPanel } from '@/core/bottomPanel';
-import { isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
+import type { TerminalLanguage } from '@/components/common/DbTerminal/language';
+import { isElasticDriver, isMongoDriver, isRedisDriver } from '@/core/db/connectionAliases';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import locales from '@/locales';
 import { useAuthStore } from '@/store/authStore/auth.store';
@@ -19,6 +20,12 @@ import { type JSX, useRef, useState } from 'react';
 const MIN_HEIGHT = 120;
 
 /** Terminal and query history under the editor tabs, like the VS Code panel. */
+function terminalLanguage(type: string): TerminalLanguage {
+  if (isMongoDriver(type)) return 'mongo';
+  if (isRedisDriver(type)) return 'redis';
+  return isElasticDriver(type) ? 'elastic' : 'sql';
+}
+
 export default function BottomPanel(): JSX.Element | null {
   const panel = useSettingStore((s) => s.ui.bottomPanel);
   const updateUI = useSettingStore((s) => s.updateUI);
@@ -151,7 +158,7 @@ export default function BottomPanel(): JSX.Element | null {
               <DbTerminal
                 key={`${connection.id}:${clearKey}`}
                 connectionId={connection.id}
-                language={isMongoDriver(connection.type) ? 'mongo' : isRedisDriver(connection.type) ? 'redis' : 'sql'}
+                language={terminalLanguage(connection.type)}
                 label={connection.name}
               />
             ) : (

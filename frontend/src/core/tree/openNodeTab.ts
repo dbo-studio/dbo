@@ -30,7 +30,7 @@ export function openNodeTab(node: TreeNodeType): void {
         // A collection's sub-pages: Documents is its browse tab, the rest are tabs of their own.
         const collection = containerId.slice(containerId.indexOf('/') + 1);
         if (panel === 'documents') tabs.addBrowseTab(collection, containerId);
-        else tabs.addCollectionTab(containerId, panel, `${node.name} · ${collection}`);
+        else tabs.addCollectionTab(containerId, panel, `${node.action.title} · ${collection}`);
       } else {
         tabs.addBrowseTab(node.name, node.id);
       }

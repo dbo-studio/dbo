@@ -51,8 +51,8 @@ func (s IConnectionServiceImpl) Create(ctx context.Context, req *dto.CreateConne
 		return apperror.InternalServerError(err)
 	}
 
-	// Redis and MongoDB are commonly passwordless; an empty stored secret keeps hydration from asking for one.
-	if password != "" || databaseContract.IsRedisFamily(req.Type) || databaseContract.IsMongo(req.Type) {
+	// Redis, MongoDB and Elasticsearch are commonly passwordless; an empty stored secret keeps hydration from asking for one.
+	if password != "" || databaseContract.IsRedisFamily(req.Type) || databaseContract.IsMongo(req.Type) || databaseContract.IsElastic(req.Type) {
 		ownerID := helper.CtxOwnerID(ctx)
 
 		// An empty Redis password is no secret: keep it so a restart or timeout never asks for one.
@@ -97,6 +97,8 @@ func (s IConnectionServiceImpl) createConnectionDto(req *dto.CreateConnectionReq
 		options, err = databaseConnection.CreateRedisConnection(req.Options)
 	case databaseContract.IsMongo(req.Type):
 		options, err = databaseConnection.CreateMongoConnection(req.Options)
+	case databaseContract.IsElastic(req.Type):
+		options, err = databaseConnection.CreateElasticConnection(req.Options)
 	}
 
 	if err != nil {

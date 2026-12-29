@@ -154,3 +154,58 @@ export const REDIS_SNIPPETS: SqlSnippetGroup[] = [
     ]
   }
 ];
+
+// Console requests for Elasticsearch and OpenSearch; replace `my-index` and the field names before running.
+export const ELASTIC_SNIPPETS: SqlSnippetGroup[] = [
+  {
+    group: 'Search',
+    items: [
+      { title: 'Match all', sql: 'POST /my-index/_search\n{ "query": { "match_all": {} }, "size": 10 }' },
+      { title: 'Full-text match', sql: 'POST /my-index/_search\n{ "query": { "match": { "title": "text" } } }' },
+      { title: 'Exact value', sql: 'POST /my-index/_search\n{ "query": { "term": { "status": "active" } } }' },
+      {
+        title: 'Range of dates',
+        sql: 'POST /my-index/_search\n{ "query": { "range": { "created_at": { "gte": "now-7d/d" } } } }'
+      },
+      {
+        title: 'Bool with filter',
+        sql: 'POST /my-index/_search\n{\n  "query": {\n    "bool": {\n      "must": [{ "match": { "title": "text" } }],\n      "filter": [{ "term": { "status": "active" } }]\n    }\n  }\n}'
+      },
+      { title: 'Count', sql: 'GET /my-index/_count' }
+    ]
+  },
+  {
+    group: 'Aggregate',
+    items: [
+      {
+        title: 'Top values',
+        sql: 'POST /my-index/_search\n{ "size": 0, "aggs": { "top": { "terms": { "field": "status", "size": 10 } } } }'
+      },
+      {
+        title: 'Per day',
+        sql: 'POST /my-index/_search\n{\n  "size": 0,\n  "aggs": { "per_day": { "date_histogram": { "field": "created_at", "calendar_interval": "day" } } }\n}'
+      }
+    ]
+  },
+  {
+    group: 'Index',
+    items: [
+      {
+        title: 'Create index',
+        sql: 'PUT /my-index\n{ "mappings": { "properties": { "title": { "type": "text" } } } }'
+      },
+      { title: 'Show mapping', sql: 'GET /my-index/_mapping' },
+      { title: 'Show settings', sql: 'GET /my-index/_settings' },
+      { title: 'Refresh', sql: 'POST /my-index/_refresh' }
+    ]
+  },
+  {
+    group: 'Cluster',
+    items: [
+      { title: 'Health', sql: 'GET /_cluster/health' },
+      { title: 'Indices', sql: 'GET /_cat/indices' },
+      { title: 'Shards', sql: 'GET /_cat/shards' },
+      { title: 'Why a shard is unassigned', sql: 'GET /_cluster/allocation/explain' }
+    ]
+  }
+];

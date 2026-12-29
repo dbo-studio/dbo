@@ -99,34 +99,34 @@ func (ns *NativeServer) registerTools() {
 	ns.registerNoSQLTools()
 }
 
-// registerNoSQLTools exposes the read-only MongoDB and Redis tools. They run through the same Registry (and so the
+// registerNoSQLTools exposes the read-only NoSQL tools. They run through the same Registry (and so the
 // same driver read checks) as the in-app assistant.
 func (ns *NativeServer) registerNoSQLTools() {
 	type containerArgs struct {
-		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB or Redis connection."`
-		Container    string   `json:"container" jsonschema:"Container id from list_containers (MongoDB: database/collection, Redis: db0)."`
+		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB, Redis or Elasticsearch connection."`
+		Container    string   `json:"container" jsonschema:"Container id from list_containers (MongoDB: database/collection, Redis: db0, Elasticsearch: an index, alias or data stream)."`
 	}
 
 	type listArgs struct {
-		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB or Redis connection."`
+		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB, Redis or Elasticsearch connection."`
 	}
 
 	type browseArgs struct {
-		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB or Redis connection."`
+		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB, Redis or Elasticsearch connection."`
 		Container    string   `json:"container" jsonschema:"Container id from list_containers."`
-		Filter       string   `json:"filter,omitempty" jsonschema:"MongoDB JSON query or Redis key pattern. Empty lists everything."`
+		Filter       string   `json:"filter,omitempty" jsonschema:"MongoDB JSON query, Redis key pattern, or Elasticsearch Lucene or JSON query. Empty lists everything."`
 		Limit        int      `json:"limit,omitempty" jsonschema:"Items to return, at most 20."`
 	}
 
 	type itemArgs struct {
-		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB or Redis connection."`
+		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB, Redis or Elasticsearch connection."`
 		Container    string   `json:"container" jsonschema:"Container id from list_containers."`
 		Item         string   `json:"item" jsonschema:"Document _id or Redis key name."`
 	}
 
 	type commandArgs struct {
-		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB or Redis connection."`
-		Command      string   `json:"command" jsonschema:"One read-only MongoDB shell statement or Redis command. Writes are refused."`
+		ConnectionID *float64 `json:"connection_id,omitempty" jsonschema:"Optional DBO connection ID of a MongoDB, Redis or Elasticsearch connection."`
+		Command      string   `json:"command" jsonschema:"One read-only MongoDB shell statement, Redis command, or Elasticsearch request such as GET /orders/_mapping (a JSON body goes on the next line). Writes are refused."`
 	}
 
 	type aggregateArgs struct {
@@ -135,23 +135,23 @@ func (ns *NativeServer) registerNoSQLTools() {
 		Pipeline     string   `json:"pipeline" jsonschema:"JSON array of aggregation stages. $out and $merge are refused."`
 	}
 
-	registerTool(ns, serviceDbtools.ToolListContainers, "List the collections (MongoDB) or databases (Redis) of a connection.", listArgs{}, func(ctx context.Context, in listArgs) (string, error) {
+	registerTool(ns, serviceDbtools.ToolListContainers, "List the collections (MongoDB), databases (Redis) or indices, aliases and data streams (Elasticsearch) of a connection.", listArgs{}, func(ctx context.Context, in listArgs) (string, error) {
 		return ns.runTool(ctx, in.ConnectionID, nil, serviceDbtools.ToolListContainers, map[string]any{})
 	})
 
-	registerTool(ns, serviceDbtools.ToolDescribeContainer, "Describe a collection or Redis database: fields, size and indexes.", containerArgs{}, func(ctx context.Context, in containerArgs) (string, error) {
+	registerTool(ns, serviceDbtools.ToolDescribeContainer, "Describe a collection, Redis database or Elasticsearch index: fields, size and indexes.", containerArgs{}, func(ctx context.Context, in containerArgs) (string, error) {
 		return ns.runTool(ctx, in.ConnectionID, nil, serviceDbtools.ToolDescribeContainer, map[string]any{"container": in.Container})
 	})
 
-	registerTool(ns, serviceDbtools.ToolBrowseContainer, "List up to 20 documents (MongoDB) or key names (Redis) of a container, optionally filtered.", browseArgs{}, func(ctx context.Context, in browseArgs) (string, error) {
+	registerTool(ns, serviceDbtools.ToolBrowseContainer, "List up to 20 documents (MongoDB, Elasticsearch) or key names (Redis) of a container, optionally filtered.", browseArgs{}, func(ctx context.Context, in browseArgs) (string, error) {
 		return ns.runTool(ctx, in.ConnectionID, nil, serviceDbtools.ToolBrowseContainer, map[string]any{"container": in.Container, "filter": in.Filter, "limit": float64(in.Limit)})
 	})
 
-	registerTool(ns, serviceDbtools.ToolGetItem, "Read one MongoDB document by _id or one Redis key's value.", itemArgs{}, func(ctx context.Context, in itemArgs) (string, error) {
+	registerTool(ns, serviceDbtools.ToolGetItem, "Read one MongoDB or Elasticsearch document by _id, or one Redis key's value.", itemArgs{}, func(ctx context.Context, in itemArgs) (string, error) {
 		return ns.runTool(ctx, in.ConnectionID, nil, serviceDbtools.ToolGetItem, map[string]any{"container": in.Container, "item": in.Item})
 	})
 
-	registerTool(ns, serviceDbtools.ToolRunCommand, "Run one read-only MongoDB shell statement or Redis command.", commandArgs{}, func(ctx context.Context, in commandArgs) (string, error) {
+	registerTool(ns, serviceDbtools.ToolRunCommand, "Run one read-only MongoDB shell statement, Redis command or Elasticsearch request.", commandArgs{}, func(ctx context.Context, in commandArgs) (string, error) {
 		return ns.runTool(ctx, in.ConnectionID, nil, serviceDbtools.ToolRunCommand, map[string]any{"command": in.Command})
 	})
 

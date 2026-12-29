@@ -2,6 +2,7 @@ import { variables } from '@/core/theme/variables';
 import type { NoSQLItem } from '@/api/nosql/types';
 import locales from '@/locales';
 import { Box, Tooltip, Typography } from '@mui/material';
+import { elasticDocId } from '@/core/db/elasticQuery';
 import TypeBadge from './KeyList/TypeBadge/TypeBadge';
 import type { JSX, MouseEvent } from 'react';
 import type { KeyRow } from './keyTree';
@@ -43,7 +44,12 @@ export default function KeyList({
         const type = typeof row.item?.meta?.type === 'string' ? row.item.meta.type : '';
 
         return (
-          <Tooltip key={row.key} title={row.item?.id ?? row.folder ?? ''} enterDelay={700} placement='right'>
+          <Tooltip
+            key={row.key}
+            title={elasticDocId(row.item?.id ?? row.folder ?? '')}
+            enterDelay={700}
+            placement='right'
+          >
             <Box
               role='button'
               tabIndex={0}

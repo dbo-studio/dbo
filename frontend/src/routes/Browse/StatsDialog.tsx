@@ -17,10 +17,10 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { JSX } from 'react';
 
-type Props = { connectionId: number; containerId: string; onClose: () => void };
+type Props = { title: string; connectionId: number; containerId: string; onClose: () => void };
 
 /** Size and indexes of one collection. */
-export default function StatsDialog({ connectionId, containerId, onClose }: Props): JSX.Element {
+export default function StatsDialog({ title, connectionId, containerId, onClose }: Props): JSX.Element {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['nosql', 'stats', connectionId, containerId],
     queryFn: () => api.nosql.containerStats(connectionId, containerId)
@@ -37,7 +37,7 @@ export default function StatsDialog({ connectionId, containerId, onClose }: Prop
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth='sm' data-testid='stats-dialog'>
-      <DialogTitle>{`${locales.nosql_stats_title}: ${containerId}`}</DialogTitle>
+      <DialogTitle>{`${title}: ${containerId}`}</DialogTitle>
       <DialogContent>
         {isLoading && <Typography color='text.secondary'>{locales.loading}</Typography>}
         {isError && <Typography color='error'>{locales.action_failed}</Typography>}
@@ -55,27 +55,31 @@ export default function StatsDialog({ connectionId, containerId, onClose }: Prop
                 ))}
               </TableBody>
             </Table>
-            <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
-              {locales.nosql_stats_indexes}
-            </Typography>
-            <Table size='small'>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{locales.name}</TableCell>
-                  <TableCell>{locales.nosql_stats_keys}</TableCell>
-                  <TableCell>{locales.nosql_stats_unique}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {data.indexes.map((i) => (
-                  <TableRow key={i.name} data-testid='stats-index'>
-                    <TableCell>{i.name}</TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace' }}>{i.keys}</TableCell>
-                    <TableCell>{i.unique ? locales.yes : ''}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            {data.indexes.length > 0 && (
+              <>
+                <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
+                  {locales.nosql_stats_indexes}
+                </Typography>
+                <Table size='small'>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{locales.name}</TableCell>
+                      <TableCell>{locales.nosql_stats_keys}</TableCell>
+                      <TableCell>{locales.nosql_stats_unique}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.indexes.map((i) => (
+                      <TableRow key={i.name} data-testid='stats-index'>
+                        <TableCell>{i.name}</TableCell>
+                        <TableCell sx={{ fontFamily: 'monospace' }}>{i.keys}</TableCell>
+                        <TableCell>{i.unique ? locales.yes : ''}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </>
+            )}
           </>
         )}
       </DialogContent>
