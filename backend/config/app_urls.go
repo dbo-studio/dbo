@@ -23,6 +23,11 @@ func (a App) APIPublicURL() string {
 	return fmt.Sprintf("http://127.0.0.1:%s/api", a.ResolvedPort())
 }
 
+// AgentRunURL is where a local agent started by this server reaches its tools; it runs on the same computer.
+func (a App) AgentRunURL() string {
+	return fmt.Sprintf("http://127.0.0.1:%s/api/mcp/agent-run", a.ResolvedPort())
+}
+
 func (a App) MCPPublicURL() string {
 	if override := strings.TrimSuffix(a.MCPURLOverride, "/"); override != "" {
 		return override

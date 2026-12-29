@@ -18,9 +18,12 @@ func (p *BaseProvider) StreamChatWithTools(
 	messages := p.buildChatCompletionMessages(req)
 
 	params := openai.ChatCompletionNewParams{
-		Messages: messages,
-		Model:    req.Model,
+		Messages:      messages,
+		Model:         req.Model,
+		StreamOptions: openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)},
 	}
+	applyReasoningEffort(&params, req.Effort)
+
 	if len(req.Tools) > 0 {
 		params.Tools = req.Tools
 	}
@@ -30,7 +33,10 @@ func (p *BaseProvider) StreamChatWithTools(
 		return nil, nil, apperror.InternalServerError(stream.Err())
 	}
 
-	var contentBuilder strings.Builder
+	var (
+		contentBuilder strings.Builder
+		usage          TokenUsage
+	)
 
 	answeringStarted := false
 	accumulator := openai.ChatCompletionAccumulator{}
@@ -58,6 +64,10 @@ func (p *BaseProvider) StreamChatWithTools(
 		}
 
 		chunk := stream.Current()
+		if chunk.Usage.TotalTokens > 0 || chunk.Usage.PromptTokens > 0 || chunk.Usage.CompletionTokens > 0 {
+			usage = usageFromOpenAI(chunk.Usage)
+		}
+
 		if len(chunk.Choices) == 0 {
 			continue
 		}
@@ -128,12 +138,27 @@ func (p *BaseProvider) StreamChatWithTools(
 		}
 	}
 
+	if usage.TotalTokens == 0 && (len(req.Context) > 0 || contentBuilder.Len() > 0 || len(toolCalls) > 0) {
+		promptLen := len(req.Context)
+		for _, m := range req.Messages {
+			promptLen += len(m.Content)
+		}
+
+		outLen := contentBuilder.Len()
+		for _, tc := range toolCalls {
+			outLen += len(tc.Name) + len(tc.Arguments)
+		}
+
+		usage = estimateUsage(promptLen, outLen)
+	}
+
 	if len(toolCalls) > 0 {
 		return &ChatResponse{
 			Role:     model.AiChatMessageRoleAssistant,
 			Content:  "",
 			Type:     model.AiChatMessageTypeExplanation,
 			Language: model.AiChatMessageLanguageText,
+			Usage:    usage,
 		}, toolCalls, nil
 	}
 
@@ -150,10 +175,14 @@ func (p *BaseProvider) StreamChatWithTools(
 			Content:  "",
 			Type:     model.AiChatMessageTypeExplanation,
 			Language: model.AiChatMessageLanguageText,
+			Usage:    usage,
 		}, nil, nil
 	}
 
 	resp, err := p.convertToStructuredResponse(fullContent, model.AiChatMessageRoleAssistant)
+	if resp != nil {
+		resp.Usage = usage
+	}
 
 	return resp, nil, err
 }

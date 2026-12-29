@@ -16,7 +16,7 @@ function hasApiKey(provider: AiProviderType): boolean {
 }
 
 function providerGap(provider: AiProviderType): AiStatusReason {
-  if (!provider.url) {
+  if (!provider.url || provider.installed === false) {
     return 'missing_url';
   }
 
