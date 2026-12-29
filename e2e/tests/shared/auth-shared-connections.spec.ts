@@ -160,7 +160,7 @@ test.describe("Shared connections (local auth)", () => {
         const settings = new SettingsPage(page);
         await settings.open();
         await settings.navigateTo("Administration");
-        await settings.expectAdminSharesTable();
+        await settings.openAdminSharesTab();
         await expect(
           settings.adminShareRow(connectionName, memberEmail),
         ).toBeVisible();

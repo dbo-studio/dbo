@@ -1,6 +1,6 @@
 import { api } from '@/core/api';
-import type { PermissionDef, UserPermissions } from '@/api/auth/types';
-import type { AdminUserType } from './types';
+import type { PermissionDef } from '@/api/auth/types';
+import type { AdminUserType, AdminUserUpdate } from './types';
 
 export type { AdminUserType } from './types';
 
@@ -23,20 +23,10 @@ export const createUser = async (payload: {
   email: string;
   password: string;
   role: string;
-  permissions?: UserPermissions;
 }): Promise<AdminUserType> => {
   return (await api.post<{ data: AdminUserType }>(endpoint.create(), payload)).data.data;
 };
 
-export const updateUser = async (
-  id: string,
-  payload: {
-    role?: string;
-    permissions?: UserPermissions;
-    disabled?: boolean;
-    password?: string;
-    totpDisabled?: boolean;
-  }
-): Promise<AdminUserType> => {
+export const updateUser = async (id: string, payload: AdminUserUpdate): Promise<AdminUserType> => {
   return (await api.patch<{ data: AdminUserType }>(endpoint.update(id), payload)).data.data;
 };

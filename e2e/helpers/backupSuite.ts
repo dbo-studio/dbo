@@ -292,7 +292,7 @@ export function defineBackupTests(engine: DbEngine): void {
     if (engine !== "sqlite") {
       test(engine === "postgresql"
         ? "Postgres restore replaces existing rows and rolls back on error"
-        : "backup restores into a fresh database with matching rows", async ({
+        : "MySQL restore replaces existing rows", async ({
         page,
       }, testInfo) => {
         const suffix = uniqueTestSuffix(testInfo);
@@ -336,14 +336,16 @@ export function defineBackupTests(engine: DbEngine): void {
           let targetId: number | undefined;
 
           try {
+            const seed = await runBackup(page, sourceId, engine);
+            await rawQuery(page, sourceId, `UPDATE ${parent} SET name = 'updated' WHERE id = 2`);
             const artifact = await runBackup(page, sourceId, engine);
 
-            if (engine === "postgresql") {
-              await test.step("The restore drill can replay the clean backup", async () => {
+            if (engine === "postgresql" || engine === "mysql") {
+              await test.step("Restore drill overwrites an older copy", async () => {
                 const jobId = await startJob(
                   page,
                   `/api/backups/${artifact.id}/drill`,
-                  {},
+                  { seedArtifactId: seed.id },
                 );
                 const job = await waitForJob(page, jobId);
                 expect(job.status, job.error).toBe("completed");
@@ -390,33 +392,31 @@ export function defineBackupTests(engine: DbEngine): void {
             expect(created.ok(), await created.text()).toBeTruthy();
             targetId = await connectionIdByName(page, targetName);
 
-            if (engine === "postgresql") {
-              const restore = async (artifactId: number) => {
-                const jobId = await startJob(page, "/api/backups/restore", {
-                  connectionId: targetId,
-                  database: scratch,
-                  schema: "public",
-                  artifactId,
-                  confirmName: scratch,
-                });
-                return waitForJob(page, jobId);
-              };
-
-              await test.step("Change the existing data and restore the backup over it", async () => {
-                await rawQuery(page, targetId!, `INSERT INTO ${parent} VALUES (3, 'extra')`);
-                const job = await restore(artifact.id);
-                expect(job.status, job.error).toBe("completed");
-                const rows = await rawQuery(
-                  page,
-                  targetId!,
-                  `SELECT id, name FROM ${parent} ORDER BY id`,
-                );
-                expect(rows).toMatchObject([
-                  { id: 1, name: "one" },
-                  { id: 2, name: "two" },
-                ]);
+            const restore = async (artifactId: number) => {
+              const jobId = await startJob(page, "/api/backups/restore", {
+                connectionId: targetId,
+                database: scratch,
+                ...(engine === "postgresql" ? { schema: "public" } : {}),
+                artifactId,
+                confirmName: scratch,
               });
+              return waitForJob(page, jobId);
+            };
 
+            await test.step("Restore over modified rows and compare both tables", async () => {
+              await rawQuery(page, targetId!, `INSERT INTO ${parent} VALUES (3, 'extra')`);
+              await rawQuery(page, targetId!, `UPDATE ${child} SET parent_id = 3 WHERE id = 10`);
+              const job = await restore(artifact.id);
+              expect(job.status, job.error).toBe("completed");
+              for (const table of [parent, child]) {
+                const query = `SELECT * FROM ${table} ORDER BY id`;
+                expect(await rawQuery(page, targetId!, query)).toEqual(
+                  await rawQuery(page, sourceId, query),
+                );
+              }
+            });
+
+            if (engine === "postgresql") {
               await test.step("A statement error rolls back preceding writes", async () => {
                 const upload = await page.request.post("/api/backups/upload", {
                   multipart: {
@@ -444,7 +444,7 @@ export function defineBackupTests(engine: DbEngine): void {
                 );
                 expect(rows).toMatchObject([
                   { id: 1, name: "one" },
-                  { id: 2, name: "two" },
+                  { id: 2, name: "updated" },
                 ]);
               });
             }

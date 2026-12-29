@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { SAFE_MODE_PASSWORD } from "../../fixtures/safeMode";
 import { clearActiveAiProfile } from "../../helpers/aiSetup";
 import { FakeLlm, pointProviderAtFakeLlm } from "../../helpers/fakeLlm";
 import { applyChangeset, type ProposedChangeset } from "../../helpers/changeset";
@@ -70,6 +71,24 @@ test.describe("Redis AI assistant", () => {
     } finally {
       await r.api(page).remove([key]);
     }
+  });
+
+  test("Safe Mode that asks for reads also stops the assistant's reads", async ({ page }) => {
+    const setMode = async (safeMode: string): Promise<void> => {
+      await page.request.post("/api/safe-mode/password", { data: { password: SAFE_MODE_PASSWORD, confirm: SAFE_MODE_PASSWORD } });
+      const patch = await page.request.patch(`/api/connections/${r.s.id}`, { data: { safeMode, safeModePassword: SAFE_MODE_PASSWORD } });
+      expect(patch.status(), await patch.text()).toBe(200);
+    };
+
+    await setMode("safe");
+    try {
+      const step = await call(page, "run_command", { command: "DBSIZE" });
+      expect(step.type).toBe("tool_error");
+      expect(step.content).toContain("Safe Mode");
+    } finally {
+      await setMode("silent");
+    }
+    expect((await call(page, "run_command", { command: "DBSIZE" })).type).toBe("tool_result");
   });
 
   async function openAssistant(page: Page): Promise<void> {

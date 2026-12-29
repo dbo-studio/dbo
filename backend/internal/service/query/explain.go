@@ -22,7 +22,7 @@ func (i IQueryServiceImpl) Explain(ctx context.Context, req *dto.RawQueryRequest
 
 	var statement string
 	if conn.ConnectionType == databaseContract.SQLServer {
-		statement, err = serviceDbtools.GuardExplainSQL(req.Query)
+		statement, err = serviceDbtools.GuardExplainSQL(conn.ConnectionType, req.Query)
 	} else {
 		statement, err = serviceDbtools.ExplainStatement(conn.ConnectionType, req.Query)
 	}
@@ -66,5 +66,6 @@ func (i IQueryServiceImpl) Explain(ctx context.Context, req *dto.RawQueryRequest
 		Query:        statement,
 		Database:     req.Database,
 		Schema:       req.Schema,
+		ReadOnly:     true,
 	})
 }

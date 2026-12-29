@@ -173,6 +173,11 @@ func (s *AiServiceImpl) previewWrite(ctx context.Context, chatID uint, rawArgs s
 		return nil, fmt.Errorf("connection not found")
 	}
 
+	// The preview shows rows to the model, so it is a read too.
+	if err := s.toolRegistry.EnforceRead(ctx, conn); err != nil {
+		return nil, err
+	}
+
 	database, schema, err := scope(conn.ConnectionType, lo.FromPtr(toolCtx.Database), lo.FromPtr(toolCtx.Schema))
 	if err != nil {
 		return nil, err
@@ -188,7 +193,7 @@ func (s *AiServiceImpl) previewWrite(ctx context.Context, chatID uint, rawArgs s
 	}
 
 	for i, preview := range previews {
-		if target, ok := sqlguard.ParseWriteTarget(preview.SQL); ok && target.Kind == "INSERT" && preview.AffectedRows > maxSeedRows {
+		if target, ok := sqlguard.ParseWriteTarget(contract.SyntaxOf(conn.ConnectionType), preview.SQL); ok && target.Kind == "INSERT" && preview.AffectedRows > maxSeedRows {
 			return nil, fmt.Errorf("statement %d inserts %d rows; insert at most %d rows per statement", i+1, preview.AffectedRows, maxSeedRows)
 		}
 	}
@@ -235,7 +240,7 @@ func truncate(s string, limit int) string {
 		return s
 	}
 
-	return s[:limit] + "…"
+	return strings.ToValidUTF8(s[:limit], "") + "…"
 }
 
 func streamEvent(eventType string, id string, data any) aiProvider.StreamEvent {

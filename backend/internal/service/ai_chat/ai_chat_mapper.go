@@ -28,6 +28,7 @@ func aiChatDetailToResponse(chat *model.AiChat) *dto.AiChatDetailResponse {
 	messages := make([]dto.AiMessage, len(chat.Messages))
 	for i, message := range chat.Messages {
 		messages[i] = dto.AiMessage{
+			ID:        message.ID,
 			Role:      string(message.Role),
 			Content:   message.Content,
 			Type:      string(message.Type),

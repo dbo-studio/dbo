@@ -12,6 +12,8 @@ type (
 		// ProviderID and Model override the active provider for this turn only (compare with another model).
 		ProviderID *uint  `json:"providerId"`
 		Model      string `json:"model"`
+		// Regenerate answers the last question again: it is not stored twice, and the model does not see the earlier answer.
+		Regenerate bool `json:"regenerate"`
 		// AgentTier is the connection's agent level, set by the server, never by the client.
 		AgentTier string `json:"-"`
 		// NoSQL is set by the server for MongoDB and Redis connections, which get their own read-only tools.
@@ -40,6 +42,7 @@ type (
 
 type (
 	AiMessage struct {
+		ID        uint   `json:"id,omitempty"`
 		Role      string `json:"role"`
 		Content   string `json:"content"`
 		Type      string `json:"type"`
@@ -52,7 +55,7 @@ type (
 func (req AiChatRequest) Validate() error {
 	return validation.ValidateStruct(&req,
 		validation.Field(&req.ConnectionID, validation.Required, validation.Min(0)),
-		validation.Field(&req.Message, validation.Required, validation.Length(0, 10000)),
+		validation.Field(&req.Message, validation.Required, validation.RuneLength(0, 10000)),
 		validation.Field(&req.ChatID, validation.Min(0)),
 		validation.Field(&req.Mode, validation.In(AiChatModeAsk, AiChatModeAgent)),
 	)

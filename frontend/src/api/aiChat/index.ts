@@ -7,7 +7,7 @@ import type {
   TableStructure,
   WritePreview
 } from '@/types';
-import type { AiChatDetailRequestType, AiChatRequestType, CreateChatRequestType } from './types';
+import type { AiChatDetailRequestType, AiChatRequestType, ChangesetPreview, CreateChatRequestType } from './types';
 
 const endpoint = {
   list: (): string => '/ai/chats',
@@ -28,6 +28,7 @@ export const getChatDetail = async (params: AiChatDetailRequestType): Promise<Ai
   return (
     await api.get<{ data: AiChatType }>(endpoint.detail(params.id), {
       params: {
+        beforeId: params.beforeId,
         page: params.page,
         count: params.count
       }
@@ -88,11 +89,10 @@ export const editChangesetOp = async (
   ).data.data;
 };
 
-/** The SQL the server would run for the ops still open. */
-export const previewChangeset = async (changeset: AiChangeset): Promise<string[]> => {
-  return (
-    await api.post<{ data: { queries: string[] } }>(`${endpoint.changeset(changeset.chatId, changeset.id)}/preview`)
-  ).data.data.queries;
+/** The SQL the server would run for the ops still open, and the version that names exactly these ops. */
+export const previewChangeset = async (changeset: AiChangeset): Promise<ChangesetPreview> => {
+  return (await api.post<{ data: ChangesetPreview }>(`${endpoint.changeset(changeset.chatId, changeset.id)}/preview`))
+    .data.data;
 };
 
 /** Stores ops the user picked, such as a schema review fix, as a proposal of the chat to review. */
@@ -103,10 +103,20 @@ export const proposeChangeset = async (
   return (await api.post<{ data: AiChangeset }>(endpoint.changesets(chatId), data)).data.data;
 };
 
-/** Applies the ops still open under Safe Mode — call through withSafeModeRetry. */
-export const applyChangeset = async (changeset: AiChangeset, confirmed: boolean): Promise<AiChangeset> => {
+/**
+ * Applies the ops still open under Safe Mode — call through withSafeModeRetry. The server answers 409 when the ops
+ * are no longer the ones `version` names.
+ */
+export const applyChangeset = async (
+  changeset: AiChangeset,
+  version: string,
+  confirmed: boolean
+): Promise<AiChangeset> => {
   return (
-    await api.post<{ data: AiChangeset }>(`${endpoint.changeset(changeset.chatId, changeset.id)}/apply`, { confirmed })
+    await api.post<{ data: AiChangeset }>(`${endpoint.changeset(changeset.chatId, changeset.id)}/apply`, {
+      confirmed,
+      version
+    })
   ).data.data;
 };
 

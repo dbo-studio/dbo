@@ -109,8 +109,8 @@ func (s IAiChangesetServiceImpl) applyNoSQL(
 		touched = append(touched, *open[i])
 	}
 
-	if err := s.aiChangesetRepo.SaveOps(context.WithoutCancel(ctx), touched); err != nil {
-		return nil, apperror.InternalServerError(err)
+	if err := s.saveApplied(ctx, touched); err != nil {
+		return nil, err
 	}
 
 	s.audit(ctx, changeset, open, statements, result, applyErr)

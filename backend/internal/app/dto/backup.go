@@ -79,8 +79,9 @@ type (
 	// BackupDrillRequest asks for a restore test of one backup. The passphrase is only for an
 	// encrypted backup, and is never stored.
 	BackupDrillRequest struct {
-		ID         uint   `json:"-"`
-		Passphrase string `json:"passphrase"`
+		SeedArtifactID uint   `json:"seedArtifactId"`
+		ID             uint   `json:"-"`
+		Passphrase     string `json:"passphrase"`
 	}
 
 	BackupDrillResponse struct {
@@ -88,8 +89,9 @@ type (
 	}
 
 	RestoreDrillJob struct {
-		OwnerID    string `json:"ownerId"`
-		ArtifactID uint   `json:"artifactId"`
+		SeedArtifactID uint   `json:"seedArtifactId"`
+		OwnerID        string `json:"ownerId"`
+		ArtifactID     uint   `json:"artifactId"`
 	}
 
 	BackupUploadRequest struct {

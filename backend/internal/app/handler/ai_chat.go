@@ -45,6 +45,7 @@ func (h AiChatHandler) Chats(c fiber.Ctx) error {
 func (h AiChatHandler) Detail(c fiber.Ctx) error {
 	req := &dto.AiChatDetailRequest{
 		AiChatID: fiber.Params[uint](c, "id"),
+		BeforeID: fiber.Query[uint](c, "beforeId"),
 		PaginationRequest: dto.PaginationRequest{
 			Page:  lo.ToPtr(fiber.Query(c, "page", 1)),
 			Count: lo.ToPtr(fiber.Query(c, "count", 10)),
