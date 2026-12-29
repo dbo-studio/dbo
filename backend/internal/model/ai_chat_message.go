@@ -37,6 +37,8 @@ const (
 	AiChatMessageTypeTool        AiChatMessageType = "tool"
 	AiChatMessageTypeDiagramDiff AiChatMessageType = "diagram_diff"
 	AiChatMessageTypePlan        AiChatMessageType = "plan"
+	// Action is a backup, restore, copy or download the agent started or proposed (dto.AiAction).
+	AiChatMessageTypeAction AiChatMessageType = "action"
 )
 
 // IsConversational reports whether the message is part of the model-visible

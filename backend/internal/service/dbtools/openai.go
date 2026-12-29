@@ -47,6 +47,10 @@ var agentOnlyTools = map[string]bool{
 // may call. Ask mode is limited to read-only inspection tools, and a connection
 // whose agent level is data_write never gets schema proposals.
 func AllowedTool(agent bool, tier string, name string) bool {
+	if IsActionTool(name) {
+		return allowedActionTool(agent, name)
+	}
+
 	switch name {
 	case ToolListTables, ToolListViews, ToolDescribeTable, ToolExecuteSQL, ToolExplainQuery, ToolTableStats, ToolReviewSchema, ToolShowChart, ToolSaveReport, ToolPinReport, ToolListReports:
 		return true
@@ -67,9 +71,11 @@ const (
 
 // ChatTools returns the tool definitions a turn may use, filtered by AllowedTool.
 func ChatTools(agent bool, tier string) []openai.ChatCompletionToolUnionParam {
-	return lo.Filter(allChatTools(agent), func(tool openai.ChatCompletionToolUnionParam, _ int) bool {
+	tools := lo.Filter(allChatTools(agent), func(tool openai.ChatCompletionToolUnionParam, _ int) bool {
 		return tool.OfFunction == nil || AllowedTool(agent, tier, tool.OfFunction.Function.Name)
 	})
+
+	return append(tools, ActionChatTools(agent)...)
 }
 
 // paramsSchema is the values for {{name}} filters in a report's SQL, e.g. {"region": "east"}.

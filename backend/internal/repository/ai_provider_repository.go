@@ -108,6 +108,7 @@ func (r AiProviderRepoImpl) Update(ctx context.Context, provider *model.AiProvid
 	provider.IsActive = lo.FromPtr(helper.Optional(dto.IsActive, lo.ToPtr(provider.IsActive)))
 	provider.Model = lo.FromPtr(helper.Optional(dto.Model, lo.ToPtr(provider.Model)))
 	provider.CompletionModel = lo.FromPtr(helper.OptionalOrKeep(dto.CompletionModel, lo.ToPtr(provider.CompletionModel)))
+	provider.ReasoningEffort = lo.FromPtr(helper.OptionalOrKeep(dto.ReasoningEffort, lo.ToPtr(provider.ReasoningEffort)))
 
 	if dto.Models != nil {
 		provider.Models = lo.FromPtr(dto.Models)

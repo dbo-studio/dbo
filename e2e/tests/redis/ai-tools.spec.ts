@@ -42,7 +42,7 @@ test.describe("Redis AI assistant", () => {
 
       llm.script = null;
       await page.request.post("/api/ai/chat/stream", { data: { connectionId: r.s.id, message: "hi", mode: "ask" } });
-      expect((llm.offeredTools.at(-1) ?? []).sort()).toEqual(["aggregate", "browse_container", "describe_container", "get_item", "list_containers", "review_collection", "run_command"]);
+      expect((llm.offeredTools.at(-1) ?? []).sort()).toEqual(["aggregate", "browse_container", "describe_container", "download_backup", "get_item", "list_backups", "list_connections", "list_containers", "review_collection", "run_command"]);
       const prompt = llm.systemPrompts.at(-1) ?? "";
       expect(prompt).toContain("Containers:");
       expect(prompt).toContain("db0");

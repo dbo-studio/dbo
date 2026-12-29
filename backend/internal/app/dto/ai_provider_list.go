@@ -17,6 +17,9 @@ type (
 		IsActive        bool     `json:"isActive"`
 		Model           string   `json:"model"`
 		CompletionModel string   `json:"completionModel"`
+		ReasoningEffort string   `json:"reasoningEffort"`
 		LastUsedAt      string   `json:"lastUsedAt"`
+		// Installed is set for a local agent: whether its command is found on this computer.
+		Installed *bool `json:"installed,omitempty"`
 	}
 )

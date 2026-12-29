@@ -78,7 +78,7 @@ func (r *Registry) Execute(ctx context.Context, toolName string, args map[string
 		return r.explainQuery(ctx, args, toolCtx)
 	case ToolTableStats:
 		return r.tableStats(ctx, args, toolCtx)
-	case "list_connections":
+	case ToolListConnections:
 		return r.listConnections(ctx)
 	default:
 		return "", fmt.Errorf("unknown tool: %s", toolName)
