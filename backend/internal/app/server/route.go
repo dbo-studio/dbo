@@ -139,6 +139,8 @@ func (r *Server) routing() {
 	ai.Post("/chat", r.handlers.AI.Chat)
 	ai.Post("/chat/stream", r.handlers.AI.ChatStream)
 	ai.Post("/complete", r.handlers.AI.Complete)
+	ai.Get("/usage", r.handlers.AI.Usage)
+	ai.Delete("/usage", r.handlers.AI.ClearUsage)
 
 	aiProvider := ai.Group("providers")
 	aiProvider.Get("/", r.handlers.AiProvider.Providers)
@@ -161,6 +163,7 @@ func (r *Server) routing() {
 	aiChat.Post("/:id/changesets/:changesetId/preview", r.handlers.AiChangeset.Preview)
 	aiChat.Post("/:id/changesets/:changesetId/apply", r.handlers.AiChangeset.Apply)
 	aiChat.Post("/:id/changesets/:changesetId/undo", r.handlers.AiChangeset.Undo)
+	aiChat.Post("/:id/actions/:actionId", r.handlers.AI.ReviewAction)
 	aiChat.Post("/:id/feedback", r.handlers.AiChat.Feedback)
 	aiChat.Delete("/:id", r.handlers.AiChat.Delete)
 
@@ -169,6 +172,7 @@ func (r *Server) routing() {
 	mcp.Post("/update", r.handlers.Mcp.Update)
 	mcp.Post("/regenerate-token", r.handlers.Mcp.RegenerateToken)
 	mcp.Post("/rebind", r.handlers.Mcp.Rebind)
+	mcp.All("/agent-run", r.handlers.AI.AgentRun)
 
 	mcp.All("/", r.handlers.Mcp.Proxy)
 	mcp.All("/*", r.handlers.Mcp.Proxy)
@@ -270,6 +274,7 @@ func (r *Server) routing() {
 	backup.Post("/", r.handlers.Backup.Create)
 	backup.Post("/upload", r.handlers.Backup.Upload)
 	backup.Post("/restore", r.handlers.Backup.Restore)
+	backup.Post("/copy", r.handlers.Backup.Copy)
 	backup.Get("/tools", r.handlers.Backup.Tools)
 	backup.Get("/tools/downloads", r.handlers.Backup.ToolDownloads)
 	backup.Post("/tools/install", r.handlers.Backup.InstallTool)

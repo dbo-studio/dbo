@@ -1,9 +1,12 @@
+import type { AiReasoningEffort } from '@/types';
+
 export type UpdateProviderRequestType = {
   apiKey?: string;
   url?: string;
   isActive?: boolean;
   model?: string;
   completionModel?: string;
+  reasoningEffort?: AiReasoningEffort;
   timeout?: number;
   models?: string[];
 };

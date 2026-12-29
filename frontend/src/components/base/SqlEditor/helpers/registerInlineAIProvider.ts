@@ -4,6 +4,7 @@ import { useAuthStore } from '@/store/authStore/auth.store';
 import api from '@/api';
 import type { AICompleteRequest } from '@/api/ai/types';
 import { getAiStatus } from '@/core/ai/aiStatus';
+import { isLocalAgent } from '@/core/ai/providerNames';
 import { getEditorSessionContext } from '@/hooks/useEditorSessionContext';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
@@ -73,11 +74,14 @@ export function registerInlineAIProvider(monaco: typeof Monaco, languageId: stri
       token: Monaco.CancellationToken
     ) => {
       const { mode, user } = useAuthStore.getState();
+      const aiStatus = getAiStatus(useAiStore.getState().providers);
 
+      // Local agents only chat; the backend refuses completions for them.
       if (
         !canUseAi(mode, user) ||
         !useSettingStore.getState().editor.enableEditorAi ||
-        !getAiStatus(useAiStore.getState().providers).ready
+        !aiStatus.ready ||
+        isLocalAgent(aiStatus.provider?.type)
       ) {
         return emptyResult;
       }
