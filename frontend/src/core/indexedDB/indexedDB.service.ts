@@ -479,6 +479,10 @@ class IndexedDBService {
     await this.tabQueriesHydrating;
   }
 
+  hasTabQuery(tabId: string): boolean {
+    return Object.hasOwn(this.tabQueryCache, tabId);
+  }
+
   getTabQuery(tabId: string): string {
     if (!this.tabQueriesHydrated) {
       this.migrateLocalStorageTabQueries();

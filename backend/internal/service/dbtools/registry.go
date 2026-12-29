@@ -260,13 +260,21 @@ func (r *Registry) runReadOnly(ctx context.Context, conn *model.Connection, safe
 	return string(raw), nil
 }
 
-// query runs a statement the caller already knows is read-only, under the connection's Safe Mode and the tool timeout.
-func (r *Registry) query(ctx context.Context, conn *model.Connection, safeSQL string, toolCtx ToolContext) (*databaseContract.RawQueryResponse, error) {
-	// Tools never confirm on the user's behalf: under Safe Mode "safe" even
-	// reads need the user to unlock the connection first.
+// EnforceRead applies the connection's Safe Mode to a read. Tools never confirm on the user's behalf: under Safe
+// Mode "safe" even reads need the user to unlock the connection first.
+func (r *Registry) EnforceRead(ctx context.Context, conn *model.Connection) error {
 	policy := r.unlockStore.WithUnlock(ctx, helper.CtxOwnerID(ctx), conn.ID, serviceSafemode.FromConnection(conn))
 	if err := serviceSafemode.Enforce(policy, sqlguard.ClassRead, false); err != nil {
-		return nil, fmt.Errorf("blocked by Safe Mode on this connection: unlock it (lock icon in the header) to let the assistant run queries")
+		return fmt.Errorf("blocked by Safe Mode on this connection: unlock it (lock icon in the header) to let the assistant run queries")
+	}
+
+	return nil
+}
+
+// query runs a statement the caller already knows is read-only, under the connection's Safe Mode and the tool timeout.
+func (r *Registry) query(ctx context.Context, conn *model.Connection, safeSQL string, toolCtx ToolContext) (*databaseContract.RawQueryResponse, error) {
+	if err := r.EnforceRead(ctx, conn); err != nil {
+		return nil, err
 	}
 
 	repo, err := database.NewDBToolsRepository(ctx, conn, r.cm)
@@ -283,6 +291,7 @@ func (r *Registry) query(ctx context.Context, conn *model.Connection, safeSQL st
 		Database:     toolCtx.Database,
 		Schema:       toolCtx.Schema,
 		Args:         toolCtx.Args,
+		ReadOnly:     true,
 	})
 	if err != nil {
 		return nil, err
@@ -393,5 +402,5 @@ func truncateText(text string, limit int) string {
 		return text
 	}
 
-	return text[:limit] + "…"
+	return strings.ToValidUTF8(text[:limit], "") + "…"
 }

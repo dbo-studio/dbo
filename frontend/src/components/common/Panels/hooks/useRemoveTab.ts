@@ -1,3 +1,7 @@
+import { tools } from '@/core/utils';
+import { setSqlDisk } from '@/store/tabStore/sqlDisk.store';
+import { sqlTab } from '@/store/tabStore/sqlDocuments';
+import { guardSql } from '@/hooks/sqlRecovery';
 import api from '@/api';
 import locales from '@/locales';
 import { useTransactionStore } from '@/store/transactionStore/transaction.store';
@@ -30,6 +34,7 @@ export const useRemoveTab = (): useRemoveTabReturn => {
         void api.query.endTransaction({ connectionId, tab: tabId }, false).catch(() => undefined);
       }
 
+      setSqlDisk(tabId);
       return removeTab(tabId);
     },
     [removeTab]
@@ -40,6 +45,8 @@ export const useRemoveTab = (): useRemoveTabReturn => {
       return true;
     }
 
+    // Files ask through guardSql, which can save them; what is on disk needs no question.
+    if (tab.mode === TabMode.Query && (sqlTab(tab.id)?.file || (await tools.isTauri()))) return false;
     if (tab.mode === TabMode.Query && useTabStore.getState().getQuery(tab.id) !== '') {
       return true;
     }
@@ -69,6 +76,13 @@ export const useRemoveTab = (): useRemoveTabReturn => {
         return;
       }
 
+      if (
+        selectedTab.mode === TabMode.Query &&
+        sqlTab(tabId)?.dirty &&
+        (sqlTab(tabId)?.file || (await tools.isTauri())) &&
+        !(await guardSql([tabId]))
+      )
+        return;
       if (await needConfirm(selectedTab)) {
         const hasTransaction = selectedTab.id in useTransactionStore.getState().byTab;
         warning(

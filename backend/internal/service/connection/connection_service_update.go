@@ -206,6 +206,15 @@ func (s IConnectionServiceImpl) Update(ctx context.Context, connectionID int32, 
 	}, nil
 }
 
+// safeModeStrength orders modes from least to most protective.
+var safeModeStrength = map[model.SafeMode]int{
+	model.SafeModeSilent:     0,
+	model.SafeModeAlertWrite: 1,
+	model.SafeModeAlert:      2,
+	model.SafeModeSafeWrite:  3,
+	model.SafeModeSafe:       4,
+}
+
 func (s IConnectionServiceImpl) enforceSafeModeChange(
 	ctx context.Context,
 	currentMode model.SafeMode,
@@ -216,12 +225,12 @@ func (s IConnectionServiceImpl) enforceSafeModeChange(
 		return nil
 	}
 
-	if nextMode != model.SafeModeSilent {
-		configured, err := s.safeModePassword.Configured(ctx)
-		if err != nil {
-			return apperror.InternalServerError(err)
-		}
+	configured, err := s.safeModePassword.Configured(ctx)
+	if err != nil {
+		return apperror.InternalServerError(err)
+	}
 
+	if safeModeStrength[nextMode] > safeModeStrength[currentMode] {
 		if !configured {
 			return apperror.BadRequest(apperror.ErrSafeModePasswordNotFound)
 		}
@@ -229,11 +238,7 @@ func (s IConnectionServiceImpl) enforceSafeModeChange(
 		return nil
 	}
 
-	configured, err := s.safeModePassword.Configured(ctx)
-	if err != nil {
-		return apperror.InternalServerError(err)
-	}
-
+	// Any weaker mode, not only "silent", needs the password.
 	if !configured {
 		return nil
 	}

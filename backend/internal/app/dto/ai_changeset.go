@@ -30,6 +30,8 @@ type (
 		Schema       string          `json:"schema,omitempty"`
 		Ops          []AiChangesetOp `json:"ops"`
 		DiagramOps   []DiagramOp     `json:"diagramOps"`
+		// Version names the open ops as they are now; an apply sends back the one the user reviewed.
+		Version string `json:"version"`
 		// UndoSQL takes back the ops that were applied, when that can be derived.
 		UndoSQL []string `json:"undoSql"`
 	}
@@ -41,10 +43,21 @@ type (
 		Status   string `json:"status"`
 	}
 
+	AiChangesetPreviewResponse struct {
+		Queries []string `json:"queries"`
+		Version string   `json:"version"`
+	}
+
 	AiChangesetApplyRequest struct {
 		Confirmed bool `json:"confirmed"`
+		// Version is the reviewed changeset's version: an op added or edited since then stops the apply.
+		Version string `json:"version"`
 	}
 )
+
+func (req AiChangesetApplyRequest) Validate() error {
+	return validation.ValidateStruct(&req, validation.Field(&req.Version, validation.Required))
+}
 
 func (req AiChangesetReviewRequest) Validate() error {
 	return validation.ValidateStruct(&req,

@@ -14,6 +14,7 @@ import (
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/goccy/go-json"
+	"github.com/samber/lo"
 )
 
 func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, emit func([]byte) error) error {
@@ -73,6 +74,8 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 		return err
 	}
 
+	repeated := req.Regenerate && forgetLastTurn(chat, req.Message)
+
 	s.refreshSummary(ctx, provider, dbProvider.Model, chat)
 
 	chat.Messages = append(chat.Messages, model.AiChatMessage{
@@ -100,7 +103,7 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 
 	// Persist even when the user stopped the turn so the tool cards and any
 	// pending diagram proposal survive a reload.
-	if saveErr := s.saveChatMessages(context.WithoutCancel(ctx), chat, req.Message, traces, providerResp, dbProvider.Model); saveErr != nil {
+	if saveErr := s.saveChatMessages(context.WithoutCancel(ctx), chat, lo.Ternary(repeated, "", req.Message), traces, providerResp, dbProvider.Model); saveErr != nil {
 		s.logger.Error(fmt.Sprintf("Failed to save chat messages: %v", saveErr))
 	}
 

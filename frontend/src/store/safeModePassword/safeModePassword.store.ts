@@ -44,6 +44,8 @@ export const useSafeModePasswordStore: UseBoundStore<StoreApi<SafeModePasswordSt
         }
 
         return await new Promise<SafeModePasswordResult | null>((resolve) => {
+          // A second request replaces the first; the first caller must not wait for ever.
+          pending?.resolve(null);
           pending = {
             connectionId,
             mode,

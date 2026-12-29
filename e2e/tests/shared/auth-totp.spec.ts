@@ -64,14 +64,13 @@ test.describe("TOTP two-factor authentication", () => {
       await auth.expectAppReady();
     });
 
-    await test.step("admin disables 2FA from users table", async () => {
+    await test.step("admin disables 2FA from the user's page", async () => {
       await settings.open();
       await settings.navigateTo("Administration");
-      await expect(page.getByTestId(`admin-user-totp-${adminEmail}`)).toHaveText(
-        "On",
-      );
-      await settings.openAdminUserMenu(adminEmail);
-      await page.getByTestId(`admin-user-disable-totp-${adminEmail}`).click();
+      await settings.openAdminUser(adminEmail);
+      await expect(page.getByTestId("admin-user-totp")).toHaveText("On");
+      await page.getByTestId("admin-user-disable-totp").click();
+      await expect(page.getByTestId("admin-user-totp")).toHaveText("Off");
       await expect(page.getByText("User updated.").first()).toBeVisible({
         timeout: 10000,
       });

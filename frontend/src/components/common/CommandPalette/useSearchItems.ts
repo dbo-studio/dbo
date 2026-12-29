@@ -11,7 +11,7 @@ import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useSearchStore } from '@/store/searchStore/search.store';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { useCommands } from './useCommands';
+import { useCommands, useFileCommands } from './useCommands';
 
 export const SEARCH_TABS = ['all', 'objects', 'columns', 'queries', 'actions'] as const;
 export type SearchTab = (typeof SEARCH_TABS)[number];
@@ -29,6 +29,7 @@ export type SearchItem = {
 
 const PAGE = 8;
 const MORE = 50;
+const MAX_FILES = 20;
 
 export function useSearchItems(query: string, tab: SearchTab): { items: SearchItem[]; stale: boolean } {
   const current = useCurrentConnection();
@@ -46,6 +47,7 @@ export function useSearchItems(query: string, tab: SearchTab): { items: SearchIt
     : current;
   const scope = parsed.mode === 'all' ? tab : parsed.mode;
   const searching = parsed.terms.length > 0 || !!parsed.kind || !!parsed.connection;
+  const files = useFileCommands(text.trim().length >= 2);
   const shows = (section: SearchTab): boolean => scope === 'all' || scope === section;
 
   const catalog = useQuery({
@@ -153,6 +155,14 @@ export function useSearchItems(query: string, tab: SearchTab): { items: SearchIt
       group: c.group
     }));
     const out: SearchItem[] = [];
+    const matches = (label: string): boolean => parsed.terms.every((t) => label.toLowerCase().includes(t));
+    // Not remembered as opened: the desktop app keeps its own list of recent files.
+    const pushFiles = (limit: number): void => {
+      const found = files.filter((f) => matches(`${f.label} ${f.hint ?? ''}`));
+      out.push(...found.slice(0, limit).map((f) => ({ ...f, id: `${f.group}:${f.id}`, run: () => f.run() })));
+    };
+
+    if (!searching && wantsActions) pushFiles(PAGE);
 
     if (!searching && scope === 'all') {
       const opened = [...(recents[String(current?.id ?? 0)] ?? []), ...(current ? (recents['0'] ?? []) : [])];
@@ -210,8 +220,6 @@ export function useSearchItems(query: string, tab: SearchTab): { items: SearchIt
       if (total > hits.length) out.push(showMore('columns', locales.search_group_columns));
     }
 
-    const matches = (label: string): boolean => parsed.terms.every((t) => label.toLowerCase().includes(t));
-
     if (current && wantsQueries) {
       const found = (savedQueries.data ?? []).filter((q) => matches(`${q.name} ${q.query}`));
       for (const q of found.slice(0, PAGE + extra.queries)) {
@@ -234,6 +242,7 @@ export function useSearchItems(query: string, tab: SearchTab): { items: SearchIt
     }
 
     if (wantsActions) {
+      if (searching) pushFiles(MAX_FILES);
       for (const c of commandResults) {
         if (matches(`${c.label} ${c.hint ?? ''}`)) out.push(item(c, c.group));
       }
@@ -246,6 +255,7 @@ export function useSearchItems(query: string, tab: SearchTab): { items: SearchIt
     connections,
     current,
     extra,
+    files,
     objects.data,
     parsed,
     recents,

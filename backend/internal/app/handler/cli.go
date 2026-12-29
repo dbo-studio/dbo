@@ -37,3 +37,13 @@ func (h *CLIHandler) Run(c fiber.Ctx) error {
 
 	return response.SuccessBuilder().WithData(result).Send(c)
 }
+
+func (h *CLIHandler) Cancel(c fiber.Ctx) error {
+	if err := h.service.Cancel(c); err != nil {
+		h.logger.Error(err.Error())
+
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().Send(c)
+}

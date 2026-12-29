@@ -136,15 +136,10 @@ export const useDashboardCommands = (): ((
         case 'newReport':
           try {
             const scope = contextScope({}, currentConnection);
-            const question = await api.question.createQuestion({
-              connectionId: Number(currentConnection?.id),
+            addQuestionTab({
               name: locales.question_untitled,
-              sql: starterReportQuery(currentConnection?.type),
-              chart: { type: 'table', y: [] },
-              ...scope
+              draft: { sql: starterReportQuery(currentConnection?.type), ...scope }
             });
-            await queryClient.invalidateQueries({ queryKey: ['questions'], refetchType: 'all' });
-            addQuestionTab({ id: question.id, name: question.name });
             closeLeftSidebar();
           } catch {
             toast.error(locales.action_failed);

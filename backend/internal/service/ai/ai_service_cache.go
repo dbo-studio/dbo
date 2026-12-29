@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
+	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/pkg/cache"
 	"github.com/dbo-studio/dbo/pkg/helper"
 )
@@ -30,10 +31,10 @@ func (cm *AiServiceImpl) setCompletionResponse(ctx context.Context, key string, 
 	return cm.cache.Set(ctx, key, response, &ttl)
 }
 
-func (cm *AiServiceImpl) generateCompletionKey(ctx context.Context, req *dto.AiInlineCompleteRequest) string {
+func (cm *AiServiceImpl) generateCompletionKey(ctx context.Context, req *dto.AiInlineCompleteRequest, provider *model.AiProvider) string {
 	var keyBuilder string
 
-	keyBuilder += ""
+	keyBuilder += fmt.Sprintf("model:%d/%s/%s|", provider.ID, provider.Model, provider.CompletionModel)
 
 	if req.ContextOpts.Database != nil {
 		keyBuilder += fmt.Sprintf("db:%s|", *req.ContextOpts.Database)

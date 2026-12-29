@@ -1,3 +1,5 @@
+import Scripts from '@/components/common/Scripts/Scripts';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import Boards from '@/components/common/Boards/Boards';
 import ObjectTreeView from '@/components/common/ObjectTreeView/ObjectTreeView.tsx';
 import SidebarSectionTabs from '@/components/base/SidebarSectionTabs/SidebarSectionTabs';
@@ -41,6 +43,14 @@ const boardsTab: SidebarSectionTab & { component: React.ComponentType } = {
   data: { testid: 'sidebar-tab-boards' }
 };
 
+// .sql folders are read straight from this computer, which a browser cannot do.
+const scriptsTab: SidebarSectionTab & { component: React.ComponentType } = {
+  id: 4,
+  label: locales.scripts,
+  component: Scripts,
+  data: { testid: 'sidebar-tab-scripts' }
+};
+
 export default React.memo(function ExplorerContainer({
   overlay = false,
   fullPage = false
@@ -51,9 +61,15 @@ export default React.memo(function ExplorerContainer({
   const area = useExplorerAreaStore((state) => state.area);
   const currentConnection = useCurrentConnection();
   const { locked } = useConnectionLock();
+  const desktop = useIsDesktop();
   const views = useMemo(
-    () => [...explorerViews, ...(overlay ? [historyTab] : []), ...(showConnectionsRail ? [] : [boardsTab])],
-    [showConnectionsRail, overlay]
+    () => [
+      ...explorerViews,
+      ...(desktop ? [scriptsTab] : []),
+      ...(overlay ? [historyTab] : []),
+      ...(showConnectionsRail ? [] : [boardsTab])
+    ],
+    [desktop, showConnectionsRail, overlay]
   );
   const sidebar = useSettingStore((state) => state.ui.sidebar);
   const updateUI = useSettingStore((state) => state.updateUI);

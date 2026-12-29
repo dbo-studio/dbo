@@ -42,9 +42,11 @@ Read by `backend/config/config.go` and path helpers in `pkg/db`, `pkg/logger`, `
 | `APP_ADMIN_EMAIL` | No | — | Seeds the first admin (with password) when `local` and no user exists |
 | `APP_ADMIN_PASSWORD` | No | — | Seed password (8–40 chars, letter + number). Forced change on first login |
 | `APP_ALLOWED_ORIGINS` | No | — | Comma-separated CORS allowlist. **Required** when auth mode is `local` |
+| `APP_EMBED_ORIGINS` | No | — | Comma-separated sites allowed to show signed dashboard embeds in an iframe. Unset, only DBO Studio's own origin can |
 | `APP_DATABASE_PATH` | No | OS-specific or `data/dbo.db` | App metadata SQLite file |
 | `APP_LOG_PATH` | No | OS-specific | Log directory override |
 | `APP_SECRET_KEY_PATH` | No | OS-specific | AES key file for connection secrets |
+| `AI_ALLOW_PRIVATE_URLS` | No | — | `1` lets members (not only admins) use an AI provider on a private address, such as a shared Ollama. Applies when login is on |
 
 ### Enable local auth
 

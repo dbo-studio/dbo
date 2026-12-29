@@ -5,6 +5,7 @@ import { isOpen, useChangesetStore } from '@/store/changesetStore/changeset.stor
 import { useTreeStore } from '@/store/treeStore/tree.store';
 import type { AiChangeset, AiChangesetOpStatus, SchemaChangeOp } from '@/types';
 import { useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -37,7 +38,7 @@ export const useChangesetReview = (changesetId: number): ChangesetReview => {
   const queryClient = useQueryClient();
   const changeset = useChangesetStore((state) => state.changesets[changesetId]);
   const upsert = useChangesetStore((state) => state.upsert);
-  const [previewQueries, setPreviewQueries] = useState<string[]>();
+  const [preview, setPreview] = useState<{ queries: string[]; version: string }>();
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
@@ -67,21 +68,23 @@ export const useChangesetReview = (changesetId: number): ChangesetReview => {
     if (!changeset) return;
     setIsPreviewing(true);
     try {
-      setPreviewQueries(await api.aiChat.previewChangeset(changeset));
+      setPreview(await api.aiChat.previewChangeset(changeset));
     } finally {
       setIsPreviewing(false);
     }
   };
 
   const apply = async (): Promise<void> => {
-    if (!changeset) return;
+    if (!changeset || !preview) return;
     setIsApplying(true);
     try {
-      const result = await withSafeModeRetry((confirmed) => api.aiChat.applyChangeset(changeset, !!confirmed));
+      const result = await withSafeModeRetry((confirmed) =>
+        api.aiChat.applyChangeset(changeset, preview.version, !!confirmed)
+      );
       if (!result) return;
 
       upsert([result]);
-      setPreviewQueries(undefined);
+      setPreview(undefined);
 
       const failed = result.ops.find((op) => op.status === 'failed');
       if (failed) {
@@ -98,6 +101,14 @@ export const useChangesetReview = (changesetId: number): ChangesetReview => {
         // A MongoDB or Redis change moves documents and keys that an open Browse tab lists.
         queryClient.invalidateQueries({ queryKey: ['nosql'] })
       ]);
+    } catch (error) {
+      // The proposal changed after the preview: show it as it is now, to review again.
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        setPreview(undefined);
+        upsert(await api.aiChat.getChangesets(changeset.chatId));
+        return;
+      }
+      throw error;
     } finally {
       setIsApplying(false);
     }
@@ -111,11 +122,11 @@ export const useChangesetReview = (changesetId: number): ChangesetReview => {
         .filter((op) => op.op === 'drop_table' && isOpen(op.status))
         .map((op) => op.table)
         .join(', ') || undefined,
-    previewQueries,
+    previewQueries: preview?.queries,
     isPreviewing,
     isApplying,
     openPreview,
-    closePreview: () => setPreviewQueries(undefined),
+    closePreview: () => setPreview(undefined),
     apply,
     undo,
     isUndoing,

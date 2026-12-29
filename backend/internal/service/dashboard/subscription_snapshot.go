@@ -95,6 +95,9 @@ func csvFiles(cards []dto.PublicCardResponse) []attachment {
 		}
 
 		files = append(files, attachment{Name: base + ".csv", Data: toCSV(card.Result)})
+		if picture := chartPNG(card); len(picture) > 0 {
+			files = append(files, attachment{Name: base + ".png", Data: picture})
+		}
 	}
 
 	return files
@@ -177,6 +180,7 @@ func summaryHTML(name string, at time.Time, cards []dto.PublicCardResponse) (str
 // webhookBody is the snapshot as JSON: each report's columns and rows, cut at webhookRowLimit rows.
 func webhookBody(dashboardID uint, name string, at time.Time, cards []dto.PublicCardResponse) ([]byte, error) {
 	type card struct {
+		PNG       []byte           `json:"pngBase64,omitempty"`
 		Name      string           `json:"name"`
 		Columns   []string         `json:"columns,omitempty"`
 		Rows      []map[string]any `json:"rows,omitempty"`
@@ -197,7 +201,7 @@ func webhookBody(dashboardID uint, name string, at time.Time, cards []dto.Public
 	}
 
 	for _, source := range cards {
-		out := card{Name: source.Name, Error: source.Error}
+		out := card{Name: source.Name, Error: source.Error, PNG: chartPNG(source)}
 
 		if source.Result != nil {
 			out.Columns = resultColumns(source.Result)

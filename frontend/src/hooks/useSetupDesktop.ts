@@ -3,7 +3,6 @@ import { commands, streams } from '@/core/tauri';
 import { tools } from '@/core/utils';
 import { switchToDesktopShortcuts } from '@/core/utils/shortcuts';
 import { useSettingStore } from '@/store/settingStore/setting.store';
-import { useTabStore } from '@/store/tabStore/tab.store.ts';
 import { platform } from '@tauri-apps/plugin-os';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -36,7 +35,6 @@ export const useSetupDesktop = (): DesktopBootState => {
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DesktopBootState['status']>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const reset = useTabStore((state) => state.reset);
   const retryTokenRef = useRef(0);
   const cancelledRef = useRef(false);
 
@@ -56,7 +54,7 @@ export const useSetupDesktop = (): DesktopBootState => {
       setReady(false);
       setStatus('starting');
       setErrorMessage(null);
-      reset();
+      // The normal, user-scoped hydration restores editor tabs and their file bindings.
       await setup();
 
       if (token !== retryTokenRef.current || cancelledRef.current) {
@@ -76,7 +74,7 @@ export const useSetupDesktop = (): DesktopBootState => {
       setStatus('error');
       setReady(false);
     }
-  }, [reset]);
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -130,6 +128,8 @@ export const useSetupDesktop = (): DesktopBootState => {
 };
 
 const setup = async (): Promise<void> => {
+  // Nothing here can answer the unsaved-SQL question yet, so quitting must not wait for one from an earlier page.
+  await commands.sqlDirty(false);
   disableDefaultContextMenu();
   setupTitleBar();
   await setupBackend();

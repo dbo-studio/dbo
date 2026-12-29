@@ -8,12 +8,12 @@ export function useSqlValidation(editor: Monaco.editor.IStandaloneCodeEditor | n
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!editor || !value) {
+    const model = editor?.getModel();
+    if (!model) {
       return;
     }
-
-    const model = editor.getModel();
-    if (!model) {
+    if (!value) {
+      monaco.editor.setModelMarkers(model, 'sql-validator', []);
       return;
     }
 

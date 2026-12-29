@@ -41,7 +41,7 @@ type IConnectionSharedSecretRepo interface {
 
 type IHistoryRepo interface {
 	Index(ctx context.Context, pagination *dto.HistoryListRequest) (*[]model.History, error)
-	Create(ctx context.Context, connectionID uint, query string, isSystem bool) error
+	Create(ctx context.Context, connectionID uint, query, sourceFile string, isSystem bool) error
 	DeleteAll(_ context.Context, connectionID uint) error
 }
 
@@ -170,6 +170,8 @@ type IAiChatRepo interface {
 	Create(ctx context.Context, dto *dto.AiChatCreateRequest) (*model.AiChat, error)
 	Delete(ctx context.Context, chat *model.AiChat) error
 	AddMessage(ctx context.Context, m *model.AiChatMessage) error
+	// MessagesBefore returns the newest messages older than id, in chat order.
+	MessagesBefore(ctx context.Context, chatID, id uint, count int) ([]model.AiChatMessage, error)
 }
 
 type IAiChangesetRepo interface {
@@ -181,6 +183,9 @@ type IAiChangesetRepo interface {
 }
 
 type IQuestionRepo interface {
+	// Published is true while a board with this report has a live share link or an active schedule.
+	Published(ctx context.Context, id uint) (bool, error)
+	Visible(ctx context.Context, id uint) (*model.Question, error)
 	List(ctx context.Context, connectionID uint) ([]model.Question, error)
 	Find(ctx context.Context, id uint) (*model.Question, error)
 	Create(ctx context.Context, question *model.Question) error
@@ -189,6 +194,13 @@ type IQuestionRepo interface {
 }
 
 type IDashboardRepo interface {
+	// Published is true while the board has a live share link or an active schedule.
+	Published(ctx context.Context, id uint) (bool, error)
+	Collections(ctx context.Context, connectionID uint) ([]model.ReportCollection, error)
+	CollectionTeams(ctx context.Context, connectionID uint) ([]model.CollectionTeam, error)
+	SaveCollectionTeam(ctx context.Context, team model.CollectionTeam, remove bool) error
+	Organize(ctx context.Context, folder model.ReportCollection, action string, id uint) error
+	Visible(ctx context.Context, id uint) (*model.Dashboard, error)
 	List(ctx context.Context, connectionID uint) ([]model.Dashboard, error)
 	Find(ctx context.Context, id uint) (*model.Dashboard, error)
 	FindByName(ctx context.Context, connectionID uint, name string) (*model.Dashboard, error)
@@ -196,7 +208,9 @@ type IDashboardRepo interface {
 	Rename(ctx context.Context, dashboard *model.Dashboard) error
 	Delete(ctx context.Context, dashboard *model.Dashboard) error
 	AddCard(ctx context.Context, card *model.DashboardCard) error
-	SaveCard(ctx context.Context, card *model.DashboardCard) error
+	SaveFilters(ctx context.Context, dashboard *model.Dashboard) error
+	SaveLayout(ctx context.Context, id uint, cards []model.DashboardCard, tabs []model.DashboardTab) error
+	SaveCardConfig(ctx context.Context, card *model.DashboardCard) error
 	DeleteCard(ctx context.Context, card *model.DashboardCard) error
 }
 

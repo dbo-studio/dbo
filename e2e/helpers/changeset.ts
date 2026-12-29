@@ -15,6 +15,7 @@ export type Changeset = {
   connectionId: number;
   ops: ChangesetOpState[];
   undoSql: string[];
+  version: string;
 };
 
 export type ProposedChangeset = { chatId: number; changeset: Changeset };
@@ -126,7 +127,7 @@ export function applyChangeset(
 ): Promise<APIResponse> {
   return page.request.post(
     `/api/ai/chats/${chatId}/changesets/${changeset.id}/apply`,
-    { data: { confirmed } },
+    { data: { confirmed, version: changeset.version } },
   );
 }
 

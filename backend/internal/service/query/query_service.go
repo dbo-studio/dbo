@@ -218,7 +218,7 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 
 	originalQuery := req.Query
 
-	err = i.historyRepo.Create(ctx, connection.ID, originalQuery, false)
+	err = i.historyRepo.Create(ctx, connection.ID, originalQuery, req.SourceFile, false)
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
 	}
@@ -307,9 +307,6 @@ func (i IQueryServiceImpl) Update(ctx context.Context, req *dto.UpdateQueryReque
 	}
 
 	class := sqlguard.ClassWriteDML
-	if len(req.DeletedItems) > 0 {
-		class = sqlguard.ClassWriteDML
-	}
 
 	policy := serviceSafemode.FromConnection(connection)
 

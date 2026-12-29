@@ -8,6 +8,7 @@ import {
   engineLabel,
   setupImportExport,
 } from "./importExport";
+import { connectionIdByName, rawQuery, waitForJob } from "./backupApi";
 import { withConnectionCleanup } from "./safeCleanup";
 
 export function defineBackupUiTests(engine: DbEngine): void {
@@ -101,15 +102,43 @@ export function defineBackupUiTests(engine: DbEngine): void {
             });
           }
 
+          if (engine === "postgresql" || engine === "mysql") {
+            await test.step("Confirm restore and verify the original rows", async () => {
+              const responseTools = await page.request.get("/api/backups/tools");
+              expect(responseTools.ok()).toBeTruthy();
+              const tools: { data: Array<{ name: string; found: boolean }> } = await responseTools.json();
+              const required = engine === "mysql" ? ["mysql", "mysqldump"] : ["psql", "pg_dump"];
+              if (!required.every((name) => tools.data.some((tool) => tool.name === name && tool.found))) {
+                test.info().annotations.push({ type: "note", description: "Native restore tools unavailable" });
+                return;
+              }
+              const id = await connectionIdByName(page, connectionName);
+              const query = `SELECT * FROM ${table} ORDER BY id`;
+              const original = await rawQuery(page, id, query);
+              expect(original.length).toBeGreaterThan(0);
+              await rawQuery(page, id, `DELETE FROM ${table}`);
+              expect(await rawQuery(page, id, query)).toHaveLength(0);
+              await backup.openRestore();
+              await backup.confirmNameInput.fill(targetName);
+              const queued = page.waitForResponse(
+                (response) => response.url().endsWith("/api/backups/restore") && response.request().method() === "POST",
+              );
+              await backup.restoreConfirmButton.click();
+              const response = await queued;
+              expect(response.ok(), await response.text()).toBeTruthy();
+              const { data } = await response.json();
+              const job = await waitForJob(page, data.jobId);
+              await backup.closeProgress();
+              expect(job.status, job.error).toBe("completed");
+              expect(await rawQuery(page, id, query)).toEqual(original);
+            });
+          }
+
           await test.step("Delete removes the backup from history", async () => {
-            await page.getByRole("button", { name: "Delete", exact: true }).click();
-            await page
-              .getByRole("button", { name: "Delete", exact: true })
-              .last()
-              .click();
-            await expect(
-              page.getByText("No backups yet", { exact: true }),
-            ).toBeVisible();
+            const row = page.getByTestId(/^backup-artifact-/).filter({ hasText: "ui note" });
+            await row.getByRole("button", { name: "Delete", exact: true }).click();
+            await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+            await expect(row).toHaveCount(0);
           });
         } finally {
           if (engine === "sqlite") {

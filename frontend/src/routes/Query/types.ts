@@ -41,4 +41,6 @@ export type QueryResultGridProps = {
   loading: boolean;
   rows: RowType[];
   columns: ColumnType[];
+  /** The .sql file these rows came from. */
+  source?: string;
 };

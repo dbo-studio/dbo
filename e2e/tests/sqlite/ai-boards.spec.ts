@@ -107,9 +107,13 @@ test.describe("AI boards", () => {
           const from = await cards.nth(1).getByTestId("ai-board-card-drag").boundingBox();
           const to = await cards.first().getByTestId("ai-board-card-drag").boundingBox();
           await page.mouse.move(from!.x + 5, from!.y + 5);
+          const layoutSaved = page.waitForResponse((response) =>
+            response.request().method() === "PUT" && response.url().endsWith("/layout")
+          );
           await page.mouse.down();
           await page.mouse.move(to!.x + 5, to!.y + 5, { steps: 10 });
           await page.mouse.up();
+          expect((await layoutSaved).ok()).toBeTruthy();
           await expect(cards.first()).toHaveAttribute("data-card", second!);
           await expect(cards.nth(1)).toHaveAttribute("data-card", first!);
 

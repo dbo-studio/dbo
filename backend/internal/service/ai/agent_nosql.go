@@ -35,6 +35,15 @@ func (s *AiServiceImpl) previewNoSQLWrite(ctx context.Context, chatID uint, rawA
 		return nil, fmt.Errorf("at most %d statements fit in one change; split the work", maxWriteStatements)
 	}
 
+	conn, err := s.connectionRepo.Find(ctx, toolCtx.ConnectionID)
+	if err != nil {
+		return nil, fmt.Errorf("connection not found")
+	}
+
+	if err := s.toolRegistry.EnforceRead(ctx, conn); err != nil {
+		return nil, err
+	}
+
 	previews := make([]*dto.WritePreviewResponse, 0, len(statements))
 
 	for i, statement := range statements {

@@ -13,7 +13,6 @@ import (
 
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/openai/openai-go/v2"
-	"github.com/openai/openai-go/v2/option"
 )
 
 // maxListedModels keeps a provider with a huge catalog from flooding the picker.
@@ -27,23 +26,14 @@ var (
 	ErrNoModelList    = errors.New("this provider does not list its models; type a model id instead")
 	ErrRequestTooLong = errors.New("the provider did not answer in time; try again, or raise the timeout in AI settings")
 	ErrModelNotFound  = errors.New("the provider does not know this model or URL; check both in AI settings")
+	ErrNoAnswer       = errors.New("the provider returned an empty answer; try again, or rephrase the request")
 	ErrRateLimited    = errors.New("the provider is limiting requests right now; wait a moment and try again")
 )
 
 // ListModels asks the provider which models it serves. It doubles as the
 // connection test: it fails when the URL cannot be reached or the key is refused.
 func ListModels(ctx context.Context, provider *model.AiProvider) ([]string, error) {
-	options := []option.RequestOption{
-		option.WithBaseURL(provider.URL),
-		option.WithRequestTimeout(listTimeout(provider.Timeout)),
-	}
-
-	// A key is sent when the user saved one; Ollama and local OpenAI servers often have none.
-	if provider.APIKey != nil && *provider.APIKey != "" {
-		options = append(options, option.WithAPIKey(*provider.APIKey))
-	}
-
-	client := openai.NewClient(options...)
+	client := newClient(ctx, provider, listTimeout(provider.Timeout))
 	pager := client.Models.ListAutoPaging(ctx)
 
 	var ids []string
@@ -105,6 +95,10 @@ func ProviderError(err error) error {
 
 	if msg, ok := streamErrorMessage(err); ok {
 		return fmt.Errorf("the provider failed while answering: %s; try again, or rephrase the request", msg)
+	}
+
+	if errors.Is(err, errPrivateAddress) {
+		return errPrivateAddress
 	}
 
 	// What the network said (refused, no such host, bad response) helps more than a guess.

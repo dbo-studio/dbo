@@ -58,6 +58,8 @@ test.describe("Chart types", () => {
         const shared = await visitor.newPage();
         await shared.goto(`/share/${token}`);
         await expect(shared.getByTestId("shared-card")).toHaveCount(7);
+        await expect(shared.locator(".react-resizable-handle")).toHaveCount(0);
+        await expect(shared.getByTestId("dashboard-grid").locator("[data-grid-id]")).toHaveCount(7);
         const card = (name: string) => shared.getByTestId("shared-card").filter({ hasText: name });
 
         await test.step("Combo: bars and a line on one axis", async () => {

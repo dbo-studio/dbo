@@ -129,6 +129,25 @@ export function defineHostSqlTests(engine: HostSqlEngine): void {
         });
       });
 
+      test("expanding a sibling preserves cached tables until a root refresh", async ({ page }, testInfo) => {
+        await withConnection(page, testInfo, async (id) => {
+          const table = `e2e_cache_${uniqueTestSuffix(testInfo)}`;
+          const parent = `${ns}.tableContainer`;
+          const names = async () => (await tree(page, id, parent, true)).map((node) => node.name);
+          expect(await names()).not.toContain(table);
+          const definition = engine === "clickhouse" ? "(id UInt32) ENGINE = Memory" : "(id INT)";
+          await raw(page, id, `CREATE TABLE ${table} ${definition}`);
+          try {
+            await tree(page, id, `${ns}.viewContainer`, true);
+            expect(await names()).not.toContain(table);
+            await tree(page, id, "", false);
+            expect(await names()).toContain(table);
+          } finally {
+            await raw(page, id, `DROP TABLE IF EXISTS ${table}`);
+          }
+        });
+      });
+
       test("explorer expands to a table and double-click opens its data", async ({ page }, testInfo) => {
         await withConnection(page, testInfo, async (_id, name) => {
           const objectTree = new ObjectTreePage(page);
