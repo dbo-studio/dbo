@@ -54,6 +54,22 @@ type TreeSearchRequest struct {
 	ConnectionID int32  `json:"connectionId"`
 	Query        string `json:"query"`
 	Limit        int    `json:"limit"`
+	// Kind keeps only nodes of one type, such as "table".
+	Kind string `json:"kind"`
+	// Server skips the index and searches the user's server itself.
+	Server bool `json:"server"`
+}
+
+type TreeIndexRequest struct {
+	ConnectionID int32 `json:"connectionId"`
+	// OptIn also allows indexing a production connection.
+	OptIn bool `json:"optIn"`
+}
+
+func (req TreeIndexRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.ConnectionID, validation.Required, validation.Min(0)),
+	)
 }
 
 func (req TreeSearchRequest) Validate() error {

@@ -8,6 +8,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	"github.com/dbo-studio/dbo/internal/repository"
+	serviceCatalog "github.com/dbo-studio/dbo/internal/service/catalog"
 	serviceSafemode "github.com/dbo-studio/dbo/internal/service/safemode"
 	serviceSecretStore "github.com/dbo-studio/dbo/internal/service/secret_store"
 	"github.com/dbo-studio/dbo/pkg/apperror"
@@ -48,6 +49,7 @@ type IConnectionServiceImpl struct {
 	unlockStore      *serviceSafemode.UnlockStore
 	safeModePassword serviceSafemode.ISafeModePasswordService
 	logger           logger.Logger
+	catalog          serviceCatalog.ICatalogService
 }
 
 func NewConnectionService(
@@ -59,6 +61,7 @@ func NewConnectionService(
 	safeModePassword serviceSafemode.ISafeModePasswordService,
 	appCache cache.Cache,
 	appLogger logger.Logger,
+	catalog serviceCatalog.ICatalogService,
 ) IConnectionService {
 	c := appCache
 
@@ -72,6 +75,7 @@ func NewConnectionService(
 		unlockStore:      serviceSafemode.NewUnlockStore(c),
 		safeModePassword: safeModePassword,
 		logger:           appLogger,
+		catalog:          catalog,
 	}
 }
 

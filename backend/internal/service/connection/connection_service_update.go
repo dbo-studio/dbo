@@ -176,6 +176,11 @@ func (s IConnectionServiceImpl) Update(ctx context.Context, connectionID int32, 
 			return nil, apperror.InternalServerError(fmt.Errorf("failed to refresh connection pool: %w", err))
 		}
 
+		// It may point at another server now.
+		if err := s.catalog.Forget(ctx, connection.ID); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+
 		if err := s.cache.DeleteByPrefix(ctx, cache.ConnectionPrefix(connection.ID)); err != nil {
 			return nil, apperror.InternalServerError(err)
 		}

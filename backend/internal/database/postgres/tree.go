@@ -174,8 +174,8 @@ func buildSchema(_ context.Context, r *PostgresRepository, dbName, schemaName st
 	return schemaNode, nil
 }
 
-func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaName string, container contract.TreeNodeType) (*contract.TreeNode, error) {
-	containerNode := &contract.TreeNode{
+func newContainerNode(r *PostgresRepository, dbName, schemaName string, container contract.TreeNodeType) *contract.TreeNode {
+	return &contract.TreeNode{
 		ID:          fmt.Sprintf("%s.%s.%s", dbName, schemaName, container),
 		Name:        string(container),
 		Type:        container,
@@ -183,6 +183,14 @@ func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaNa
 		ContextMenu: r.ContextMenu(container),
 		Children:    make([]contract.TreeNode, 0),
 	}
+}
+
+func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaName string, container contract.TreeNodeType) (*contract.TreeNode, error) {
+	containerNode := newContainerNode(r, dbName, schemaName, container)
+	add := func(name, label string) {
+		containerNode.Children = append(containerNode.Children, objectNode(r, dbName, schemaName, container, name, label))
+	}
+
 	switch container {
 	case contract.TableContainerNodeType:
 		tables, err := r.tables(ctx, &dbName, &schemaName, true)
@@ -191,22 +199,7 @@ func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaNa
 		}
 
 		for _, table := range tables {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:   fmt.Sprintf("%s.%s.%s", dbName, schemaName, table.Name),
-				Name: table.Name,
-				Icon: lo.ToPtr("sheet"),
-				Type: contract.TableNodeType,
-				Action: &contract.TreeNodeAction{
-					Type: contract.TreeNodeActionTypeTab,
-					Params: map[string]any{
-						"path":     "data",
-						"table":    table.Name,
-						"editable": true,
-					},
-				},
-				ContextMenu: r.ContextMenu(contract.TableNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(table.Name, table.Name)
 		}
 	case contract.ViewContainerNodeType:
 		views, err := r.views(ctx, &dbName, &schemaName, true)
@@ -215,22 +208,7 @@ func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaNa
 		}
 
 		for _, view := range views {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:   fmt.Sprintf("%s.%s.%s", dbName, schemaName, view.Name),
-				Name: view.Name,
-				Type: contract.ViewNodeType,
-				Icon: lo.ToPtr("sheet"),
-				Action: &contract.TreeNodeAction{
-					Type: contract.TreeNodeActionTypeTab,
-					Params: map[string]any{
-						"path":     "data",
-						"table":    view.Name,
-						"editable": false,
-					},
-				},
-				ContextMenu: r.ContextMenu(contract.ViewNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(view.Name, view.Name)
 		}
 	case contract.MaterializedViewContainerNodeType:
 		mvs, err := r.materializedViews(ctx, &dbName, &schemaName, true)
@@ -239,41 +217,16 @@ func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaNa
 		}
 
 		for _, mv := range mvs {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:   fmt.Sprintf("%s.%s.%s", dbName, schemaName, mv.Name),
-				Name: mv.Name,
-				Type: contract.MaterializedViewNodeType,
-				Action: &contract.TreeNodeAction{
-					Type: contract.TreeNodeActionTypeTab,
-					Params: map[string]any{
-						"path":     "data",
-						"table":    mv.Name,
-						"editable": false,
-					},
-				},
-				ContextMenu: r.ContextMenu(contract.MaterializedViewNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(mv.Name, mv.Name)
 		}
 	case contract.FunctionContainerNodeType, contract.ProcedureContainerNodeType:
-		procedure := container == contract.ProcedureContainerNodeType
-
-		routines, err := r.routines(ctx, &dbName, &schemaName, procedure)
+		routines, err := r.routines(ctx, &dbName, &schemaName, container == contract.ProcedureContainerNodeType)
 		if err != nil {
 			return nil, apperror.DriverError(err)
 		}
 
-		nodeType := lo.Ternary(procedure, contract.ProcedureNodeType, contract.FunctionNodeType)
-
 		for _, routine := range routines {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:          fmt.Sprintf("%s.%s.%s", dbName, schemaName, routineNodeName(routine)),
-				Name:        routine.Name + "(" + routine.IdentityArgs + ")",
-				Type:        nodeType,
-				Action:      editAction(r.ContextMenu(nodeType)),
-				ContextMenu: r.ContextMenu(nodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(routineNodeName(routine), routine.Name+"("+routine.IdentityArgs+")")
 		}
 	case contract.SequenceContainerNodeType:
 		sequences, err := r.sequences(ctx, &dbName, &schemaName, true)
@@ -282,14 +235,7 @@ func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaNa
 		}
 
 		for _, sequence := range sequences {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:          fmt.Sprintf("%s.%s.%s", dbName, schemaName, sequence.Name),
-				Name:        sequence.Name,
-				Type:        contract.SequenceNodeType,
-				Action:      editAction(r.ContextMenu(contract.SequenceNodeType)),
-				ContextMenu: r.ContextMenu(contract.SequenceNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(sequence.Name, sequence.Name)
 		}
 	case contract.TypeContainerNodeType:
 		enums, err := r.enumTypes(ctx, &dbName, &schemaName, true)
@@ -298,20 +244,59 @@ func buildContainer(ctx context.Context, r *PostgresRepository, dbName, schemaNa
 		}
 
 		for _, enum := range enums {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:          fmt.Sprintf("%s.%s.%s", dbName, schemaName, enum.Name),
-				Name:        enum.Name,
-				Type:        contract.TypeNodeType,
-				Action:      editAction(r.ContextMenu(contract.TypeNodeType)),
-				ContextMenu: r.ContextMenu(contract.TypeNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(enum.Name, enum.Name)
 		}
 	default:
 		return nil, fmt.Errorf("unsupported container type: %s", container)
 	}
 
 	return containerNode, nil
+}
+
+// objectNode is one object of a container. name ends the node id; label is what the tree shows.
+func objectNode(r *PostgresRepository, dbName, schemaName string, container contract.TreeNodeType, name, label string) contract.TreeNode {
+	node := contract.TreeNode{
+		ID:       fmt.Sprintf("%s.%s.%s", dbName, schemaName, name),
+		Name:     label,
+		Children: make([]contract.TreeNode, 0),
+	}
+
+	switch container {
+	case contract.TableContainerNodeType:
+		node.Type = contract.TableNodeType
+		node.Icon = lo.ToPtr("sheet")
+	case contract.ViewContainerNodeType:
+		node.Type = contract.ViewNodeType
+		node.Icon = lo.ToPtr("sheet")
+	case contract.MaterializedViewContainerNodeType:
+		node.Type = contract.MaterializedViewNodeType
+	case contract.FunctionContainerNodeType:
+		node.Type = contract.FunctionNodeType
+	case contract.ProcedureContainerNodeType:
+		node.Type = contract.ProcedureNodeType
+	case contract.SequenceContainerNodeType:
+		node.Type = contract.SequenceNodeType
+	case contract.TypeContainerNodeType:
+		node.Type = contract.TypeNodeType
+	}
+
+	node.ContextMenu = r.ContextMenu(node.Type)
+
+	switch container {
+	case contract.TableContainerNodeType, contract.ViewContainerNodeType, contract.MaterializedViewContainerNodeType:
+		node.Action = &contract.TreeNodeAction{
+			Type: contract.TreeNodeActionTypeTab,
+			Params: map[string]any{
+				"path":     "data",
+				"table":    name,
+				"editable": container == contract.TableContainerNodeType,
+			},
+		}
+	default:
+		node.Action = editAction(node.ContextMenu)
+	}
+
+	return node
 }
 
 // editAction makes double-click open the node's Edit form (first menu entry).

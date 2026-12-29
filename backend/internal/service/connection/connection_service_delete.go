@@ -42,5 +42,9 @@ func (s IConnectionServiceImpl) Delete(ctx context.Context, connectionID int32) 
 		return nil, err
 	}
 
+	if err := s.catalog.Forget(ctx, connection.ID); err != nil {
+		return nil, apperror.InternalServerError(err)
+	}
+
 	return s.Index(ctx)
 }

@@ -122,6 +122,10 @@ func (s *ISchemaServiceImpl) ApplyChange(ctx context.Context, req *dto.SchemaCha
 	defer func() {
 		// Cache keys are owner-scoped (tree, autocomplete); the bare connection prefix matches none of them.
 		_ = s.cache.DeleteByPrefix(context.WithoutCancel(ctx), cache.OwnerConnectionPrefix(helper.CtxOwnerID(ctx), connection.ID))
+
+		if class != sqlguard.ClassWriteDML {
+			s.catalog.Touch(ctx, connection.ID, lo.Map(steps, func(step changeStep, _ int) string { return step.nodeID })...)
+		}
 	}()
 
 	atomic, isAtomic := repo.(contract.AtomicExecutor)

@@ -12,5 +12,6 @@ var (
 	_ databaseContract.DBToolsRepository        = (*MySQLRepository)(nil)
 	_ databaseContract.TableStructureRepository = (*MySQLRepository)(nil)
 	_ databaseContract.WritePreviewRepository   = (*MySQLRepository)(nil)
+	_ databaseContract.CatalogProvider          = (*MySQLRepository)(nil)
 	_ ddl.TablePlanBuilder                      = (*MySQLRepository)(nil)
 )

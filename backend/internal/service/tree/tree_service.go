@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/database"
@@ -15,6 +14,7 @@ import (
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/internal/repository"
+	serviceCatalog "github.com/dbo-studio/dbo/internal/service/catalog"
 	serviceSafemode "github.com/dbo-studio/dbo/internal/service/safemode"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/cache"
@@ -29,6 +29,7 @@ type ITreeService interface {
 	EndServerActivity(ctx context.Context, id int32, idTarget, token string, confirmed bool) error
 	Tree(ctx context.Context, req *dto.TreeListRequest) (*contract.TreeNode, error)
 	Search(ctx context.Context, req *dto.TreeSearchRequest) (*TreeSearchResponse, error)
+	Index(ctx context.Context, req *dto.TreeIndexRequest) error
 	Tabs(ctx context.Context, req *dto.ObjectTabsRequest) ([]contract.FormTab, error)
 	ObjectDetail(ctx context.Context, req *dto.ObjectDetailRequest) (*contract.FormResponse, error)
 	GetDynamicFieldOptions(ctx context.Context, req *dto.DynamicFieldOptionsRequest) ([]contract.FormFieldOption, error)
@@ -43,9 +44,10 @@ type ITreeServiceImpl struct {
 	cm             *databaseConnection.ConnectionManager
 	cache          cache.Cache
 	unlockStore    *serviceSafemode.UnlockStore
+	catalog        serviceCatalog.ICatalogService
 }
 
-func NewTreeService(cr repository.IConnectionRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache) *ITreeServiceImpl {
+func NewTreeService(cr repository.IConnectionRepo, cm *databaseConnection.ConnectionManager, appCache cache.Cache, catalog serviceCatalog.ICatalogService) *ITreeServiceImpl {
 	c := appCache
 
 	return &ITreeServiceImpl{
@@ -53,14 +55,30 @@ func NewTreeService(cr repository.IConnectionRepo, cm *databaseConnection.Connec
 		cm:             cm,
 		cache:          c,
 		unlockStore:    serviceSafemode.NewUnlockStore(c),
+		catalog:        catalog,
 	}
 }
 
 func (i ITreeServiceImpl) Tree(ctx context.Context, req *dto.TreeListRequest) (*contract.TreeNode, error) {
+	tree, err := i.level(ctx, req)
+	// The root is what a client loads right after it connects.
+	if err == nil && req.ParentID == "" {
+		i.catalog.Ensure(ctx, uint(req.ConnectionID))
+	}
+
+	return tree, err
+}
+
+func (i ITreeServiceImpl) level(ctx context.Context, req *dto.TreeListRequest) (*contract.TreeNode, error) {
+	// The web server reuses the memory of request strings, while the catalog keeps the ids built from this one.
+	req.ParentID = strings.Clone(req.ParentID)
+	ownerID := helper.CtxOwnerID(ctx)
+	key := cache.TreeKey(ownerID, uint(req.ConnectionID), req.ParentID)
+
 	if lo.FromPtr(req.FromCache) {
 		var tree *contract.TreeNode
 
-		err := i.cache.Get(ctx, cache.TreeKey(helper.CtxOwnerID(ctx), uint(req.ConnectionID), req.ParentID), &tree)
+		err := i.cache.Get(ctx, key, &tree)
 		if err == nil && tree != nil {
 			return tree, nil
 		}
@@ -71,19 +89,19 @@ func (i ITreeServiceImpl) Tree(ctx context.Context, req *dto.TreeListRequest) (*
 		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
 	}
 
-	key := cache.TreeKey(helper.CtxOwnerID(ctx), connection.ID, req.ParentID)
-	// Only an explicit root refresh invalidates the entire connection.
-	if req.ParentID == "" && req.FromCache != nil && !*req.FromCache {
-		err = i.cache.DeleteByPrefix(ctx, cache.OwnerConnectionPrefix(helper.CtxOwnerID(ctx), connection.ID))
-		if err == nil {
-			err = i.cache.DeleteByPrefix(ctx, cache.ConnectionPrefix(connection.ID))
+	// Opening a node must not throw away its siblings. A refresh drops the drivers' own metadata cache, or it
+	// would get the old names back; only a refresh of the root drops the other levels too.
+	if !lo.FromPtr(req.FromCache) {
+		stale := []string{cache.ConnectionPrefix(connection.ID), cache.AutoCompleteCachePrefix(ownerID, connection.ID)}
+		if req.ParentID == "" {
+			stale = append(stale, cache.OwnerConnectionPrefix(ownerID, connection.ID))
 		}
-	} else {
-		err = i.cache.Delete(ctx, key)
-	}
 
-	if err != nil {
-		return nil, apperror.InternalServerError(err)
+		for _, prefix := range stale {
+			if err := i.cache.DeleteByPrefix(ctx, prefix); err != nil {
+				return nil, apperror.InternalServerError(err)
+			}
+		}
 	}
 
 	repo, err := database.NewTreeRepository(ctx, connection, i.cm)
@@ -96,12 +114,29 @@ func (i ITreeServiceImpl) Tree(ctx context.Context, req *dto.TreeListRequest) (*
 		return nil, apperror.InternalServerError(err)
 	}
 
-	err = i.cache.Set(ctx, key, tree, lo.ToPtr(time.Minute*30))
+	err = i.cache.Set(ctx, key, tree, lo.ToPtr(treeLevelCacheTTL))
 	if err != nil {
 		return nil, err
 	}
 
+	// The tree itself is right even when the search index could not be brought up to date.
+	if err := i.catalog.Put(ctx, connection, contract.TreeLevel{ParentID: req.ParentID, Node: tree}); err != nil {
+		i.cm.Logger().Error(err)
+	}
+
 	return tree, nil
+}
+
+// Index reads the names of the whole connection again in the background, for the tree search.
+func (i ITreeServiceImpl) Index(ctx context.Context, req *dto.TreeIndexRequest) error {
+	connection, err := i.connectionRepo.Find(ctx, req.ConnectionID)
+	if err != nil {
+		return apperror.NotFound(apperror.ErrConnectionNotFound)
+	}
+
+	i.catalog.Refresh(ctx, connection.ID, req.OptIn)
+
+	return nil
 }
 
 // objectForms returns the driver behind the object-form routes: SQL drivers, or a NoSQL driver that offers forms.
@@ -176,6 +211,14 @@ func (i ITreeServiceImpl) ObjectExecute(ctx context.Context, req *dto.ObjectExec
 	if err != nil {
 		return nil, err
 	}
+
+	// A database cannot be renamed while an index is connected to it.
+	if action := contract.TreeNodeActionName(req.Action); action == contract.EditDatabaseAction || action == contract.DropDatabaseAction {
+		i.catalog.Cancel(ctx, connection.ID)
+	}
+
+	// Also after a failure: some of the statements may have run.
+	defer i.catalog.Touch(ctx, connection.ID, req.NodeID)
 
 	result, err := repo.Execute(ctx, req.NodeID, contract.TreeNodeActionName(req.Action), req.Params)
 	if err != nil {

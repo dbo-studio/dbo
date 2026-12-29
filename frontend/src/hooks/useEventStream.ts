@@ -5,6 +5,7 @@ import { announce } from '@/core/notifications/announce';
 import { openNotification } from '@/core/notifications/openNotification';
 import api from '@/api';
 import { useJobEventsStore } from '@/store/jobEvents/jobEvents.store';
+import { useTreeStore } from '@/store/treeStore/tree.store';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useSwitchConnection } from './useSwitchConnection';
@@ -40,7 +41,15 @@ export const useEventStream = (enabled: boolean): void => {
         void refetchNotifications();
         void announce(notification, (n) => void openNotification(n, switchRef.current));
       },
+      onCatalog: ({ connectionId, status, done, total }) => {
+        useTreeStore.getState().setIndexing(connectionId, status === 'running' ? { done, total } : undefined);
+        if (status !== 'done') return;
+        void queryClient.invalidateQueries({ queryKey: ['treeSearch', connectionId] });
+        void queryClient.invalidateQueries({ queryKey: ['command-objects', connectionId] });
+      },
       onReconnect: () => {
+        // The end of an index may have been missed; a running one reports again with its next step.
+        useTreeStore.setState({ indexing: {} });
         // Whatever ended while the stream was down: the inbox and the queries tabs are waiting on.
         void refetchNotifications();
         seedActiveJobs();

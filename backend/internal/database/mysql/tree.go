@@ -133,14 +133,22 @@ func buildDatabase(_ context.Context, r *MySQLRepository, dbName string) (*contr
 	return dbNode, nil
 }
 
-func buildContainer(ctx context.Context, r *MySQLRepository, dbName string, container contract.TreeNodeType) (*contract.TreeNode, error) {
-	containerNode := &contract.TreeNode{
+func newContainerNode(r *MySQLRepository, dbName string, container contract.TreeNodeType) *contract.TreeNode {
+	return &contract.TreeNode{
 		ID:          fmt.Sprintf("%s.%s", dbName, container),
 		Name:        string(container),
 		Type:        container,
 		HasChildren: true,
 		ContextMenu: r.ContextMenu(container),
 		Children:    make([]contract.TreeNode, 0),
+	}
+}
+
+func buildContainer(ctx context.Context, r *MySQLRepository, dbName string, container contract.TreeNodeType) (*contract.TreeNode, error) {
+	containerNode := newContainerNode(r, dbName, container)
+
+	add := func(name string) {
+		containerNode.Children = append(containerNode.Children, objectNode(r, dbName, container, name))
 	}
 
 	switch container {
@@ -151,22 +159,7 @@ func buildContainer(ctx context.Context, r *MySQLRepository, dbName string, cont
 		}
 
 		for _, table := range tables {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:   fmt.Sprintf("%s.%s", dbName, table.Name),
-				Name: table.Name,
-				Icon: lo.ToPtr("sheet"),
-				Type: contract.TableNodeType,
-				Action: &contract.TreeNodeAction{
-					Type: contract.TreeNodeActionTypeTab,
-					Params: map[string]any{
-						"path":     "data",
-						"table":    table.Name,
-						"editable": true,
-					},
-				},
-				ContextMenu: r.ContextMenu(contract.TableNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(table.Name)
 		}
 	case contract.ViewContainerNodeType:
 		views, err := r.views(ctx, &dbName, true)
@@ -175,42 +168,16 @@ func buildContainer(ctx context.Context, r *MySQLRepository, dbName string, cont
 		}
 
 		for _, view := range views {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:   fmt.Sprintf("%s.%s", dbName, view.Name),
-				Name: view.Name,
-				Type: contract.ViewNodeType,
-				Icon: lo.ToPtr("sheet"),
-				Action: &contract.TreeNodeAction{
-					Type: contract.TreeNodeActionTypeTab,
-					Params: map[string]any{
-						"path":     "data",
-						"table":    view.Name,
-						"editable": false,
-					},
-				},
-				ContextMenu: r.ContextMenu(contract.ViewNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(view.Name)
 		}
 	case contract.FunctionContainerNodeType, contract.ProcedureContainerNodeType:
-		procedure := container == contract.ProcedureContainerNodeType
-
-		routines, err := r.routines(ctx, dbName, procedure)
+		routines, err := r.routines(ctx, dbName, container == contract.ProcedureContainerNodeType)
 		if err != nil {
 			return nil, apperror.DriverError(err)
 		}
 
-		nodeType := lo.Ternary(procedure, contract.ProcedureNodeType, contract.FunctionNodeType)
-
 		for _, routine := range routines {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:          fmt.Sprintf("%s.%s", dbName, routine.Name),
-				Name:        routine.Name,
-				Type:        nodeType,
-				Action:      editAction(r.ContextMenu(nodeType)),
-				ContextMenu: r.ContextMenu(nodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(routine.Name)
 		}
 	case contract.EventContainerNodeType:
 		events, err := r.events(ctx, dbName)
@@ -219,20 +186,53 @@ func buildContainer(ctx context.Context, r *MySQLRepository, dbName string, cont
 		}
 
 		for _, event := range events {
-			containerNode.Children = append(containerNode.Children, contract.TreeNode{
-				ID:          fmt.Sprintf("%s.%s", dbName, event.Name),
-				Name:        event.Name,
-				Type:        contract.EventNodeType,
-				Action:      editAction(r.ContextMenu(contract.EventNodeType)),
-				ContextMenu: r.ContextMenu(contract.EventNodeType),
-				Children:    make([]contract.TreeNode, 0),
-			})
+			add(event.Name)
 		}
 	default:
 		return nil, fmt.Errorf("unsupported container type: %s", container)
 	}
 
 	return containerNode, nil
+}
+
+func objectNode(r *MySQLRepository, dbName string, container contract.TreeNodeType, name string) contract.TreeNode {
+	node := contract.TreeNode{
+		ID:       fmt.Sprintf("%s.%s", dbName, name),
+		Name:     name,
+		Children: make([]contract.TreeNode, 0),
+	}
+
+	switch container {
+	case contract.TableContainerNodeType:
+		node.Type = contract.TableNodeType
+	case contract.ViewContainerNodeType:
+		node.Type = contract.ViewNodeType
+	case contract.FunctionContainerNodeType:
+		node.Type = contract.FunctionNodeType
+	case contract.ProcedureContainerNodeType:
+		node.Type = contract.ProcedureNodeType
+	case contract.EventContainerNodeType:
+		node.Type = contract.EventNodeType
+	}
+
+	node.ContextMenu = r.ContextMenu(node.Type)
+
+	switch container {
+	case contract.TableContainerNodeType, contract.ViewContainerNodeType:
+		node.Icon = lo.ToPtr("sheet")
+		node.Action = &contract.TreeNodeAction{
+			Type: contract.TreeNodeActionTypeTab,
+			Params: map[string]any{
+				"path":     "data",
+				"table":    name,
+				"editable": container == contract.TableContainerNodeType,
+			},
+		}
+	default:
+		node.Action = editAction(node.ContextMenu)
+	}
+
+	return node
 }
 
 // editAction makes double-click open the node's Edit form (first menu entry).

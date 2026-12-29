@@ -16,12 +16,6 @@ export type FlatLoadingRow = { kind: 'loading'; key: string; level: number; empt
 
 export type FlatRow = FlatNodeRow | FlatLoadingRow;
 
-const matchesName = (node: TreeNodeType, term: string): boolean => node.name.toLowerCase().includes(term);
-
-/** True when the node or any already-loaded descendant matches the search term. */
-const matchesSearch = (node: TreeNodeType, term: string): boolean =>
-  matchesName(node, term) || (node.children ?? []).some((child) => matchesSearch(child, term));
-
 /**
  * Turns the lazily loaded tree into the visible list of rows. Only expanded, already-loaded folders
  * contribute rows; collapsed or unloaded folders are a single row, so nothing here triggers loading.
@@ -32,10 +26,16 @@ export function flattenTree(
   loadingIds: ReadonlySet<string>,
   searchTerm: string,
   collapsedDuringSearch: ReadonlySet<string> = new Set(),
-  emptyIds: ReadonlySet<string> = new Set()
+  emptyIds: ReadonlySet<string> = new Set(),
+  hitIds: ReadonlySet<string> = new Set()
 ): FlatRow[] {
   const term = searchTerm.trim().toLowerCase();
   const rows: FlatRow[] = [];
+
+  // The search service also finds names that do not contain the term as typed, such as "ord_cre" for orders_created.
+  const matchesName = (node: TreeNodeType): boolean => node.name.toLowerCase().includes(term) || hitIds.has(node.id);
+  /** True when the node or any already-loaded descendant matches the search term. */
+  const matchesSearch = (node: TreeNodeType): boolean => matchesName(node) || (node.children ?? []).some(matchesSearch);
 
   const visit = (
     node: TreeNodeType,
@@ -46,9 +46,8 @@ export function flattenTree(
   ): void => {
     const children = node.children ?? [];
     // A name match keeps every child (so "Tables" stays browsable); otherwise only the matching path.
-    const visibleChildren =
-      term && !matchesName(node, term) ? children.filter((c) => matchesSearch(c, term)) : children;
-    const searchReveals = Boolean(term) && visibleChildren.length > 0 && children.some((c) => matchesSearch(c, term));
+    const visibleChildren = term && !matchesName(node) ? children.filter((c) => matchesSearch(c)) : children;
+    const searchReveals = Boolean(term) && visibleChildren.length > 0 && children.some((c) => matchesSearch(c));
     const isExpanded = expandedIds.has(node.id) || (searchReveals && !collapsedDuringSearch.has(node.id));
 
     rows.push({ kind: 'node', key: node.id, node, level, posInSet, setSize, parentId, isExpanded });
@@ -68,7 +67,7 @@ export function flattenTree(
     visibleChildren.forEach((child, index) => visit(child, level + 1, index + 1, visibleChildren.length, node.id));
   };
 
-  if (root && (!term || matchesSearch(root, term))) {
+  if (root && (!term || matchesSearch(root))) {
     visit(root, 0, 1, 1, null);
   }
 

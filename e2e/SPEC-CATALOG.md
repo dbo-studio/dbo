@@ -29,6 +29,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `clickhouse/safe-mode.spec.ts`
 - `clickhouse/saved-history.spec.ts`
 - `clickhouse/storage.spec.ts`
+- `clickhouse/tree-search-index.spec.ts`
 
 ## mongo
 - `mongo/aggregate.spec.ts`
@@ -76,6 +77,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `mssql/report-filters.spec.ts`
 - `mssql/safe-mode.spec.ts`
 - `mssql/saved-history.spec.ts`
+- `mssql/tree-search-index.spec.ts`
 
 ## mysql
 - `mysql/ai-agent-partial-apply.spec.ts`
@@ -109,6 +111,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `mysql/questions-api.spec.ts`
 - `mysql/report-filters.spec.ts`
 - `mysql/safe-mode.spec.ts`
+- `mysql/tree-search-index.spec.ts`
 
 ## pg
 - `pg/ai-agent-create-database.spec.ts`
@@ -150,6 +153,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `pg/questions-api.spec.ts`
 - `pg/report-filters.spec.ts`
 - `pg/schema-apply-atomic.spec.ts`
+- `pg/tree-search-index.spec.ts`
 
 ## redis
 - `redis/ai-tools.spec.ts`
@@ -293,5 +297,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/sql-files.spec.ts`
 - `sqlite/subscription-auto-pause.spec.ts`
 - `sqlite/tree-keyboard.spec.ts`
+- `sqlite/tree-refresh.spec.ts`
+- `sqlite/tree-search-index.spec.ts`
 - `sqlite/tree-search.spec.ts`
 - `sqlite/workspace-empty.spec.ts`
