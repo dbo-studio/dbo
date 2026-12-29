@@ -26,7 +26,9 @@ type ChatRequest struct {
 	Engine           string `json:"-"`
 	ModeInstructions string `json:"-"`
 	// Summary stands in for the chat's older messages, which are no longer sent.
-	Summary       string `json:"-"`
+	Summary string `json:"-"`
+	// EarlierTools is what the last tool calls of earlier turns returned.
+	EarlierTools  string `json:"-"`
 	Tools         []openai.ChatCompletionToolUnionParam
 	ExtraMessages []openai.ChatCompletionMessageParamUnion
 	// McpURL and McpToken give a local agent, which runs its own tool loop, the Tools of this turn over MCP.

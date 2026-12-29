@@ -105,19 +105,27 @@ test.describe("Boards in the sidebar", () => {
 
         const name = `Signups ${suffix}`;
 
+        const creates: string[] = [];
+        page.on("request", request => {
+          if (request.method() === "POST" && new URL(request.url()).pathname === "/api/questions") creates.push(request.url());
+        });
         await test.step("New report from the Boards view opens its editor", async () => {
           await boards.newReport();
+          await expect(page.getByTestId("ai-report-title")).toBeVisible();
+          expect(creates).toHaveLength(0);
           await expect(page.getByTestId("question-tab")).toBeVisible();
           await expect(page.getByTestId("ai-report-editor")).toBeVisible();
         });
 
         await test.step("Rename, change the chart and save", async () => {
           await page.getByTestId("ai-report-title").fill(name);
-          await page.getByTestId("ai-report-type-number").click();
+          await page.getByTestId("ai-report-type").click();
+          await page.getByRole("option", {name: "Number", exact:true}).click();
           await page.getByTestId("ai-report-run").click();
           await page.getByTestId("ai-report-save-canvas").click();
           await boards.open();
           await expect(boards.item(name)).toBeVisible();
+          expect(creates).toHaveLength(1);
         });
 
         await test.step("Saved changes survive a reload", async () => {
@@ -125,10 +133,7 @@ test.describe("Boards in the sidebar", () => {
           await tree.waitForTreeLoad();
           await boards.openItem(name);
           await expect(page.getByTestId("ai-report-title")).toHaveValue(name);
-          await expect(page.getByTestId("ai-report-type-number")).toHaveAttribute(
-            "aria-checked",
-            "true",
-          );
+          await expect(page.getByTestId("ai-report-type")).toContainText("Number");
         });
 
         await test.step("Delete asks first, then removes it and its tab", async () => {
@@ -229,6 +234,49 @@ test.describe("Boards in the sidebar", () => {
           await expect(cards.nth(2).getByTestId("ai-chart")).toContainText("2");
         });
 
+        await test.step("Keep multiple selections and a relative preset across reload", async () => {
+          await page.getByTestId("param-region").getByRole("combobox").click();
+          await page.getByRole("option", {name:"west",exact:true}).click();
+          const count=page.getByTestId("ai-board-card").nth(2).getByTestId("ai-chart");
+          await expect(count).toContainText("3");
+          await page.getByTestId("param-amount-preset").getByRole("combobox").click();
+          await page.getByRole("option", {name:"Last 7 days",exact:true}).click();
+          await expect.poll(()=>new URL(page.url()).searchParams.get("filter.amount")).toBe("@last7");
+          await page.reload();
+          await tree.waitForTreeLoad();
+          await boards.openItem(boardName);
+          await expect(page.getByTestId("param-amount-preset")).toContainText("Last 7 days");
+          await expect(page.getByTestId("param-region")).toContainText("east");
+          await expect(page.getByTestId("param-region")).toContainText("west");
+          await expect(page.getByTestId("param-n")).toHaveValue("21");
+        });
+
+        await test.step("Map one input to two reports and leave the third on its saved defaults", async () => {
+          await page.getByTestId("dashboard-edit").click();
+          await page.getByTestId("board-edit-filters").click();
+          const panel = page.getByTestId("board-filter-editor");
+          const entry = panel.getByTestId("board-filter");
+          await expect(entry).toHaveCount(4);
+          await entry.first().getByTestId("filter-default").fill("ready");
+          await entry.nth(1).getByTestId("filter-name").fill("units");
+          await entry.nth(1).getByTestId("filter-default").fill("6");
+          await entry.last().getByTestId("remove-filter").click();
+          await entry.last().getByTestId("remove-filter").click();
+          await page.getByTestId("board-filters-save").click();
+          await expect(panel).toHaveCount(0);
+          await page.getByTestId("dashboard-edit").click();
+          await page.reload();
+          await tree.waitForTreeLoad();
+          await boards.openItem(boardName);
+          const cards = page.getByTestId("ai-board-card");
+          await expect(cards.nth(1).getByTestId("ai-chart")).toContainText("12");
+          await page.getByTestId("param-units").fill("11");
+          await page.getByTestId("param-units").press("Enter");
+          await expect(cards.first().getByTestId("ai-chart")).toContainText("11");
+          await expect(cards.nth(1).getByTestId("ai-chart")).toContainText("22");
+          await expect(cards.nth(2).getByTestId("ai-chart")).toContainText("2");
+        });
+
         await test.step("The editor asks for the filters of the SQL it runs", async () => {
           await boards.openItem(`Double ${suffix}`);
           await expect(page.getByTestId("question-tab")).toBeVisible();
@@ -280,11 +328,16 @@ test.describe("Boards in the sidebar", () => {
           data: Array<{ id: number; name: string }>;
         };
         const connectionId = connections.data.find((item) => item.name === connectionName)?.id as number;
+        const settings = {
+          type: "table", y: ["v"], group: "label", size: "v", goal: 100,
+          format: "currency", decimals: 0, currency: "EUR", xLabel: "Category",
+          yLabel: "Sales", sort: "y-desc", limit: 5,
+        };
         const reportName = `Totals ${suffix}`;
         const question = (
           await (
             await page.request.post("/api/questions", {
-              data: { connectionId, name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v", chart: { type: "table", y: [] } },
+              data: { connectionId, name: reportName, sql: "SELECT {{title}} AS label, 7 AS v", chart: settings, params: {title:"a,b"} },
             })
           ).json()
         ).data.id;
@@ -295,12 +348,35 @@ test.describe("Boards in the sidebar", () => {
         const pinned = (
           await (await page.request.post(`/api/dashboards/${board}/cards`, { data: { questionId: question } })).json()
         ).data.cards[0].id;
-        await page.request.patch(`/api/dashboards/${board}/cards/${pinned}`, { data: { width: 2 } });
+        const tabs=[{id:"sales",name:"Sales"},{id:"main",name:"Notes"}];
+        const fileFilter = {
+          tabId:"sales",
+          name: "category", type: "text", default: "a,b", required: true,
+          targets: [{ card: 0, param: "title" }],
+        };
+        await test.step("Persist a bounded grid layout and reject stale or invalid requests", async () => {
+          const cell = { id: pinned, x: 2, y: 4, w: 9, h: 6 };
+          const put = (cards: typeof cell[]) => page.request.put(`/api/dashboards/${board}/layout`, { data: { cards:cards.map(card=>({...card,tabId:"sales"})),tabs } });
+          const saved = await put([cell]);
+          expect(saved.ok()).toBeTruthy();
+          expect((await saved.json()).data.cards[0]).toMatchObject({ ...cell, position: 0, width: 2 });
+          for (const cards of [[], [cell, cell], [{ ...cell, id: pinned + 1 }], [{ ...cell, x: 4 }], [{ ...cell, h: 1 }]]) {
+            expect((await put(cards)).status()).toBe(400);
+          }
+          const boards = (await (await page.request.get(`/api/dashboards?connectionId=${connectionId}`)).json()).data;
+          expect(boards.find((item: {id:number}) => item.id === board).cards[0]).toMatchObject(cell);
+        });
 
+        await test.step("Save a filter linked to the report before exporting", async () => {
+          const saved = await page.request.put(`/api/dashboards/${board}/filters`, {
+            data: { filters: [{ ...fileFilter, targets: [{ cardId: pinned, param: "title" }] }] },
+          });
+          expect(saved.ok()).toBeTruthy();
+        });
         await page.reload();
         await tree.waitForTreeLoad();
         await boards.openItem(boardName);
-        const card = page.getByTestId("ai-board-card");
+        const card = page.getByTestId("ai-board-card").filter({has:page.getByTestId("board-open-report")});
         await expect(card.getByTestId("ai-board-card-updated")).toBeVisible();
 
         await test.step("A card downloads as CSV and PNG", async () => {
@@ -313,6 +389,13 @@ test.describe("Boards in the sidebar", () => {
           const png = page.waitForEvent("download");
           await card.getByTestId("ai-board-card-png").click();
           expect((await png).suggestedFilename()).toBe(`${reportName}.png`);
+        });
+
+        await test.step("Include a note in the exported dashboard", async () => {
+          const response = await page.request.post(`/api/dashboards/${board}/cards`, {
+            data: { tabId:"main",kind:"markdown", content:"**Source**: daily report" },
+          });
+          expect(response.ok()).toBeTruthy();
         });
 
         await test.step("The auto-refresh choice is kept per board", async () => {
@@ -333,7 +416,7 @@ test.describe("Boards in the sidebar", () => {
           expect(JSON.parse(text)).toMatchObject({
             version: 1,
             name: boardName,
-            cards: [{ width: 2, question: { name: reportName, sql: "SELECT 'a,b' AS label, 7 AS v" } }],
+            cards: [{ x:2, y:4, w:9, h:6, width: 2, question: { name: reportName, sql: "SELECT {{title}} AS label, 7 AS v" } }, {kind:"markdown",content:"**Source**: daily report"}],
           });
           return text;
         });
@@ -346,7 +429,32 @@ test.describe("Boards in the sidebar", () => {
           await (await chooser).setFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(exported) });
           await expect(page.getByTestId("ai-board")).toHaveAttribute("data-board", boardName);
           await expect(card).toHaveAttribute("data-width", "2");
-          await expect(card.getByTestId("ai-chart")).toContainText("a,b");
+          await expect(card.getByTestId("ai-chart").getByTestId("ai-result-grid")).toBeVisible();
+          const again = page.waitForEvent("download");
+          await page.getByTestId("dashboard-export").click();
+          const file = JSON.parse(readFileSync(await (await again).path(), "utf8"));
+          expect(file.cards[0]).toMatchObject({ x:2, y:4, w:9, h:6 });
+          expect(file.cards[0].question.chart).toMatchObject(settings);
+          expect(file.filters).toEqual([fileFilter]);
+          expect(file.tabs).toEqual(tabs);
+          expect(file.cards[0].tabId).toBe("sales");
+          expect(file.cards[1]).toMatchObject({tabId:"main",kind:"markdown", content:"**Source**: daily report"});
+          expect(file.cards[1]).not.toHaveProperty("question");
+          await page.getByRole("tab",{name:"Notes",exact:true}).click();
+          await expect(page.getByTestId("board-text").locator("strong")).toHaveText("Source");
+          await expect(page.getByTestId("param-category")).toHaveCount(0);
+          await page.getByRole("tab",{name:"Sales",exact:true}).click();
+          await page.getByTestId("param-category").fill("imported");
+          await page.getByTestId("param-category").press("Enter");
+          await expect(card.getByTestId("ai-chart")).toContainText("imported");
+        });
+
+        await test.step("Duplicate the card and open its source report", async () => {
+          await page.getByTestId("dashboard-edit").click();
+          await card.getByTestId("board-duplicate-card").click();
+          await expect(card).toHaveCount(2);
+          await card.last().getByTestId("board-open-report").click();
+          await expect(page.getByTestId("ai-report-title")).toHaveValue(reportName);
         });
       });
     } finally {

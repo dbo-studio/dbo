@@ -79,8 +79,8 @@ func (r AiChatRepoImpl) Find(ctx context.Context, id uint, pagination *dto.Pagin
 
 func (r AiChatRepoImpl) Create(ctx context.Context, dto *dto.AiChatCreateRequest) (*model.AiChat, error) {
 	title := dto.Title
-	if len(dto.Title) > 20 {
-		title = dto.Title[0:20]
+	if runes := []rune(title); len(runes) > 20 {
+		title = string(runes[:20])
 	}
 
 	err := r.db.WithContext(ctx).
@@ -128,6 +128,20 @@ func (r AiChatRepoImpl) MessagesOfType(ctx context.Context, chatID uint, msgType
 	var messages []model.AiChatMessage
 
 	err := r.db.WithContext(ctx).Where("chat_id = ? AND type = ?", chatID, msgType).Order("id").Find(&messages).Error
+
+	return messages, err
+}
+
+func (r AiChatRepoImpl) MessagesBefore(ctx context.Context, chatID, id uint, count int) ([]model.AiChatMessage, error) {
+	var messages []model.AiChatMessage
+
+	err := r.db.WithContext(ctx).
+		Scopes(scope.Paginate(&dto.PaginationRequest{Count: &count})).
+		Where("chat_id = ? AND id < ?", chatID, id).
+		Order("id desc").
+		Find(&messages).Error
+
+	slices.Reverse(messages)
 
 	return messages, err
 }

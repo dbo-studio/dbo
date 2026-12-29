@@ -84,11 +84,11 @@ export async function update(page: Page, connectionId: number, nodeId: string, c
   });
 }
 
-export async function tree(page: Page, connectionId: number, parentId = "") {
+export async function tree(page: Page, connectionId: number, parentId = "", fromCache?: boolean) {
   const { body } = await call<{ data: { children: { id: string; name: string; type: string }[] } }>(
     page,
     "get",
-    `/tree?connectionId=${connectionId}${parentId ? `&parentId=${encodeURIComponent(parentId)}` : ""}`,
+    `/tree?connectionId=${connectionId}${parentId ? `&parentId=${encodeURIComponent(parentId)}` : ""}${fromCache === undefined ? "" : `&fromCache=${fromCache}`}`,
   );
   return body.data.children;
 }

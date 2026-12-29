@@ -17,6 +17,8 @@ const (
 // DashboardSubscription sends a dashboard snapshot (a CSV per report and a summary) on a schedule,
 // by email or to a webhook.
 type DashboardSubscription struct {
+	Alert       *ReportAlert `gorm:"serializer:json"`
+	LastFiredAt *time.Time
 	ID          uint   `gorm:"primaryKey,autoIncrement"`
 	OwnerID     string `gorm:"index;not null;default:''"`
 	DashboardID uint   `gorm:"index;not null"`

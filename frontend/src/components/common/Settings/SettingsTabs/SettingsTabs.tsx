@@ -18,9 +18,9 @@ type Props = { tabs: SettingsSubTab[]; initial?: string };
 
 /** Splits one settings section into a few related groups, one visible at a time. */
 export default function SettingsTabs({ tabs, initial }: Props): JSX.Element {
-  const [selected, setSelected] = useState(initial ?? tabs[0]?.id);
   const highlightId = (useSelectedTab() as { highlightId?: string } | undefined)?.highlightId;
   const target = highlightId ? tabs.find((t) => t.ids?.includes(highlightId))?.id : undefined;
+  const [selected, setSelected] = useState(target ?? initial ?? tabs[0]?.id);
   const [seen, setSeen] = useState(highlightId);
 
   // A search hit inside another tab opens that tab (render-time sync, so the target is mounted before it scrolls).

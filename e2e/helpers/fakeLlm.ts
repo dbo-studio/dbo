@@ -21,6 +21,10 @@ export class FakeLlm {
   summaryRequests = 0;
   /** Text of every system message the model received, one entry per completion request. */
   readonly systemPrompts: string[] = [];
+  /** Role and text of the messages after the system ones, one entry per streamed completion request. */
+  readonly conversations: Array<Array<{ role: string; content: string }>> = [];
+  /** When set, a non-stream completion comes back without choices, like a provider that filtered the answer. */
+  noChoices = false;
   script: ToolCallScript | null = null;
   /** Tool calls made one per round within a turn, before the answer; consumed in order. */
   queue: ToolCallScript[] = [];
@@ -128,17 +132,29 @@ export class FakeLlm {
           object: "chat.completion",
           created: 1,
           model: "fake-model",
-          choices: [
-            {
-              index: 0,
-              message: { role: "assistant", content: "ok" },
-              finish_reason: "stop",
-            },
-          ],
+          choices: this.noChoices
+            ? []
+            : [
+                {
+                  index: 0,
+                  message: { role: "assistant", content: "ok" },
+                  finish_reason: "stop",
+                },
+              ],
         }),
       );
       return;
     }
+
+    this.conversations.push(
+      (body.messages ?? [])
+        .filter((message) => message.role !== "system")
+        .map(({ role, content }) => ({
+          role,
+          content:
+            typeof content === "string" ? content : JSON.stringify(content),
+        })),
+    );
 
     const tools = (body.tools ?? []).map((tool) => tool.function?.name ?? "");
     if (tools.length > 0) {

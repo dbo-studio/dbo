@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { apiUrl, headers, j } from "../../helpers/nosql";
-import { ObjectTreePage } from "../../pages";
+import { ConnectionPage, ObjectTreePage } from "../../pages";
 import { useMongo } from "./_case";
 
 const mongoContainer = process.env.MONGO_TEST_CONTAINER ?? "dbo-studio-sample-mongo";
@@ -157,6 +157,41 @@ test.describe("MongoDB server tools", () => {
     await expect(page.getByRole("row").filter({ has: page.getByText("Replica set", { exact: true }) })).toContainText("Standalone");
     await new ObjectTreePage(page).getTreeNode("Operations").dblclick();
     await expect(page.getByTestId("server-tool")).toContainText(/Nothing is running|Operation/, { timeout: 15000 });
+  });
+
+  test("Server in the connection's menu opens the status page", async ({ page }) => {
+    const connections = new ConnectionPage(page);
+    await expect(page.getByTestId("connection-switcher-panel")).toBeHidden();
+    await connections.openSwitcher();
+    await connections.getConnectionItem(m.s.name).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Server", exact: true }).click();
+    const tool = page.getByTestId("server-tool");
+    await expect(tool.getByRole("row").filter({ has: page.getByText("Version", { exact: true }) })).toContainText(/\d+\.\d+/, { timeout: 15000 });
+    await expect(tool).not.toContainText("Unknown tool");
+  });
+
+  test("the terminal completes collections, methods and fields", async ({ page }) => {
+    await m.add(page, '{"shoeSize":42}');
+    await page.reload();
+    await page.getByTestId("open-terminal").click();
+    const terminal = page.getByTestId("db-terminal");
+    await expect(terminal).toContainText(`${m.s.name}>`, { timeout: 15000 });
+    await terminal.click();
+    await page.keyboard.type("use test");
+    await page.keyboard.press("Enter");
+    await expect(terminal).toContainText("switched to db test", { timeout: 15000 });
+
+    await page.keyboard.type(`db.${m.s.coll.slice(0, -1)}`);
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(".findO");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("({ shoe");
+    // Fields are sampled on demand; the grey rest of the name shows when they are in.
+    await expect(terminal).toContainText("({ shoeSize", { timeout: 15000 });
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type(": 42 })");
+    await page.keyboard.press("Enter");
+    await expect(terminal).toContainText('"shoeSize" => (integer) 42', { timeout: 15000 });
   });
 
   test("clicking the connection in the status bar opens a small server status card", async ({ page }) => {

@@ -188,7 +188,47 @@ func conversationHistory(chat *model.AiChat) []model.AiChatMessage {
 		history = history[len(history)-limit:]
 	}
 
-	return history
+	// One stored answer is several rows (text, code, text). The model gets it back as the one message it wrote, and
+	// roles take turns, which some chat templates insist on.
+	var turns []model.AiChatMessage
+
+	for _, message := range history {
+		content := message.Content
+		if message.Type == model.AiChatMessageTypeCode {
+			content = "```" + string(message.Language) + "\n" + content + "\n```"
+		}
+
+		if last := len(turns) - 1; last >= 0 && turns[last].Role == message.Role {
+			turns[last].Content += "\n\n" + content
+			continue
+		}
+
+		turns = append(turns, model.AiChatMessage{Role: message.Role, Content: content})
+	}
+
+	return turns
+}
+
+const (
+	rememberedTools      = 4
+	maxRememberedToolLen = 1500
+)
+
+// earlierToolResults reminds the model what its last tool calls of earlier turns returned, so a follow-up question
+// does not start from nothing.
+func earlierToolResults(chat *model.AiChat) string {
+	var lines []string
+
+	for _, message := range chat.Messages {
+		var trace ToolTrace
+		if message.Type != model.AiChatMessageTypeTool || json.Unmarshal([]byte(message.Content), &trace) != nil || trace.Result == "" {
+			continue
+		}
+
+		lines = append(lines, fmt.Sprintf("- %s %s returned: %s", trace.Name, truncate(trace.Args, maxRememberedToolLen), truncate(trace.Result, maxRememberedToolLen)))
+	}
+
+	return strings.Join(lines[max(0, len(lines)-rememberedTools):], "\n")
 }
 
 // refreshSummary folds the stored messages that no longer fit the history into the chat's
@@ -247,6 +287,21 @@ func (s *AiServiceImpl) refreshSummary(ctx context.Context, provider aiProvider.
 	chat.Summary, chat.SummaryUpTo = truncate(summary, maxSummaryLen), upTo
 }
 
+// forgetLastTurn drops the last question and what followed it from the loaded messages, so the question can be
+// answered afresh. It reports false when the stored question is another one, for example when a turn failed before
+// it was saved; the message is then new.
+func forgetLastTurn(chat *model.AiChat, message string) bool {
+	_, last, found := lo.FindLastIndexOf(chat.Messages, func(m model.AiChatMessage) bool { return m.Role == model.AiChatMessageRoleUser })
+	if !found || chat.Messages[last].Content != message {
+		return false
+	}
+
+	chat.Messages = chat.Messages[:last]
+
+	return true
+}
+
+// saveChatMessages stores a turn. AddMessage skips an empty userMessage, which is how a repeated question is passed.
 func (s *AiServiceImpl) saveChatMessages(ctx context.Context, chat *model.AiChat, userMessage string, traces []model.AiChatMessage, aiMessage *aiProvider.ChatResponse, modelName string) error {
 	if err := s.aiChatRepo.AddMessage(ctx, &model.AiChatMessage{
 		ChatID:   chat.ID,

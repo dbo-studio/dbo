@@ -99,7 +99,7 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 	toolRegistry := serviceDbtools.NewRegistry(cm, repo.ConnectionRepo, deps.Cache)
 	questionService := serviceQuestion.NewQuestionService(repo.QuestionRepo, repo.ConnectionRepo, toolRegistry)
 	dashboardService := serviceDashboard.NewDashboardService(repo.DashboardRepo, repo.QuestionRepo, repo.ConnectionRepo)
-	dashboardShareService := serviceDashboard.NewShareService(repo.DashboardShareRepo, repo.DashboardRepo, questionService, deps.Config, deps.Logger)
+	dashboardShareService := serviceDashboard.NewShareService(repo.DashboardShareRepo, repo.DashboardRepo, questionService, deps.Config, deps.CipherKey, deps.Logger)
 	dashboardSubscriptionService := serviceDashboard.NewSubscriptionService(repo.DashboardSubscriptionRepo, repo.DashboardRepo, questionService, deps.Config, deps.CipherKey, deps.Logger, notificationService)
 	safeModePasswordService := serviceSafemode.NewPasswordService(repo.SafeModePasswordRepo, deps.Config, deps.Logger, deps.Cache)
 	authService := serviceAuth.NewAuthService(
@@ -118,7 +118,7 @@ func NewService(repo *repository.Repository, cm *databaseConnection.ConnectionMa
 	queryService := serviceQuery.NewQueryService(repo.ConnectionRepo, repo.HistoryRepo, cm, deps.Cache, jobManager)
 	backupService := serviceBackup.NewBackupService(jobManager, repo.ConnectionRepo, repo.ConnectionShareRepo, repo.BackupArtifactRepo, repo.BackupConnectorRepo, connectorService, deps.Config, deps.Cache)
 	jobService := serviceJob.NewJobService(repo.JobRepo, jobManager)
-	mcpService := serviceMCP.NewMcpService(repo.McpSettingsRepo, repo.ConnectionRepo, toolRegistry, backupService, jobService, deps.Logger, deps.Config)
+	mcpService := serviceMCP.NewMcpService(repo.McpSettingsRepo, repo.UserRepo, repo.ConnectionRepo, toolRegistry, backupService, jobService, deps.Logger, deps.Config)
 
 	return &Service{
 		ConnectionService:            serviceConnection.NewConnectionService(repo.ConnectionRepo, repo.ConnectionShareRepo, repo.UserRepo, cm, ss, safeModePasswordService, deps.Cache, deps.Logger),

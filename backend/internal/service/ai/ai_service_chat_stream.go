@@ -14,6 +14,7 @@ import (
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/goccy/go-json"
+	"github.com/samber/lo"
 )
 
 func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, emit func([]byte) error) error {
@@ -73,6 +74,8 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 		return err
 	}
 
+	repeated := req.Regenerate && forgetLastTurn(chat, req.Message)
+
 	// A summary would start the local agent once more before the turn; it sees the recent messages instead.
 	local := model.IsLocalAgent(dbProvider.Type)
 	if !local {
@@ -120,7 +123,7 @@ func (s *AiServiceImpl) ChatStream(ctx context.Context, req *dto.AiChatRequest, 
 		persistedResp = nil
 	}
 
-	if saveErr := s.saveChatMessages(context.WithoutCancel(ctx), chat, req.Message, traces, persistedResp, dbProvider.Model); saveErr != nil {
+	if saveErr := s.saveChatMessages(context.WithoutCancel(ctx), chat, lo.Ternary(repeated, "", req.Message), traces, persistedResp, dbProvider.Model); saveErr != nil {
 		s.logger.Error(fmt.Sprintf("Failed to save chat messages: %v", saveErr))
 	}
 

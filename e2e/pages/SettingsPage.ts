@@ -143,43 +143,17 @@ export class SettingsPage extends BasePage {
     await expect(this.administrationMenuItem).toHaveCount(0);
   }
 
-  async expectAdminUsersTable(): Promise<void> {
-    await expect(this.page.getByTestId("admin-users-table")).toBeVisible({
+  async expectAdminUsersList(): Promise<void> {
+    await expect(this.page.getByTestId("admin-users-list")).toBeVisible({
       timeout: 10000,
     });
-    await expect(
-      this.page.getByRole("columnheader", { name: "Email" }),
-    ).toBeVisible();
-    await expect(
-      this.page.getByRole("columnheader", { name: "Role" }),
-    ).toBeVisible();
-    await expect(
-      this.page.getByRole("columnheader", { name: "Status" }),
-    ).toBeVisible();
-    await expect(
-      this.page.getByRole("columnheader", { name: "2FA" }),
-    ).toBeVisible();
-    await expect(
-      this.page
-        .getByTestId("admin-users-table")
-        .getByRole("columnheader", { name: "Permissions" }),
-    ).toBeVisible();
   }
 
-  async expectAdminSharesTable(): Promise<void> {
-    const table = this.page.getByTestId("admin-shares-table");
-    await expect(table).toBeVisible({
+  async openAdminSharesTab(): Promise<void> {
+    await this.page.getByTestId("settings-tab-shares").click();
+    await expect(this.page.getByTestId("admin-shares-list")).toBeVisible({
       timeout: 10000,
     });
-    await expect(
-      table.getByRole("columnheader", { name: "Connection" }),
-    ).toBeVisible();
-    await expect(
-      table.getByRole("columnheader", { name: "User" }),
-    ).toBeVisible();
-    await expect(
-      table.getByRole("columnheader", { name: "Catalog role" }),
-    ).toBeVisible();
   }
 
   adminShareRow(connectionName: string, email: string): Locator {
@@ -190,25 +164,36 @@ export class SettingsPage extends BasePage {
     return this.page.getByTestId(`admin-user-row-${email}`);
   }
 
-  async openAdminUserMenu(email: string): Promise<void> {
-    await this.page.getByTestId(`admin-user-menu-${email}`).click();
+  adminUserDetail(): Locator {
+    return this.page.getByTestId("admin-user-detail");
   }
 
-  async disableAdminUser(email: string): Promise<void> {
-    await this.openAdminUserMenu(email);
-    await this.page.getByTestId(`admin-user-disable-${email}`).click();
+  async openAdminUser(email: string): Promise<void> {
+    await this.adminUserRow(email).click();
+    await expect(
+      this.adminUserDetail().getByRole("heading", { name: email }),
+    ).toBeVisible();
   }
 
-  async resetAdminUserPassword(email: string): Promise<void> {
-    await this.openAdminUserMenu(email);
-    await this.page.getByTestId(`admin-user-reset-password-${email}`).click();
+  async backToAdminUsers(): Promise<void> {
+    await this.page.getByTestId("admin-user-back").click();
+    await this.expectAdminUsersList();
   }
 
-  async openAdminShareConnections(email: string): Promise<void> {
-    await this.openAdminUserMenu(email);
-    await this.page
-      .getByTestId(`admin-user-share-connections-${email}`)
-      .click();
+  adminPermission(name: string): Locator {
+    return this.adminUserDetail().getByRole("switch", { name, exact: true });
+  }
+
+  async disableAdminUser(): Promise<void> {
+    await this.page.getByTestId("admin-user-disable").click();
+  }
+
+  async resetAdminUserPassword(): Promise<void> {
+    await this.page.getByTestId("admin-user-reset-password").click();
+  }
+
+  async openAdminShareConnections(): Promise<void> {
+    await this.page.getByTestId("admin-user-share-connections").click();
     await expect(
       this.page.getByTestId("admin-share-connections-modal"),
     ).toBeVisible();
@@ -259,11 +244,15 @@ export class SettingsPage extends BasePage {
     ).toHaveCount(0, { timeout: 10000 });
   }
 
+  /** Creates the user from the dialog; the app then opens the new user's page. */
   async createAdminUser(email: string, password: string): Promise<void> {
+    await this.page.getByTestId("admin-create-open").click();
     await this.page.getByTestId("admin-create-email").fill(email);
     await this.page.getByTestId("admin-create-password").fill(password);
     await this.page.getByTestId("admin-create-submit").click();
-    await expect(this.adminUserRow(email)).toBeVisible({ timeout: 10000 });
+    await expect(
+      this.adminUserDetail().getByRole("heading", { name: email }),
+    ).toBeVisible({ timeout: 10000 });
   }
 
   async expectMcpPanelVisible(): Promise<void> {

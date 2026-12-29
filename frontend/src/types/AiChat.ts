@@ -9,9 +9,13 @@ export type AiChatType = {
   createdAt: string;
   updatedAt?: string;
   messages: AiMessageType[];
+  /** The chat has messages older than the loaded ones. */
+  hasMore?: boolean;
 };
 
 export type AiMessageType = {
+  /** Set on messages read from the server; a message of a turn just answered has none. */
+  id?: number;
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
@@ -155,6 +159,8 @@ export type AiChangeset = {
   schema?: string;
   ops: AiChangesetOp[];
   diagramOps: SchemaOp[];
+  /** Names the open ops as they are now. */
+  version: string;
   /** SQL that takes back the applied ops, when it can be derived. */
   undoSql: string[];
 };

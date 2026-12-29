@@ -34,7 +34,7 @@ func (s *AiServiceImpl) Complete(ctx context.Context, req *dto.AiInlineCompleteR
 		return nil, apperror.QueryCanceled()
 	}
 
-	cacheKey := s.generateCompletionKey(ctx, req)
+	cacheKey := s.generateCompletionKey(ctx, req, dbProvider)
 	if cachedResponse, found := s.getCompletionResponse(ctx, cacheKey); found {
 		return cachedResponse, nil
 	}

@@ -67,7 +67,11 @@ export type TabSettingSlice = {
   addEditorTab: (query?: string, options?: { forceNew?: boolean }) => TabType;
   addDiagramTab: (args: { database: string; schema: string; focusTables?: string[] }) => DiagramTabType;
   addDashboardTab: (dashboard: { id: number; name: string }) => DashboardTabType;
-  addQuestionTab: (question: { id: number; name: string }) => QuestionTabType;
+  addQuestionTab: (
+    question: { name: string } & (
+      { id: number; draft?: never } | { id?: never; draft: NonNullable<QuestionTabType['draft']> }
+    )
+  ) => QuestionTabType;
   addSettingsTab: (options?: AddSettingsTabOptions) => SettingsTabType;
   addBackupTab: (options?: AddBackupTabOptions) => BackupTabType;
   removeTab: (tabId: string) => TabType | null | undefined;

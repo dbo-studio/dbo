@@ -6,7 +6,7 @@ import locales from '@/locales';
 import { useAiStore } from '@/store/aiStore/ai.store';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
-import { AiChatType, AutoCompleteType } from '@/types';
+import { AiChatType, AiMessageType, AutoCompleteType } from '@/types';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentItemToMessage, isTraceMessage } from '../utils/agentTrace';
@@ -35,6 +35,9 @@ type useAiChatReturnType = {
 
 /** Per-turn provider/model override used to compare answers; always runs in Ask mode so it cannot write. */
 type ModelOverride = { providerId: number; model: string };
+
+/** `regenerate` answers the last question again; the server stores it again only if it never got it. */
+type TurnOptions = { override?: ModelOverride; regenerate?: boolean };
 
 const buildContextOpts = (): AiContextOptsType => {
   const selectedTab = useTabStore.getState().selectedTab();
@@ -70,7 +73,6 @@ const buildContextOpts = (): AiContextOptsType => {
 
 /** @param active autocomplete for the composer is only fetched while an AI surface is visible. */
 export const useAiChat = (active = true): useAiChatReturnType => {
-  const [page, setPage] = useState(1);
   const [isFallbackPending, setIsFallbackPending] = useState(false);
   const fallbackAbortRef = useRef<AbortController | null>(null);
   const fallbackGenerationRef = useRef(0);
@@ -132,24 +134,21 @@ export const useAiChat = (active = true): useAiChatReturnType => {
     const currentChat = useAiStore.getState().currentChat;
     if (chat.id === currentChat?.id) return;
 
-    setPage(1);
-
     await openChat(chat);
   }, []);
 
   const handleLoadMore = useCallback(async (): Promise<void> => {
     const currentChat = useAiStore.getState().currentChat;
-    if (!currentChat) return;
+    const beforeId = currentChat?.messages[0]?.id;
+    if (!currentChat || !beforeId) return;
 
-    setPage(page + 1);
-    const detail = await api.aiChat.getChatDetail({
-      id: currentChat.id,
-      page: page + 1,
-      count: 10
-    });
-    currentChat.messages.unshift(...detail.messages);
-    updateCurrentChat(currentChat);
-  }, [page, updateCurrentChat]);
+    const older = await api.aiChat.getChatDetail({ id: currentChat.id, beforeId, count: 10 });
+
+    // The chat may have gained messages, or these older ones from a second click, while this one loaded.
+    const latest = useAiStore.getState().chats.find((chat) => chat.id === currentChat.id);
+    if (latest?.messages[0]?.id !== beforeId) return;
+    patchChat({ ...latest, messages: [...older.messages, ...latest.messages], hasMore: older.hasMore });
+  }, [patchChat]);
 
   const handleCancelAll = useCallback(() => {
     cancelAllStreams();
@@ -171,7 +170,8 @@ export const useAiChat = (active = true): useAiChatReturnType => {
   }, [cancelStream]);
 
   const executeChat = useCallback(
-    async (message: string, currentChat: AiChatType, override?: ModelOverride): Promise<void> => {
+    async (message: string, currentChat: AiChatType, options: TurnOptions = {}): Promise<void> => {
+      const { override, regenerate } = options;
       const contextOpts = buildContextOpts();
       const request: AiChatRequest = {
         connectionId: Number(connectionId),
@@ -179,16 +179,31 @@ export const useAiChat = (active = true): useAiChatReturnType => {
         message,
         mode: override ? 'ask' : resolveAiChatMode(),
         ...override,
+        regenerate,
         contextOpts
       };
 
       // Stopped or failed turns keep their cards: running tools become
       // "cancelled" and pending diagram proposals stay reviewable.
+      const partial = { text: '' };
+      const partialMessages = (): AiMessageType[] => {
+        const messages = (useAiStore.getState().sessions[currentChat.id]?.agentItems ?? []).map(agentItemToMessage);
+        if (partial.text.trim()) {
+          messages.push({
+            role: 'assistant',
+            type: 'explanation',
+            language: 'text',
+            content: partial.text.trim(),
+            createdAt: new Date().toISOString()
+          });
+        }
+        return messages;
+      };
       const keepPartialTurn = (): void => {
-        const items = useAiStore.getState().sessions[currentChat.id]?.agentItems ?? [];
-        if (items.length > 0) {
+        const messages = partialMessages();
+        if (messages.length > 0) {
           const loaded = useAiStore.getState().chats.find((chat) => chat.id === currentChat.id);
-          addMessage(loaded?.messages ? loaded : currentChat, items.map(agentItemToMessage));
+          addMessage(loaded?.messages ? loaded : currentChat, messages);
         }
         useAiStore.getState().clearAgentItems(currentChat.id);
       };
@@ -207,7 +222,7 @@ export const useAiChat = (active = true): useAiChatReturnType => {
 
       async function runTurn(): Promise<void> {
         try {
-          const doneEvent = await sendStream(request);
+          const doneEvent = await sendStream(request, partial);
 
           if (doneEvent?.type === 'done') {
             const streaming = useAiStore.getState().sessions[currentChat.id].streaming;
@@ -249,8 +264,8 @@ export const useAiChat = (active = true): useAiChatReturnType => {
             keepPartialTurn();
             return;
           }
-          // A turn that already ran tools must not be replayed by the tool-less fallback.
-          if ((useAiStore.getState().sessions[currentChat.id]?.agentItems.length ?? 0) > 0) {
+          // A turn that already ran tools or answered must not be replayed by the tool-less fallback.
+          if (partialMessages().length > 0) {
             keepPartialTurn();
             return;
           }
@@ -263,7 +278,7 @@ export const useAiChat = (active = true): useAiChatReturnType => {
 
         try {
           setIsFallbackPending(true);
-          const chat = await api.ai.chat(request, controller.signal);
+          const chat = await api.ai.chat({ ...request, regenerate: true }, controller.signal);
           if (generation !== fallbackGenerationRef.current) {
             return;
           }
@@ -338,7 +353,10 @@ export const useAiChat = (active = true): useAiChatReturnType => {
     resetStreaming(currentChat.id);
     // A failed compare must retry on the model it was asked of, not the active one.
     const { providerId, model } = lastRequest;
-    await executeChat(lastRequest.message, currentChat, providerId && model ? { providerId, model } : undefined);
+    await executeChat(lastRequest.message, currentChat, {
+      override: providerId && model ? { providerId, model } : undefined,
+      regenerate: true
+    });
   };
 
   const handleChatDelete = useCallback(
@@ -378,7 +396,7 @@ export const useAiChat = (active = true): useAiChatReturnType => {
     if (!currentChat || !lastUser || chatPending) return;
 
     resetStreaming(currentChat.id);
-    await executeChat(lastUser.content, currentChat);
+    await executeChat(lastUser.content, currentChat, { regenerate: true });
   };
 
   /** Re-runs the last user prompt on another model and appends its answer next to the first. */
@@ -388,7 +406,7 @@ export const useAiChat = (active = true): useAiChatReturnType => {
     if (!currentChat || !lastUser || chatPending) return;
 
     resetStreaming(currentChat.id);
-    await executeChat(lastUser.content, currentChat, { providerId, model });
+    await executeChat(lastUser.content, currentChat, { override: { providerId, model }, regenerate: true });
   };
 
   /** Sends a rating of the newest answer to the DBO team and marks it as sent for this session only. */

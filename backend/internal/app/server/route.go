@@ -117,6 +117,7 @@ func (r *Server) routing() {
 	nosql.Get("/tools/pubsub/stream", r.handlers.NoSQL.PubSubStream)
 
 	api.Post("/cli/run", clearBody, r.handlers.CLI.Run)
+	api.Post("/cli/cancel", clearBody, r.handlers.CLI.Cancel)
 
 	query := api.Group("query")
 	query.Post("/run", clearBody, r.handlers.QueryHandler.Run)
@@ -177,9 +178,9 @@ func (r *Server) routing() {
 
 	safeMode := api.Group("safe-mode")
 	safeMode.Get("/password", r.handlers.SafeMode.Status)
-	safeMode.Post("/password", r.handlers.SafeMode.SetPassword)
-	safeMode.Patch("/password", r.handlers.SafeMode.ChangePassword)
-	safeMode.Post("/verify", r.handlers.SafeMode.Verify)
+	safeMode.Post("/password", authLimit, r.handlers.SafeMode.SetPassword)
+	safeMode.Patch("/password", authLimit, r.handlers.SafeMode.ChangePassword)
+	safeMode.Post("/verify", authLimit, r.handlers.SafeMode.Verify)
 
 	connection := api.Group("connections")
 	connection.Get("/", r.handlers.Connection.Connections)
@@ -193,7 +194,7 @@ func (r *Server) routing() {
 	connection.Patch("/:id/password-share", r.handlers.Connection.UpdatePasswordShare)
 	connection.Patch("/:id", r.handlers.Connection.Update)
 	connection.Post("/:id/credentials", r.handlers.Connection.SetCredentials)
-	connection.Post("/:id/safe-mode/unlock", r.handlers.Connection.UnlockSafeMode)
+	connection.Post("/:id/safe-mode/unlock", authLimit, r.handlers.Connection.UnlockSafeMode)
 	connection.Post("/:id/safe-mode/lock", r.handlers.Connection.LockSafeMode)
 	connection.Delete("/:id", r.handlers.Connection.Delete)
 
@@ -213,12 +214,17 @@ func (r *Server) routing() {
 	questions.Post("/:id/run", r.handlers.Question.Run)
 
 	dashboards := api.Group("dashboards")
+	dashboards.Get("/collections/teams", r.handlers.Dashboard.CollectionTeams)
+	dashboards.Get("/collections", r.handlers.Dashboard.Collections)
+	dashboards.Put("/collections", r.handlers.Dashboard.Organize)
 	dashboards.Get("/", r.handlers.Dashboard.Dashboards)
 	dashboards.Post("/", r.handlers.Dashboard.Create)
 	dashboards.Patch("/:id", r.handlers.Dashboard.Rename)
 	dashboards.Post("/:id/duplicate", r.handlers.Dashboard.Duplicate)
 	dashboards.Delete("/:id", r.handlers.Dashboard.Delete)
 	dashboards.Post("/:id/cards", r.handlers.Dashboard.Pin)
+	dashboards.Put("/:id/filters", r.handlers.Dashboard.UpdateFilters)
+	dashboards.Put("/:id/layout", r.handlers.Dashboard.UpdateLayout)
 	dashboards.Put("/:id/cards/order", r.handlers.Dashboard.ReorderCards)
 	dashboards.Patch("/:id/cards/:cardId", r.handlers.Dashboard.UpdateCard)
 	dashboards.Delete("/:id/cards/:cardId", r.handlers.Dashboard.Unpin)
@@ -241,6 +247,7 @@ func (r *Server) routing() {
 			return c.IP() + c.Path()
 		},
 	}))
+	public.Post("/dashboards/:token/values", r.handlers.DashboardShare.Values)
 	public.Post("/dashboards/:token", r.handlers.DashboardShare.View)
 
 	api.Get("/subscriptions/smtp", r.handlers.DashboardSubscription.GetSMTP)

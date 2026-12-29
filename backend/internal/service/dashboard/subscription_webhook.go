@@ -12,13 +12,11 @@ import (
 	"net/http"
 	"syscall"
 	"time"
+
+	"github.com/dbo-studio/dbo/pkg/helper"
 )
 
 var errPrivateAddress = errors.New("the webhook points at a private or local address, which this server does not allow")
-
-func isInternal(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
-}
 
 // postWebhook sends the body as JSON. When internal targets are not allowed, the check runs on the address
 // actually dialed, so a name that resolves to a private address, or a redirect to one, is refused too.
@@ -35,7 +33,7 @@ func postWebhook(ctx context.Context, url string, body []byte, secret, event str
 				return err
 			}
 
-			if ip := net.ParseIP(host); ip == nil || isInternal(ip) {
+			if ip := net.ParseIP(host); ip == nil || helper.IsInternalIP(ip) {
 				return errPrivateAddress
 			}
 

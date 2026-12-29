@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/dbo-studio/dbo/pkg/permission"
+	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dbo-studio/dbo/config"
@@ -53,6 +55,7 @@ type ISubscriptionService interface {
 var _ ISubscriptionService = (*ISubscriptionServiceImpl)(nil)
 
 type ISubscriptionServiceImpl struct {
+	deliveryMu      [32]sync.Mutex
 	subRepo         repository.IDashboardSubscriptionRepo
 	dashboardRepo   repository.IDashboardRepo
 	questionService serviceQuestion.IQuestionService
@@ -105,7 +108,7 @@ func (s *ISubscriptionServiceImpl) find(ctx context.Context, dashboardID, id uin
 
 func toSubscriptionResponse(sub *model.DashboardSubscription) dto.DashboardSubscriptionResponse {
 	return dto.DashboardSubscriptionResponse{
-		ID:                  sub.ID,
+		Alert: sub.Alert, LastFiredAt: sub.LastFiredAt, ID: sub.ID,
 		Kind:                sub.Kind,
 		Target:              sub.Target,
 		HasSecret:           sub.SecretEnc != "",
@@ -153,6 +156,11 @@ func (s *ISubscriptionServiceImpl) List(ctx context.Context, dashboardID uint) (
 
 // apply copies a request onto a subscription and works out its next run.
 func (s *ISubscriptionServiceImpl) apply(sub *model.DashboardSubscription, req *dto.DashboardSubscriptionRequest) error {
+	if !reflect.DeepEqual(sub.Alert, req.Alert) {
+		sub.LastFiredAt = nil
+	}
+
+	sub.Alert = req.Alert
 	sub.Kind = req.Kind
 	sub.Target = strings.Join(lo.If(req.Kind == model.SubscriptionKindEmail, dto.Recipients(req.Target)).Else([]string{strings.TrimSpace(req.Target)}), ", ")
 	sub.Frequency = req.Frequency
@@ -190,6 +198,10 @@ func (s *ISubscriptionServiceImpl) Create(ctx context.Context, dashboardID uint,
 		return nil, err
 	}
 
+	if err := s.validateAlert(ctx, dashboardID, req.Alert); err != nil {
+		return nil, err
+	}
+
 	if req.Kind == model.SubscriptionKindEmail && !s.smtpReady(ctx) {
 		return nil, apperror.BadRequest(errEmailNotConfigured)
 	}
@@ -217,6 +229,10 @@ func (s *ISubscriptionServiceImpl) Update(ctx context.Context, dashboardID, id u
 
 	sub, err := s.find(ctx, dashboardID, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.validateAlert(ctx, dashboardID, req.Alert); err != nil {
 		return nil, err
 	}
 
@@ -316,7 +332,18 @@ func (s *ISubscriptionServiceImpl) execute(ctx context.Context, sub *model.Dashb
 	started := time.Now()
 	ownerCtx := helper.CtxWithOwnerID(ctx, sub.OwnerID)
 
-	reports, err := s.deliver(ownerCtx, sub)
+	lock := &s.deliveryMu[sub.ID%uint(len(s.deliveryMu))]
+	lock.Lock()
+	defer lock.Unlock()
+	// A manual run can overlap a scheduled run. Refresh cooldown state under the same lock.
+	current, err := s.subRepo.Find(ownerCtx, sub.DashboardID, sub.ID)
+	reports := 0
+
+	if err == nil {
+		sub = current
+		reports, err = s.deliver(ownerCtx, sub)
+	}
+
 	finished := time.Now()
 
 	run := &model.DashboardSubscriptionRun{
@@ -327,7 +354,10 @@ func (s *ISubscriptionServiceImpl) execute(ctx context.Context, sub *model.Dashb
 	sub.LastStatus = model.SubscriptionRunOK
 	sub.LastError = ""
 
-	if err != nil {
+	if errors.Is(err, errSkipped) {
+		run.Status = "skipped"
+		sub.LastStatus = run.Status
+	} else if err != nil {
 		run.Status, run.Error = model.SubscriptionRunFailed, truncate(err.Error(), 500)
 		sub.LastStatus, sub.LastError = run.Status, run.Error
 		s.logger.Warn(fmt.Sprintf("dashboard subscription %d failed: %v", sub.ID, err))
@@ -342,6 +372,13 @@ func (s *ISubscriptionServiceImpl) execute(ctx context.Context, sub *model.Dashb
 		}
 	} else if !manual {
 		sub.ConsecutiveFailures = 0
+	}
+
+	if sub.Alert != nil && run.Status == model.SubscriptionRunOK {
+		sub.LastFiredAt = &finished
+		if e := s.notifier.Notify(ownerCtx, &model.Notification{OwnerID: sub.OwnerID, Kind: "report_alert", JobType: model.NotificationTypeSubscription, Title: "Report alert", Body: fmt.Sprintf("Dashboard %d · card %d matched its alert.", sub.DashboardID, sub.Alert.CardID)}); e != nil {
+			s.logger.Error(e)
+		}
 	}
 
 	if err := s.subRepo.AddRun(ownerCtx, run); err != nil {
@@ -390,7 +427,18 @@ func (s *ISubscriptionServiceImpl) deliver(ctx context.Context, sub *model.Dashb
 	}
 
 	now := time.Now()
-	cards := runCards(ctx, s.questionService, s.logger, fmt.Sprintf("dashboard subscription %d", sub.ID), dashboard, nil)
+
+	var cards []dto.PublicCardResponse
+	if sub.Alert != nil {
+		cards, err = s.alertCards(ctx, dashboard, sub, now)
+		if err != nil {
+			return 0, err
+		}
+
+		dashboard.Name = "Alert · " + cards[0].Name
+	} else {
+		cards = runCards(ctx, s.questionService, s.logger, fmt.Sprintf("dashboard subscription %d", sub.ID), dashboard, nil)
+	}
 
 	if len(cards) > 0 && okCards(cards) == 0 {
 		return 0, errNothingToSend

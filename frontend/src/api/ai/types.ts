@@ -18,6 +18,8 @@ export type AiChatRequest = {
   model?: string;
   message: string;
   mode?: AiChatMode;
+  /** Answers the last question again instead of asking it as a new one. */
+  regenerate?: boolean;
   contextOpts?: AiContextOptsType;
 };
 export type AiChatResponse = {

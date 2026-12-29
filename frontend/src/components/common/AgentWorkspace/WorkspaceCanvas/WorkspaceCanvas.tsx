@@ -77,7 +77,7 @@ export default function WorkspaceCanvas({
         return <ProposalView changesetId={artifact.changesetId} />;
       case 'board': {
         const board = boards?.find((item) => item.id === artifact.boardId);
-        return board ? <BoardView board={board} /> : null;
+        return board ? <BoardView key={board.id} board={board} /> : null;
       }
     }
   };

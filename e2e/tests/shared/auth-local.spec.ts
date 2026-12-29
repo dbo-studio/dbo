@@ -91,6 +91,7 @@ test.describe("Auth Gateway local (M1)", () => {
     });
 
     let memberId = "";
+    let memberPermissions: Record<string, boolean> = {};
 
     await test.step("admin creates a member", async () => {
       const cookies = await page.context().cookies();
@@ -107,6 +108,7 @@ test.describe("Auth Gateway local (M1)", () => {
       const body = await createRes.json();
       expect(body.data.id).toBeTruthy();
       memberId = body.data.id;
+      memberPermissions = body.data.permissions;
     });
 
     await test.step("logout invalidates session", async () => {
@@ -133,6 +135,55 @@ test.describe("Auth Gateway local (M1)", () => {
       expect(adminRes.status()).toBe(403);
     });
 
+    let mcpToken = "";
+    const mcpStatus = async (): Promise<number> =>
+      (
+        await request.post(`${apiUrl}/mcp`, {
+          headers: {
+            Authorization: `Bearer ${mcpToken}`,
+            Accept: "application/json, text/event-stream",
+          },
+          data: {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-06-18",
+              capabilities: {},
+              clientInfo: { name: "e2e", version: "1" },
+            },
+          },
+        })
+      ).status();
+
+    const allowMcp = async (allowed: boolean): Promise<void> => {
+      const patch = await request.patch(`${apiUrl}/admin/users/${memberId}`, {
+        data: { permissions: { ...memberPermissions, "ai.mcp": allowed } },
+      });
+      expect(patch.status(), await patch.text()).toBe(200);
+    };
+
+    await test.step("member's MCP token works only while they may use MCP", async () => {
+      const adminLogin = await request.post(`${apiUrl}/auth/login`, {
+        data: { email: adminEmail, password: adminPassword },
+      });
+      expect(adminLogin.ok()).toBeTruthy();
+      await allowMcp(true);
+      const enabled = await request.post(`${apiUrl}/mcp/update`, {
+        headers: { Cookie: `dbo_session=${memberSid}` },
+        data: { enabled: true },
+      });
+      expect(enabled.status(), await enabled.text()).toBe(200);
+      mcpToken = (await enabled.json()).data.token;
+      expect(mcpToken).toBeTruthy();
+      expect(await mcpStatus()).toBe(200);
+
+      await allowMcp(false);
+      expect(await mcpStatus()).toBe(401);
+      await allowMcp(true);
+      expect(await mcpStatus()).toBe(200);
+    });
+
     await test.step("disable member revokes their session", async () => {
       const adminLogin = await request.post(`${apiUrl}/auth/login`, {
         data: { email: adminEmail, password: adminPassword },
@@ -149,6 +200,7 @@ test.describe("Auth Gateway local (M1)", () => {
         headers: { Cookie: `dbo_session=${memberSid}` },
       });
       expect(revoked.status()).toBe(401);
+      expect(await mcpStatus()).toBe(401);
     });
   });
 });

@@ -29,9 +29,9 @@ func opStatement(connectionType, database, schema string, op dto.SchemaChangeOp)
 	case dto.SchemaChangeRenameColumn:
 		return "ALTER TABLE " + table + " RENAME COLUMN " + ident(op.ColumnName) + " TO " + ident(op.Name), nil
 	case dto.SchemaChangeCreateView:
-		body, err := sqlguard.SelectStatement(op.SQL)
+		body, err := sqlguard.ReadStatement(contract.SyntaxOf(connectionType), op.SQL)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("the body of a view: %w", err)
 		}
 
 		return "CREATE VIEW " + qualifiedTable(connectionType, database, schema, op.Name) + " AS " + body, nil

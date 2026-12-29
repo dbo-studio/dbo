@@ -44,10 +44,11 @@ test.describe("AI report tools", () => {
           name: string,
           args: Record<string, unknown>,
           mode: "ask" | "agent" = "agent",
+          message = name,
         ): Promise<Event[]> => {
           llm.script = { name, args };
           const sent = await page.request.post("/api/ai/chat/stream", {
-            data: { connectionId, chatId, message: name, mode },
+            data: { connectionId, chatId, message, mode },
           });
           return (await sent.text())
             .split("\n")
@@ -113,13 +114,17 @@ test.describe("AI report tools", () => {
           expect(failed(await call("unpin_report", { reportId: id, board: "Tools 2" }))).toBeUndefined();
           expect((await boards()).find((item) => item.name === "Tools 2")?.cards).toHaveLength(0);
 
-          expect(failed(await call("delete_board", { board: "Tools 2" }))).toBeUndefined();
+          expect(failed(await call("delete_board", { board: "Tools 2" }))).toBeDefined();
+          expect((await boards()).some((item) => item.name === "Tools 2")).toBe(true);
+          expect(failed(await call("delete_board", { board: "Tools 2" }, "agent", "delete the board tools 2"))).toBeUndefined();
           expect((await boards()).some((item) => item.name === "Tools 2")).toBe(false);
           expect((await reports()).some((item) => item.id === id)).toBe(true);
         });
 
-        await test.step("Delete removes the report", async () => {
-          expect(failed(await call("delete_report", { reportId: id }))).toBeUndefined();
+        await test.step("Delete removes the report only when the user named it", async () => {
+          expect(failed(await call("delete_report", { reportId: id }, "agent", "clean up"))).toBeDefined();
+          expect((await reports()).some((item) => item.id === id)).toBe(true);
+          expect(failed(await call("delete_report", { reportId: id }, "agent", `Delete the report "${title} x3"`))).toBeUndefined();
           expect((await reports()).some((item) => item.id === id)).toBe(false);
         });
       });

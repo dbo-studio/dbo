@@ -1,6 +1,7 @@
 import api from '@/api';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { storeSafeModePassword } from '@/core/tauri/biometry';
+import { resolveSafeModeGate } from '@/core/utils/safeModeGate';
 import { useCurrentConnection } from '@/hooks';
 import locales from '@/locales';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
@@ -176,7 +177,16 @@ export default function SafeModeMenu(): JSX.Element {
     handleClose();
     if (!currentConnection || next === env) return;
     try {
-      const updated = await api.connection.updateConnection(currentConnection.id, { env: next });
+      const send = (): ReturnType<typeof api.connection.updateConnection> =>
+        api.connection.updateConnection(currentConnection.id, { env: next });
+      let updated;
+      try {
+        updated = await send();
+      } catch (error) {
+        // Lifting prod is a write: ask for the connection name, then try once more.
+        if (!(await resolveSafeModeGate(error, currentConnection.id))) return;
+        updated = await send();
+      }
       const connections = useConnectionStore.getState().connections;
       if (connections) {
         updateConnections(connections.map((connection) => (connection.id === updated.id ? updated : connection)));

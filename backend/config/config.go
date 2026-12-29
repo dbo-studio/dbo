@@ -20,6 +20,7 @@ type App struct {
 	LogPath        string
 	Auth           Auth
 	AllowedOrigins []string
+	EmbedOrigins   []string
 }
 
 type Auth struct {
@@ -64,6 +65,7 @@ func New() *Config {
 				AdminPassword: os.Getenv("APP_ADMIN_PASSWORD"),
 			},
 			AllowedOrigins: parseAllowedOrigins(os.Getenv("APP_ALLOWED_ORIGINS")),
+			EmbedOrigins:   parseAllowedOrigins(os.Getenv("APP_EMBED_ORIGINS")),
 			Version:        "v2.0.1",
 			DatabaseName:   "dbo.db",
 			ReleaseURL:     host + "/releases",

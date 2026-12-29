@@ -11,6 +11,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/model"
 	aiProvider "github.com/dbo-studio/dbo/internal/service/ai/provider"
 	"github.com/dbo-studio/dbo/pkg/apperror"
+	"github.com/samber/lo"
 )
 
 func (s *AiServiceImpl) Chat(ctx context.Context, req *dto.AiChatRequest) (*dto.AiChatResponse, error) {
@@ -42,6 +43,8 @@ func (s *AiServiceImpl) Chat(ctx context.Context, req *dto.AiChatRequest) (*dto.
 		return nil, err
 	}
 
+	repeated := req.Regenerate && forgetLastTurn(chat, req.Message)
+
 	s.refreshSummary(ctx, provider, dbProvider, chat)
 
 	chat.Messages = append(chat.Messages, model.AiChatMessage{
@@ -59,7 +62,7 @@ func (s *AiServiceImpl) Chat(ctx context.Context, req *dto.AiChatRequest) (*dto.
 		s.recordUsage(ctx, dbProvider.Type, dbProvider.Model, dbProvider.ReasoningEffort, model.AiUsageKindChat, providerResp.Usage, time.Since(startedAt))
 	}
 
-	if err := s.saveChatMessages(ctx, chat, req.Message, nil, providerResp, dbProvider.Model); err != nil {
+	if err := s.saveChatMessages(ctx, chat, lo.Ternary(repeated, "", req.Message), nil, providerResp, dbProvider.Model); err != nil {
 		s.logger.Error(fmt.Sprintf("Failed to save chat messages: %v", err))
 	}
 

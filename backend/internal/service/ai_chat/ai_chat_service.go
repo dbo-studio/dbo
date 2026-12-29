@@ -64,7 +64,24 @@ func (s IAiChatServiceImpl) Detail(ctx context.Context, req *dto.AiChatDetailReq
 		return nil, apperror.NotFound(apperror.ErrAiChatNotFound)
 	}
 
-	return aiChatDetailToResponse(chat), nil
+	if req.BeforeID > 0 {
+		if chat.Messages, err = s.aiChatRepo.MessagesBefore(ctx, chat.ID, req.BeforeID, lo.FromPtr(req.Count)); err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+	}
+
+	response := aiChatDetailToResponse(chat)
+
+	if len(chat.Messages) > 0 {
+		older, err := s.aiChatRepo.MessagesBefore(ctx, chat.ID, chat.Messages[0].ID, 1)
+		if err != nil {
+			return nil, apperror.InternalServerError(err)
+		}
+
+		response.HasMore = len(older) > 0
+	}
+
+	return response, nil
 }
 
 func (s IAiChatServiceImpl) Create(ctx context.Context, req *dto.AiChatCreateRequest) (*dto.AiChatDetailResponse, error) {

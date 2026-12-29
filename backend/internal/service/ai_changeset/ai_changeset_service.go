@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
@@ -14,7 +15,9 @@ import (
 	serviceNoSQL "github.com/dbo-studio/dbo/internal/service/nosql"
 	serviceSchema "github.com/dbo-studio/dbo/internal/service/schema"
 	"github.com/dbo-studio/dbo/pkg/apperror"
+	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/dbo-studio/dbo/pkg/logger"
+	"github.com/dbo-studio/dbo/pkg/permission"
 	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/goccy/go-json"
 	"github.com/samber/lo"
@@ -40,7 +43,8 @@ type IAiChangesetService interface {
 	PreviewOp(ctx context.Context, chatID, changesetID uint, position int) (*dto.WritePreviewResponse, error)
 	// Before reads the live definition of the tables the changeset changes.
 	Before(ctx context.Context, chatID, changesetID uint) (map[string]*contract.TableStructure, error)
-	Preview(ctx context.Context, chatID, changesetID uint) ([]string, error)
+	// Preview returns the SQL an apply would run now, with the version to send back when applying it.
+	Preview(ctx context.Context, chatID, changesetID uint) (*dto.AiChangesetPreviewResponse, error)
 	Apply(ctx context.Context, chatID, changesetID uint, req *dto.AiChangesetApplyRequest) (*dto.AiChangesetResponse, error)
 	// Describe tells the agent how the user reviewed its earlier proposals.
 	Describe(ctx context.Context, chatID uint) (string, error)
@@ -60,6 +64,8 @@ type IAiChangesetServiceImpl struct {
 	schemaService   serviceSchema.ISchemaService
 	nosql           serviceNoSQL.INoSQLService
 	logger          logger.Logger
+	// applying holds the ids of the changesets being applied now.
+	applying *sync.Map
 }
 
 func NewAiChangesetService(
@@ -79,11 +85,16 @@ func NewAiChangesetService(
 		schemaService:   schemaService,
 		nosql:           nosql,
 		logger:          logger,
+		applying:        &sync.Map{},
 	}
 }
 
 // requireChat checks that the chat belongs to the caller and still has its connection.
 func (s IAiChangesetServiceImpl) requireChat(ctx context.Context, chatID uint) error {
+	if err := helper.RequirePermission(ctx, permission.AiUse); err != nil {
+		return err
+	}
+
 	chat, err := s.aiChatRepo.Find(ctx, chatID, &dto.PaginationRequest{Page: lo.ToPtr(1), Count: lo.ToPtr(1)})
 	if err != nil {
 		return apperror.NotFound(apperror.ErrAiChatNotFound)
@@ -97,6 +108,10 @@ func (s IAiChangesetServiceImpl) requireChat(ctx context.Context, chatID uint) e
 }
 
 func (s IAiChangesetServiceImpl) Propose(ctx context.Context, chatID uint, req *dto.SchemaChangeRequest) (*dto.AiChangesetResponse, error) {
+	if err := s.requireChat(ctx, chatID); err != nil {
+		return nil, err
+	}
+
 	chat, err := s.aiChatRepo.Find(ctx, chatID, &dto.PaginationRequest{Page: lo.ToPtr(1), Count: lo.ToPtr(1)})
 	if err != nil {
 		return nil, apperror.NotFound(apperror.ErrAiChatNotFound)
@@ -406,7 +421,7 @@ func (s IAiChangesetServiceImpl) Before(ctx context.Context, chatID, changesetID
 	})
 }
 
-func (s IAiChangesetServiceImpl) Preview(ctx context.Context, chatID, changesetID uint) ([]string, error) {
+func (s IAiChangesetServiceImpl) Preview(ctx context.Context, chatID, changesetID uint) (*dto.AiChangesetPreviewResponse, error) {
 	changeset, err := s.find(ctx, chatID, changesetID)
 	if err != nil {
 		return nil, err
@@ -418,16 +433,30 @@ func (s IAiChangesetServiceImpl) Preview(ctx context.Context, chatID, changesetI
 	}
 
 	if s.isNoSQL(ctx, changeset.ConnectionID) {
-		return lo.Map(req.Ops, func(op dto.SchemaChangeOp, _ int) string { return op.SQL }), nil
+		queries := lo.Map(req.Ops, func(op dto.SchemaChangeOp, _ int) string { return op.SQL })
+
+		return &dto.AiChangesetPreviewResponse{Queries: queries, Version: openVersion(changeset)}, nil
 	}
 
-	return s.schemaService.PreviewChange(ctx, req)
+	queries, err := s.schemaService.PreviewChange(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.AiChangesetPreviewResponse{Queries: queries, Version: openVersion(changeset)}, nil
 }
 
 // Apply regenerates the SQL from the stored ops, so the client never supplies
 // DDL. Postgres and SQLite run it in one transaction; MySQL stops on the first
 // failing step and the response reports each op's outcome.
 func (s IAiChangesetServiceImpl) Apply(ctx context.Context, chatID, changesetID uint, apply *dto.AiChangesetApplyRequest) (*dto.AiChangesetResponse, error) {
+	// Two applies at once (a double click, two tabs) would run every statement twice.
+	// shortcut: the claim lives in this process; an app that runs as several processes needs it in the app DB.
+	if _, running := s.applying.LoadOrStore(changesetID, true); running {
+		return nil, apperror.Conflict(errors.New("this change is being applied already"))
+	}
+	defer s.applying.Delete(changesetID)
+
 	changeset, err := s.find(ctx, chatID, changesetID)
 	if err != nil {
 		return nil, err
@@ -436,6 +465,10 @@ func (s IAiChangesetServiceImpl) Apply(ctx context.Context, chatID, changesetID 
 	req, open, err := changeRequest(changeset)
 	if err != nil {
 		return nil, err
+	}
+
+	if apply.Version != openVersion(changeset) {
+		return nil, apperror.Conflict(errors.New("this change is not the one you reviewed any more; review it again before you apply it"))
 	}
 
 	if err := s.allowedByTier(ctx, changeset, req.Ops); err != nil {
@@ -457,6 +490,12 @@ func (s IAiChangesetServiceImpl) Apply(ctx context.Context, chatID, changesetID 
 	for i, op := range req.Ops {
 		if op.Op == dto.SchemaChangeWrite {
 			captures[i] = s.schemaService.CaptureWrite(ctx, writeRequest(changeset, op.SQL))
+
+			for j := range i {
+				if earlier, ok := captures[j]; ok {
+					captures[i].After(earlier)
+				}
+			}
 		}
 	}
 
@@ -484,13 +523,24 @@ func (s IAiChangesetServiceImpl) Apply(ctx context.Context, chatID, changesetID 
 		touched = append(touched, *open[i])
 	}
 
-	if err := s.aiChangesetRepo.SaveOps(context.WithoutCancel(ctx), touched); err != nil {
-		return nil, apperror.InternalServerError(err)
+	if err := s.saveApplied(ctx, touched); err != nil {
+		return nil, err
 	}
 
 	s.audit(ctx, changeset, open, statements, result, applyErr)
 
 	return s.response(ctx, changeset)
+}
+
+// saveApplied records what ran. The database has changed already, so a failure must not read like nothing happened.
+func (s IAiChangesetServiceImpl) saveApplied(ctx context.Context, touched []model.AiChangesetOp) error {
+	if err := s.aiChangesetRepo.SaveOps(context.WithoutCancel(ctx), touched); err != nil {
+		s.logger.Error(fmt.Sprintf("Failed to record applied changes: %v", err))
+
+		return apperror.InternalServerError(errors.New("the change ran on the database but could not be recorded; do not apply it again"))
+	}
+
+	return nil
 }
 
 // audit logs an apply attempt. A failing log must not turn an applied change
