@@ -60,7 +60,7 @@
 - **Table browser** — browse, filter, sort and edit rows without writing SQL, with typed cells, foreign-key autocomplete, row totals and transactions
 - **Object designer** — create and alter schemas, tables, indexes, constraints, triggers and views visually, with a DDL preview before anything runs
 - **ER diagram** — see how your tables relate
-- **Import / export** — CSV, JSON and SQL with a column-mapping preview
+- **Import / export** — CSV, JSON and SQL with a column-mapping preview, or a streamed import and export of a whole database
 
 ### Query
 - **SQL editor** — Monaco-based, with schema-aware autocomplete, multiple tabs, history and saved queries
@@ -74,8 +74,8 @@
 - **MCP server** — expose your databases to external tools such as Cursor or Claude Code via the Model Context Protocol
 
 ### Operate
-- **Backups** — scheduled and encrypted, kept in a folder, S3, SFTP or FTP, with alerts for missed runs
-- **Dashboards** — build reports and charts, arrange them on boards, share by link or subscribe by email
+- **Backups** — scheduled and encrypted, kept in a folder, S3, SFTP or FTP, with signed client tools and a restore drill that proves the backup can be restored
+- **Dashboards** — build reports and charts, arrange them on boards with tabs and filters, organize them in collections, share by link or signed embed, and alert when a value crosses a threshold
 - **SSH tunnels & SSL** — reach private databases safely
 - **Teams** — local accounts, permissions and shared connections when self-hosted
 

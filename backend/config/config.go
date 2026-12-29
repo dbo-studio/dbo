@@ -66,7 +66,7 @@ func New() *Config {
 			},
 			AllowedOrigins: parseAllowedOrigins(os.Getenv("APP_ALLOWED_ORIGINS")),
 			EmbedOrigins:   parseAllowedOrigins(os.Getenv("APP_EMBED_ORIGINS")),
-			Version:        "v2.0.1",
+			Version:        "v2.1.0",
 			DatabaseName:   "dbo.db",
 			ReleaseURL:     host + "/releases",
 			WebsiteAPIURL:  host + "/api",
