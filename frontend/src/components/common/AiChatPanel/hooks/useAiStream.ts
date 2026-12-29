@@ -156,6 +156,9 @@ export const useAiStream = (): UseAiStreamReturn => {
           case 'plan_delta':
             setPlan(chatId, event.data.steps);
             break;
+          case 'action':
+            appendAgentItem(chatId, { kind: 'action', action: event.data });
+            break;
           case 'error':
             updateStreaming(chatId, { error: event.message });
             break;

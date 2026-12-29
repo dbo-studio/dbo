@@ -31,6 +31,34 @@ type ChatRequest struct {
 	EarlierTools  string `json:"-"`
 	Tools         []openai.ChatCompletionToolUnionParam
 	ExtraMessages []openai.ChatCompletionMessageParamUnion
+	// McpURL and McpToken give a local agent, which runs its own tool loop, the Tools of this turn over MCP.
+	McpURL   string `json:"-"`
+	McpToken string `json:"-"`
+	// Effort tunes reasoning depth ("", "low", "medium", "high", "xhigh"). Empty leaves the model's default.
+	Effort string `json:"-"`
+}
+
+type TokenUsage struct {
+	InputTokens     int64   `json:"inputTokens"`
+	OutputTokens    int64   `json:"outputTokens"`
+	CachedTokens    int64   `json:"cachedTokens"`
+	ReasoningTokens int64   `json:"reasoningTokens"`
+	TotalTokens     int64   `json:"totalTokens"`
+	CostUSD         float64 `json:"costUsd"`
+	Estimated       bool    `json:"estimated"`
+}
+
+func (u *TokenUsage) Add(other TokenUsage) {
+	u.InputTokens += other.InputTokens
+	u.OutputTokens += other.OutputTokens
+	u.CachedTokens += other.CachedTokens
+	u.ReasoningTokens += other.ReasoningTokens
+	u.TotalTokens += other.TotalTokens
+	u.CostUSD += other.CostUSD
+
+	if other.Estimated {
+		u.Estimated = true
+	}
 }
 
 type ToolCall struct {
@@ -45,6 +73,7 @@ type ChatResponse struct {
 	Type     model.AiChatMessageType      `json:"type"`
 	Language model.AiChatMessageLanguage  `json:"language"`
 	Contents []model.AiChatMessageContent `json:"contents,omitempty"`
+	Usage    TokenUsage                   `json:"-"`
 }
 
 type CompletionRequest struct {
@@ -57,7 +86,8 @@ type CompletionRequest struct {
 }
 
 type CompletionResponse struct {
-	Completion string `json:"completion"`
+	Completion string     `json:"completion"`
+	Usage      TokenUsage `json:"-"`
 }
 
 type AiMessageResponse struct {

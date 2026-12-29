@@ -59,6 +59,25 @@ func (h BackupHandler) Restore(c fiber.Ctx) error {
 	return response.SuccessBuilder().WithMessage("Restore job started").WithData(result).Send(c)
 }
 
+func (h BackupHandler) Copy(c fiber.Ctx) error {
+	req := new(dto.BackupCopyRequest)
+	if err := c.Bind().Body(req); err != nil {
+		return response.ErrorBuilder().FromError(apperror.BadRequest(err)).Send(c)
+	}
+
+	if err := req.Validate(); err != nil {
+		return response.ErrorBuilder().FromError(apperror.Validation(err)).Send(c)
+	}
+
+	result, err := h.service.Copy(c, req)
+	if err != nil {
+		h.logger.Error(err.Error())
+		return response.ErrorBuilder().FromError(err).Send(c)
+	}
+
+	return response.SuccessBuilder().WithMessage("Copy jobs started").WithData(result).Send(c)
+}
+
 func (h BackupHandler) History(c fiber.Ctx) error {
 	req := new(dto.BackupHistoryRequest)
 	if err := c.Bind().Query(req); err != nil {

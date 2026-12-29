@@ -1,12 +1,13 @@
 import locales from '@/locales';
 import type { AiProviderType } from '@/types';
+import { isLocalAgent } from './providerNames';
 
 export type ProviderDraft = Pick<AiProviderType, 'type' | 'url' | 'apiKey' | 'timeout' | 'model'>;
 export type ProviderErrors = Partial<Record<'url' | 'apiKey' | 'timeout' | 'model', string>>;
 
-/** Anthropic and Gemini need a key; Ollama and OpenAI-compatible servers do not. */
+/** Anthropic and Gemini need a key; Ollama, OpenAI-compatible servers and local agents do not. */
 export function providerRequiresApiKey(type: AiProviderType['type']): boolean {
-  return type !== 'ollama' && type !== 'openai';
+  return type !== 'ollama' && type !== 'openai' && !isLocalAgent(type);
 }
 
 const MAX_TIMEOUT = 1000;
@@ -26,8 +27,8 @@ export function validateProvider(draft: ProviderDraft): ProviderErrors {
   const url = draft.url.trim();
 
   if (!url) {
-    errors.url = locales.url_required;
-  } else if (!isHttpUrl(url)) {
+    errors.url = isLocalAgent(draft.type) ? locales.ai_agent_command_required : locales.url_required;
+  } else if (!isLocalAgent(draft.type) && !isHttpUrl(url)) {
     errors.url = locales.url_invalid;
   }
 

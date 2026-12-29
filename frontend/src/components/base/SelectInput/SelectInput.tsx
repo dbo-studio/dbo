@@ -47,7 +47,11 @@ export default function SelectInput({
       }}
     >
       {label && (
-        <Typography color={theme.palette.text.text} variant='caption' sx={{ mb: '4px' }}>
+        <Typography
+          color={theme.palette.text.text}
+          variant='caption'
+          sx={{ mb: '4px', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+        >
           {label}
         </Typography>
       )}

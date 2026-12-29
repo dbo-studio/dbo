@@ -36,6 +36,16 @@ export class FakeLlm {
   models = ["fake-model", "fake-model-mini"];
   /** Model id from each chat/completions body, including non-stream Complete(). */
   readonly requestedModels: string[] = [];
+  /** Reasoning effort from each chat/completions body (undefined when omitted). */
+  readonly requestedEfforts: Array<string | undefined> = [];
+  /** Optional usage payload emitted on stream/non-stream responses when set. */
+  usage: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    prompt_tokens_details?: { cached_tokens: number };
+    completion_tokens_details?: { reasoning_tokens: number };
+  } | null = null;
   /** When set, requests without this bearer key get 401, like a provider that rejects a wrong key. */
   requiredKey: string | null = null;
   private server: Server | null = null;
@@ -98,6 +108,7 @@ export class FakeLlm {
   private handle(rawBody: string, res: ServerResponse): void {
     const body = JSON.parse(rawBody || "{}") as {
       model?: string;
+      reasoning_effort?: string;
       tools?: Array<{ function?: { name?: string } }>;
       messages?: Array<{ role: string; content?: unknown }>;
       stream?: boolean;
@@ -105,6 +116,7 @@ export class FakeLlm {
     if (typeof body.model === "string" && body.model) {
       this.requestedModels.push(body.model);
     }
+    this.requestedEfforts.push(body.reasoning_effort);
     this.systemPrompts.push(
       (body.messages ?? [])
         .filter((message) => message.role === "system")
@@ -217,6 +229,18 @@ export class FakeLlm {
       send({ role: "assistant", content: "ok" }, null);
       send({}, "stop");
     }
+    if (this.usage) {
+      res.write(
+        `data: ${JSON.stringify({
+          id: "chatcmpl-e2e",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: body.model ?? "fake-model",
+          choices: [],
+          usage: this.usage,
+        })}\n\n`,
+      );
+    }
     res.write("data: [DONE]\n\n");
     res.end();
   }
@@ -259,6 +283,18 @@ export class FakeLlm {
       await new Promise((resolve) => setTimeout(resolve, reply.wordDelayMs));
     }
     send({}, "stop");
+    if (this.usage) {
+      res.write(
+        `data: ${JSON.stringify({
+          id: "chatcmpl-e2e",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "fake-model",
+          choices: [],
+          usage: this.usage,
+        })}\n\n`,
+      );
+    }
     res.write("data: [DONE]\n\n");
     res.end();
   }

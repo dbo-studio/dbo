@@ -68,6 +68,8 @@ test.describe("AI agent level per connection", () => {
           expect(tools).toContain("execute_sql");
           expect(tools).not.toContain("propose_schema_change");
           expect(tools).not.toContain("preview_write");
+          expect(tools).not.toContain("restore_backup");
+          expect(tools).not.toContain("copy_database");
           expect((await applyChangeset(page, dataProposal)).status()).toBe(403);
         });
 

@@ -49,6 +49,10 @@ func isNoSQLReportTool(name string) bool { return noSQLChartTools[name] || noSQL
 
 // AllowedNoSQLTool is the server-side list of tools a NoSQL chat turn may call. reports is false on Redis.
 func AllowedNoSQLTool(agent bool, tier string, reports bool, name string) bool {
+	if IsActionTool(name) {
+		return allowedActionTool(agent, name)
+	}
+
 	if isNoSQLReportTool(name) && !reports {
 		return false
 	}
@@ -190,7 +194,7 @@ func NoSQLChatTools(agent bool, tier string, reports bool) []openai.ChatCompleti
 		})
 	}
 
-	return tools
+	return append(tools, ActionChatTools(agent)...)
 }
 
 func (r *Registry) nosqlRepo(ctx context.Context, connectionID int32) (databaseContract.NoSQLRepository, *model.Connection, error) {

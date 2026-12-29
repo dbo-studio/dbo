@@ -6,23 +6,35 @@ import (
 	"time"
 
 	"github.com/dbo-studio/dbo/internal/repository"
+	serviceBackup "github.com/dbo-studio/dbo/internal/service/backup"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
+	serviceJob "github.com/dbo-studio/dbo/internal/service/job"
 	"github.com/dbo-studio/dbo/pkg/helper"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type NativeServer struct {
-	registry      *serviceDbtools.Registry
-	settingsRepo  repository.IMcpSettingsRepo
-	mcpServer     *sdkmcp.Server
-	streamHandler http.Handler
+	registry       *serviceDbtools.Registry
+	settingsRepo   repository.IMcpSettingsRepo
+	connectionRepo repository.IConnectionRepo
+	backupService  serviceBackup.IBackupService
+	jobService     serviceJob.IJobService
+	mcpServer      *sdkmcp.Server
+	streamHandler  http.Handler
 }
 
-func NewNativeServer(registry *serviceDbtools.Registry, settingsRepo repository.IMcpSettingsRepo) *NativeServer {
-	ns := &NativeServer{registry: registry, settingsRepo: settingsRepo}
+func NewNativeServer(
+	registry *serviceDbtools.Registry,
+	settingsRepo repository.IMcpSettingsRepo,
+	connectionRepo repository.IConnectionRepo,
+	backupService serviceBackup.IBackupService,
+	jobService serviceJob.IJobService,
+) *NativeServer {
+	ns := &NativeServer{registry: registry, settingsRepo: settingsRepo, connectionRepo: connectionRepo, backupService: backupService, jobService: jobService}
 	ns.mcpServer = sdkmcp.NewServer(&sdkmcp.Implementation{Name: "dbo", Version: "2.0.1"}, nil)
 	ns.registerTools()
+	ns.registerBackupTools()
 	ns.streamHandler = sdkmcp.NewStreamableHTTPHandler(func(_ *http.Request) *sdkmcp.Server {
 		return ns.mcpServer
 	}, nil)
@@ -149,10 +161,18 @@ func (ns *NativeServer) registerNoSQLTools() {
 }
 
 func registerTool[T any](ns *NativeServer, name, description string, _ T, handler func(context.Context, T) (string, error)) {
-	sdkmcp.AddTool(ns.mcpServer, &sdkmcp.Tool{
-		Name:        name,
-		Description: description,
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, input T) (*sdkmcp.CallToolResult, any, error) {
+	addTool(ns, &sdkmcp.Tool{Name: name, Description: description}, handler)
+}
+
+type sessionKey struct{}
+
+// addTool registers a tool; its handler finds the caller's session with callerSession.
+func addTool[T any](ns *NativeServer, tool *sdkmcp.Tool, handler func(context.Context, T) (string, error)) {
+	sdkmcp.AddTool(ns.mcpServer, tool, func(ctx context.Context, req *sdkmcp.CallToolRequest, input T) (*sdkmcp.CallToolResult, any, error) {
+		if req != nil && req.Session != nil {
+			ctx = context.WithValue(ctx, sessionKey{}, req.Session)
+		}
+
 		result, err := handler(ctx, input)
 		if err != nil {
 			//nolint:nilerr // MCP protocol: surface the error in the tool result, not as a transport error.
@@ -173,15 +193,7 @@ func (ns *NativeServer) runTool(ctx context.Context, connID *float64, schema *st
 		args["connection_id"] = *connID
 	}
 
-	var defaultID *uint
-
-	if ns.settingsRepo != nil {
-		if settings, err := ns.settingsRepo.FindByOwner(ctx, helper.CtxOwnerID(ctx)); err == nil {
-			defaultID = settings.DefaultConnectionID
-		}
-	}
-
-	resolved, err := ns.registry.ResolveConnectionID(ctx, args, defaultID)
+	resolved, err := ns.resolveConnection(ctx, args)
 	if err != nil {
 		return "", err
 	}
@@ -192,6 +204,19 @@ func (ns *NativeServer) runTool(ctx context.Context, connID *float64, schema *st
 	}
 
 	return ns.registry.Execute(ctx, toolName, args, toolCtx)
+}
+
+// resolveConnection uses args["connection_id"], else the default MCP connection, else the active one.
+func (ns *NativeServer) resolveConnection(ctx context.Context, args map[string]any) (int32, error) {
+	var defaultID *uint
+
+	if ns.settingsRepo != nil {
+		if settings, err := ns.settingsRepo.FindByOwner(ctx, helper.CtxOwnerID(ctx)); err == nil {
+			defaultID = settings.DefaultConnectionID
+		}
+	}
+
+	return ns.registry.ResolveConnectionID(ctx, args, defaultID)
 }
 
 func ptrStr(s *string) any {

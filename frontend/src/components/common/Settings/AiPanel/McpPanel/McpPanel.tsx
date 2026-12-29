@@ -1,10 +1,11 @@
 import api from '@/api';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
+import InfoTooltip from '@/components/base/InfoTooltip/InfoTooltip';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
 import SyntaxHighlighter from '@/components/base/SyntaxHighlighter/SyntaxHighlighter';
 import locales from '@/locales';
-import { Alert, Button, Chip, FormControlLabel, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, FormControlLabel, IconButton, Stack, Switch, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -97,20 +98,22 @@ export default function McpPanel() {
 
   return (
     <Stack spacing={2} sx={{ pt: 2 }}>
-      <Alert severity='warning'>{locales.mcp_security_warning}</Alert>
-
-      <FormControlLabel
-        control={
-          <Switch
-            checked={status?.enabled ?? false}
-            disabled={updateMutation.isPending}
-            onChange={(_, checked) => {
-              void updateMutation.mutateAsync({ enabled: checked });
-            }}
-          />
-        }
-        label={locales.mcp_enable}
-      />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <FormControlLabel
+          sx={{ m: 0 }}
+          control={
+            <Switch
+              checked={status?.enabled ?? false}
+              disabled={updateMutation.isPending}
+              onChange={(_, checked) => {
+                void updateMutation.mutateAsync({ enabled: checked });
+              }}
+            />
+          }
+          label={locales.mcp_enable}
+        />
+        <InfoTooltip title={locales.mcp_security_warning} tone='warning' testId='mcp-security-info' />
+      </Box>
 
       {status && (
         <McpSectionStyled>
@@ -184,9 +187,12 @@ export default function McpPanel() {
 
           <McpConfigSectionStyled>
             <McpConfigHeaderStyled>
-              <Typography variant='caption' color='text.secondary'>
-                {token ? locales.mcp_config_ready : locales.mcp_config_placeholder}
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <Typography variant='caption' color='text.secondary'>
+                  {token ? locales.mcp_config_ready : locales.mcp_config_placeholder}
+                </Typography>
+                <InfoTooltip title={locales[selectedConfig.hintKey]} testId='mcp-config-hint' />
+              </Box>
               <IconButton
                 disabled={!token}
                 onClick={() => void handleCopy(selectedConfig.value)}
@@ -198,10 +204,6 @@ export default function McpPanel() {
 
             <SyntaxHighlighter value={selectedConfig.value} lang={selectedConfig.lang} />
           </McpConfigSectionStyled>
-
-          <Typography variant='caption' color='text.secondary'>
-            {locales[selectedConfig.hintKey]}
-          </Typography>
         </Stack>
       )}
 
