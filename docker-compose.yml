@@ -5,10 +5,17 @@ services:
     environment:
       APP_PORT: "9000"
       APP_ENV: "docker"
-      # Public URL when deployed on a server — see docs/deployment/configuration.md
-      # APP_PUBLIC_URL: "https://dbo.example.com"
+      # Passed through from your shell or .env when set there — see docs/deployment/configuration.md
+      APP_PUBLIC_URL:
+      APP_MCP_PUBLIC_URL:
+      APP_AUTH_MODE:
+      APP_ADMIN_EMAIL:
+      APP_ADMIN_PASSWORD:
+      APP_ALLOWED_ORIGINS:
     volumes:
       - ./docker/dbo:/backend/data
       - ./docker/backups:/backend/backups
     ports:
-      - "9000:9000"
+      # Login is off by default, so this only listens on this machine.
+      # Set APP_AUTH_MODE=local before changing it to "9000:9000".
+      - "127.0.0.1:9000:9000"

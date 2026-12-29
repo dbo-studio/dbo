@@ -28,7 +28,7 @@ docker compose up -d
 | Setting | Value |
 | ------- | ----- |
 | Image | `ghcr.io/dbo-studio/dbo/dbo:latest` |
-| Port | `9000:9000` |
+| Port | `127.0.0.1:9000:9000` (this machine only) |
 | Volume | `./docker/dbo:/backend/data` |
 | Env | `APP_PORT=9000`, `APP_ENV=docker` |
 

@@ -94,7 +94,7 @@ Single service `dbo` — image `ghcr.io/dbo-studio/dbo/dbo:latest`.
 
 | Setting | Default | Notes |
 | ------- | ------- | ----- |
-| Host port | `9000:9000` | Maps to `APP_PORT` inside container |
+| Host port | `127.0.0.1:9000:9000` | This machine only. Set `APP_AUTH_MODE=local` before changing it to `9000:9000` |
 | Volume | `./docker/dbo:/backend/data` | Persists app DB, secrets, exports, logs |
 | `APP_PORT` | `9000` | Set in compose `environment` |
 | `APP_ENV` | `docker` | Set in compose `environment` |
@@ -114,7 +114,7 @@ APP_ALLOWED_ORIGINS=https://dbo.example.com \
 docker compose up -d
 ```
 
-Or edit `environment:` in `docker-compose.yml`. See [Docker](docker.md) for TLS, proxy, and upgrades.
+The variables marked unset above are read from the shell or a `.env` file next to `docker-compose.yml`. A reverse proxy on the same host can reach DBO at `127.0.0.1:9000`. See [Docker](docker.md) for TLS, proxy, and upgrades.
 
 ## Docker Compose — development (`docker-compose.dev.yml`)
 
