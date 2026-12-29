@@ -96,10 +96,12 @@ export default function MongoQuery(): JSX.Element {
   const [value, setValue] = useState(() => getQuery(tab?.id));
   const [outcome, setOutcome] = useState<Outcome | undefined>(() => outcomes.get(tabId));
   const [running, setRunning] = useState(false);
-  const [prevTabId, setPrevTabId] = useState(tab?.id);
+  // A disk reload can replace the document without changing tabs.
+  const documentKey = `${tabId}:${tab?.textRevision ?? 0}`;
+  const [previousDocument, setPreviousDocument] = useState(documentKey);
 
-  if (tab?.id !== prevTabId) {
-    setPrevTabId(tab?.id);
+  if (documentKey !== previousDocument) {
+    setPreviousDocument(documentKey);
     setValue(getQuery(tab?.id));
     setOutcome(outcomes.get(tabId));
   }
