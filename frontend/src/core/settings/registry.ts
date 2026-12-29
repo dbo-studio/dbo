@@ -240,7 +240,13 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
     id: 'ai.providers',
     sectionId: 3,
     label: locales.ai_settings,
-    keywords: ['ai', 'provider', 'openai', 'model']
+    keywords: ['ai', 'provider', 'openai', 'model', 'effort', 'reasoning']
+  },
+  {
+    id: 'ai.usage',
+    sectionId: 3,
+    label: locales.ai_usage_heading,
+    keywords: ['ai', 'usage', 'tokens', 'cost', 'analytics', 'chart', 'effort', 'weekly']
   },
   {
     id: 'ai.mcp',

@@ -32,6 +32,7 @@ import (
 type IBackupService interface {
 	Create(ctx context.Context, req *dto.BackupRequest) (*dto.BackupResponse, error)
 	Restore(ctx context.Context, req *dto.RestoreRequest) (*dto.RestoreResponse, error)
+	Copy(ctx context.Context, req *dto.BackupCopyRequest) (*dto.BackupCopyResponse, error)
 	Upload(ctx context.Context, req *dto.BackupUploadRequest) (*dto.BackupArtifactResponse, error)
 	History(ctx context.Context, req *dto.BackupHistoryRequest) ([]dto.BackupArtifactResponse, error)
 	// Delete removes one backup from history and deletes its stored file.
@@ -150,7 +151,7 @@ func (s IBackupServiceImpl) Restore(ctx context.Context, req *dto.RestoreRequest
 		return nil, apperror.BadRequest(apperror.ErrBackupNotCompleted)
 	}
 
-	if familyOf(artifact.Driver) != familyOf(connection.ConnectionType) {
+	if !SameFamily(artifact.Driver, connection.ConnectionType) {
 		return nil, apperror.BadRequest(apperror.ErrRestoreDriverMismatch)
 	}
 
@@ -158,23 +159,114 @@ func (s IBackupServiceImpl) Restore(ctx context.Context, req *dto.RestoreRequest
 		return nil, apperror.BadRequest(ErrNeedPassphrase)
 	}
 
+	if err := s.authorizeRestore(ctx, connection, ownerID, req); err != nil {
+		return nil, err
+	}
+
+	jobID, err := s.queueRestore(ownerID, req, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Passphrase != "" {
+		StashPassphrase(jobID, req.Passphrase)
+	}
+
+	return &dto.RestoreResponse{JobID: int32(jobID)}, nil
+}
+
+// Copy queues a backup of the source and a restore of that backup into the
+// target. The target gets the same typed confirmation and Safe Mode check as
+// a restore.
+func (s IBackupServiceImpl) Copy(ctx context.Context, req *dto.BackupCopyRequest) (*dto.BackupCopyResponse, error) {
+	if err := helper.RequirePermission(ctx, permission.BackupCreate); err != nil {
+		return nil, err
+	}
+
+	if err := helper.RequirePermission(ctx, permission.BackupRestore); err != nil {
+		return nil, err
+	}
+
+	source, err := s.connectionRepo.Find(ctx, req.SourceConnectionID)
+	if err != nil {
+		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+	}
+
+	target, err := s.connectionRepo.Find(ctx, req.ConnectionID)
+	if err != nil {
+		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+	}
+
+	ownerID := helper.CtxOwnerID(ctx)
+
+	if !s.canWrite(ctx, target, ownerID) {
+		return nil, apperror.Forbidden(apperror.ErrConnectionEditForbidden)
+	}
+
+	if !SameFamily(source.ConnectionType, target.ConnectionType) {
+		return nil, apperror.BadRequest(apperror.ErrRestoreDriverMismatch)
+	}
+
+	restore := &dto.RestoreRequest{
+		ConnectionID:   req.ConnectionID,
+		Database:       req.Database,
+		Schema:         req.Schema,
+		ConfirmName:    req.ConfirmName,
+		SafetyBackup:   req.SafetyBackup,
+		CreateDatabase: req.CreateDatabase,
+	}
+
+	if err := s.authorizeRestore(ctx, target, ownerID, restore); err != nil {
+		return nil, err
+	}
+
+	backup, err := s.jobManager.CreateJob(model.JobTypeBackup, ownerID, helper.StructToJSON(dto.BackupJob{
+		OwnerID: ownerID,
+		BackupRequest: dto.BackupRequest{
+			ConnectionID: req.SourceConnectionID,
+			Database:     req.SourceDatabase,
+			Schema:       req.SourceSchema,
+			Note:         "Copy to " + target.Name,
+		},
+	}))
+	if err != nil {
+		return nil, apperror.InternalServerError(err)
+	}
+
+	jobID, err := s.queueRestore(ownerID, restore, backup.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.BackupCopyResponse{BackupJobID: int32(backup.ID), JobID: int32(jobID)}, nil
+}
+
+// authorizeRestore checks the typed confirmation and Safe Mode for a restore
+// into connection, and uses up the Safe Mode unlock.
+func (s IBackupServiceImpl) authorizeRestore(ctx context.Context, connection *model.Connection, ownerID string, req *dto.RestoreRequest) error {
 	if req.CreateDatabase && databaseContract.IsHostSQL(connection.ConnectionType) {
-		return nil, apperror.Validation(errors.New("createDatabase: a restore into a new database is not available for this engine"))
+		return apperror.Validation(errors.New("createDatabase: a restore into a new database is not available for this engine"))
 	}
 
 	if req.ConfirmName != req.Database {
-		return nil, apperror.BadRequest(apperror.ErrRestoreConfirmMismatch)
+		return apperror.BadRequest(apperror.ErrRestoreConfirmMismatch)
 	}
 
 	policy := s.unlockStore.WithUnlock(ctx, ownerID, connection.ID, serviceSafemode.FromConnection(connection))
 	// The typed name is the confirmation, but only an unlock lifts the
 	// password-gated Safe Mode levels.
 	if err := serviceSafemode.Enforce(policy, sqlguard.ClassCatastrophicDDL, true); err != nil {
-		return nil, err
+		return err
 	}
 
 	s.unlockStore.ConsumeGate(ctx, ownerID, connection.ID, policy.Unlocked)
 
+	return nil
+}
+
+// queueRestore queues the safety backup (when asked) and the restore. A
+// sourceJobID restores that backup job's artifact instead of req.ArtifactID.
+func (s IBackupServiceImpl) queueRestore(ownerID string, req *dto.RestoreRequest, sourceJobID uint) (uint, error) {
 	// Jobs run oldest first, so the safety backup finishes before the restore
 	// starts; the restore checks that it succeeded.
 	var safetyJobID uint
@@ -191,7 +283,7 @@ func (s IBackupServiceImpl) Restore(ctx context.Context, req *dto.RestoreRequest
 			},
 		}))
 		if err != nil {
-			return nil, apperror.InternalServerError(err)
+			return 0, apperror.InternalServerError(err)
 		}
 
 		safetyJobID = safety.ID
@@ -201,16 +293,13 @@ func (s IBackupServiceImpl) Restore(ctx context.Context, req *dto.RestoreRequest
 		OwnerID:        ownerID,
 		RestoreRequest: withoutPassphrase(*req),
 		SafetyJobID:    safetyJobID,
+		SourceJobID:    sourceJobID,
 	}))
 	if err != nil {
-		return nil, apperror.InternalServerError(err)
+		return 0, apperror.InternalServerError(err)
 	}
 
-	if req.Passphrase != "" {
-		StashPassphrase(job.ID, req.Passphrase)
-	}
-
-	return &dto.RestoreResponse{JobID: int32(job.ID)}, nil
+	return job.ID, nil
 }
 
 func (s IBackupServiceImpl) History(ctx context.Context, req *dto.BackupHistoryRequest) ([]dto.BackupArtifactResponse, error) {
@@ -402,8 +491,12 @@ func (s IBackupServiceImpl) ClearToolPath(ctx context.Context, name string) erro
 	return nil
 }
 
-// familyOf groups driver names that share a dump format, e.g. rds_mysql and
-// mysql.
+// SameFamily reports whether a backup made on driver can be restored into a connection of connectionType.
+func SameFamily(driver, connectionType string) bool {
+	return familyOf(driver) == familyOf(connectionType)
+}
+
+// familyOf groups driver names that share a dump format, e.g. rds_mysql and mysql.
 func familyOf(driver string) string {
 	switch {
 	case databaseContract.IsPostgresFamily(driver):

@@ -123,6 +123,15 @@ func (r AiChatRepoImpl) Delete(ctx context.Context, chat *model.AiChat) error {
 	return r.db.WithContext(ctx).Delete(chat).Error
 }
 
+// MessagesOfType lists a chat's messages of one type, oldest first. The caller has checked the chat is the owner's.
+func (r AiChatRepoImpl) MessagesOfType(ctx context.Context, chatID uint, msgType model.AiChatMessageType) ([]model.AiChatMessage, error) {
+	var messages []model.AiChatMessage
+
+	err := r.db.WithContext(ctx).Where("chat_id = ? AND type = ?", chatID, msgType).Order("id").Find(&messages).Error
+
+	return messages, err
+}
+
 func (r AiChatRepoImpl) MessagesBefore(ctx context.Context, chatID, id uint, count int) ([]model.AiChatMessage, error) {
 	var messages []model.AiChatMessage
 
@@ -135,6 +144,16 @@ func (r AiChatRepoImpl) MessagesBefore(ctx context.Context, chatID, id uint, cou
 	slices.Reverse(messages)
 
 	return messages, err
+}
+
+// SwapMessageContent replaces a message's content only if it still is from, so two
+// concurrent updates cannot both win. It reports whether the content was replaced.
+func (r AiChatRepoImpl) SwapMessageContent(ctx context.Context, id uint, from, to string) (bool, error) {
+	result := r.db.WithContext(ctx).Model(&model.AiChatMessage{}).
+		Where("id = ? AND content = ?", id, from).
+		UpdateColumn("content", to)
+
+	return result.RowsAffected == 1, result.Error
 }
 
 func (r AiChatRepoImpl) AddMessage(ctx context.Context, m *model.AiChatMessage) error {

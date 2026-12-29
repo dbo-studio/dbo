@@ -52,6 +52,10 @@ var mongoTools = map[string]bool{ToolAggregate: true, ToolReviewCollection: true
 
 // AllowedNoSQLTool is the server-side list of tools a NoSQL chat turn may call. engine is the connection type.
 func AllowedNoSQLTool(agent bool, tier, engine, name string) bool {
+	if IsActionTool(name) {
+		return allowedActionTool(agent, name)
+	}
+
 	if isNoSQLReportTool(name) && databaseContract.IsRedisFamily(engine) || mongoTools[name] && databaseContract.IsElastic(engine) {
 		return false
 	}
@@ -187,6 +191,8 @@ func NoSQLChatTools(agent bool, tier, engine string) []openai.ChatCompletionTool
 			"required": []string{"statements"},
 		}))
 	}
+
+	tools = append(tools, ActionChatTools(agent)...)
 
 	return slices.DeleteFunc(tools, func(t openai.ChatCompletionToolUnionParam) bool {
 		return t.OfFunction != nil && !AllowedNoSQLTool(agent, tier, engine, t.OfFunction.Function.Name)
