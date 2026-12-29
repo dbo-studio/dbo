@@ -76,7 +76,7 @@ export default function Messages({
   );
 
   const showEmpty = messages.length === 0 && !loading && streamingStatus !== 'streaming';
-  const showLoadMore = messages.filter((message) => !message.isNew).length > 10;
+  const showLoadMore = useAiStore((state) => !!state.currentChat?.hasMore);
   const tail = (
     <MessageTail
       loading={loading}

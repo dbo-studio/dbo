@@ -94,7 +94,9 @@ test.describe("Persisted changeset apply", () => {
             { op: "create_table", table: fresh, columns: column },
             { op: "create_table", table: skipped, columns: column },
           ]);
-          expect((await reviewChangeset(page, proposal, "rejected", 1)).status()).toBe(200);
+          const reviewed = await reviewChangeset(page, proposal, "rejected", 1);
+          expect(reviewed.status()).toBe(200);
+          proposal.changeset = ((await reviewed.json()) as { data: typeof proposal.changeset }).data;
           expect((await applyChangeset(page, proposal)).status()).toBe(200);
           expect(await tableCount(page, connectionId, fresh)).toBe(1);
           expect(await tableCount(page, connectionId, skipped)).toBe(0);

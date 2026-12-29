@@ -18,6 +18,7 @@ type (
 		ID           int64  `json:"id"`
 		ConnectionID int32  `json:"connectionId"`
 		Query        string `json:"query"`
+		SourceFile   string `json:"sourceFile,omitempty"`
 		CreatedAt    string `json:"createdAt"`
 	}
 )

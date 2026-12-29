@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/invopop/validation"
 )
 
@@ -174,8 +175,8 @@ func (op SchemaChangeOp) Validate() error {
 		}
 	case SchemaChangeAddCheck:
 		// The expression goes into the DDL as written: one expression, no statement breaks or comments.
-		if strings.ContainsAny(op.SQL, ";") || strings.Contains(op.SQL, "--") || strings.Contains(op.SQL, "/*") {
-			return fmt.Errorf("%s %q: the check must be one expression without ';' or comments", op.Op, op.Table)
+		if strings.Contains(op.SQL, "--") || strings.Contains(op.SQL, "/*") || !sqlguard.IsExpression(op.SQL) {
+			return fmt.Errorf("%s %q: the check must be one expression with matching parentheses, without ';' or comments", op.Op, op.Table)
 		}
 	case SchemaChangeDropColumn, SchemaChangeRenameColumn:
 		if op.ColumnName == "" {

@@ -102,6 +102,25 @@ test.describe("MongoDB AI assistant", () => {
     expect(after.content).toContain("2");
   });
 
+  test("Safe Mode that asks for reads also stops the assistant's reads", async ({ page }) => {
+    await m.add(page, '{"name":"alice"}');
+    await m.setMode(page, "safe");
+    try {
+      for (const [name, args] of [
+        ["browse_container", { container: m.s.container }],
+        ["run_command", { command: `db.${m.s.coll}.find({})` }],
+        ["aggregate", { container: m.s.container, pipeline: "[]" }],
+      ] as const) {
+        const step = await call(page, name, args);
+        expect(step.type, name).toBe("tool_error");
+        expect(step.content).toContain("Safe Mode");
+      }
+    } finally {
+      await m.setMode(page, "silent");
+    }
+    expect((await call(page, "browse_container", { container: m.s.container })).content).toContain("alice");
+  });
+
   test("SQL tools and schema proposals are refused on a MongoDB connection, even in Agent mode", async ({ page }) => {
     await m.add(page, '{"a":1}');
     for (const name of ["execute_sql", "list_tables", "propose_schema_change"]) {

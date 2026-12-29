@@ -5,6 +5,7 @@ import JobResultHost from '../common/JobProgressModal/JobResultHost';
 import DashboardNameDialog from '../common/DashboardNameDialog/DashboardNameDialog';
 import ProdUnlockDialog from '../common/ProdUnlockDialog/ProdUnlockDialog';
 import SafeModePasswordHost from '../common/SafeModePasswordPrompt/SafeModePasswordHost';
+import SqlUnsavedPrompt from '../common/SqlUnsavedPrompt/SqlUnsavedPrompt';
 import TransferHost from '../common/TransferHost/TransferHost';
 import UpdateDialog from '../common/UpdateDialog/UpdateDialog';
 
@@ -18,6 +19,7 @@ export default function AppHosts(): JSX.Element {
       <SafeModePasswordHost />
       <ProdUnlockDialog />
       <CommandPalette />
+      <SqlUnsavedPrompt />
       <TransferHost />
       <UpdateDialog />
     </>

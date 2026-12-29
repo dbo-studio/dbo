@@ -5,7 +5,8 @@ import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useResponsiveSidebar, useShortcut } from '@/hooks';
 import { focusAssistant, useAiBridge } from '@/hooks/useAiBridge';
 import { useDesktopMenu } from '@/hooks/useDesktopMenu';
-import { useDesktopOpenFiles } from '@/hooks/useDesktopOpenFiles';
+import { useSqlDiskWatch } from '@/hooks/useSqlDiskWatch';
+import { useSqlFiles } from '@/hooks/useSqlFiles';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { useCommandPaletteStore } from '@/store/commandPalette/commandPalette.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
@@ -13,6 +14,7 @@ import { useTabStore } from '@/store/tabStore/tab.store';
 import { type JSX, useEffect } from 'react';
 import AgentWorkspace from '../common/AgentWorkspace/AgentWorkspace';
 import AiChatProvider from '../common/AiChatPanel/AiChatProvider/AiChatProvider';
+import RecentSqlFiles from '../common/RecentSqlFiles/RecentSqlFiles';
 import AppHeader from './AppHeader/AppHeader';
 import AppHosts from './AppHosts';
 import { LayoutBodyStyled, LayoutMainStyled, LayoutStyled } from './Layout.styled';
@@ -34,8 +36,9 @@ export default function Layout(): JSX.Element {
   const { openAssistant, prefillChat } = useAiBridge();
 
   useResponsiveSidebar();
-  useDesktopMenu();
-  useDesktopOpenFiles();
+  const { recent, setRecent } = useDesktopMenu();
+  useSqlFiles();
+  useSqlDiskWatch();
 
   useShortcut(shortcuts.openAssistant, () => {
     const selectedTab = useTabStore.getState().selectedTab();
@@ -125,6 +128,7 @@ export default function Layout(): JSX.Element {
 
   return (
     <AiChatProvider active={assistantVisible || workspaceOpen}>
+      <RecentSqlFiles files={recent} onChange={setRecent} />
       <LayoutStyled inert={workspaceOpen}>
         <AppHosts />
         <AppHeader />

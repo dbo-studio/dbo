@@ -232,6 +232,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/ai-data-undo.spec.ts`
 - `sqlite/ai-drop-table-confirm.spec.ts`
 - `sqlite/ai-eval.spec.ts`
+- `sqlite/ai-guardrails.spec.ts`
 - `sqlite/ai-inspect-tools.spec.ts`
 - `sqlite/ai-model-picker.spec.ts`
 - `sqlite/ai-provider-models.spec.ts`
@@ -291,6 +292,9 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/report-filters.spec.ts`
 - `sqlite/safe-mode.spec.ts`
 - `sqlite/schema-apply-atomic.spec.ts`
+- `sqlite/sql-files-desktop.spec.ts`
+- `sqlite/sql-files-web.spec.ts`
+- `sqlite/sql-files.spec.ts`
 - `sqlite/subscription-auto-pause.spec.ts`
 - `sqlite/tree-keyboard.spec.ts`
 - `sqlite/tree-refresh.spec.ts`

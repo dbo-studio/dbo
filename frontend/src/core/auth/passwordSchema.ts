@@ -30,14 +30,10 @@ export const authChangePasswordSchema = v.pipe(
   )
 );
 
-// Only the toggled permissions are set; the form fills the rest from the server's catalog defaults.
-const userPermissionsSchema = v.record(v.string(), v.boolean());
-
 export const adminCreateUserSchema = v.object({
   email: v.pipe(v.string(), v.email('Valid email is required')),
   password: authPasswordSchema,
-  role: v.pipe(v.string(), v.picklist(['admin', 'member'])),
-  permissions: userPermissionsSchema
+  role: v.pipe(v.string(), v.picklist(['admin', 'member']))
 });
 
 export const adminResetPasswordSchema = v.object({

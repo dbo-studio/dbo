@@ -15,7 +15,8 @@ const maxSubscriptionRecipients = 20
 type (
 	// DashboardSubscriptionRequest is a schedule and where to send it; create and update share it.
 	DashboardSubscriptionRequest struct {
-		Kind string `json:"kind"`
+		Alert *model.ReportAlert `json:"alert"`
+		Kind  string             `json:"kind"`
 		// Target is one or more comma-separated addresses for email, or a URL for a webhook.
 		Target string `json:"target"`
 		// Secret signs webhook bodies (HMAC-SHA256). Absent keeps the current one, empty removes it.
@@ -30,21 +31,23 @@ type (
 	}
 
 	DashboardSubscriptionResponse struct {
-		ID                  uint       `json:"id"`
-		Kind                string     `json:"kind"`
-		Target              string     `json:"target"`
-		HasSecret           bool       `json:"hasSecret"`
-		Frequency           string     `json:"frequency"`
-		Hour                int        `json:"hour"`
-		Minute              int        `json:"minute"`
-		Weekday             int        `json:"weekday"`
-		Timezone            string     `json:"timezone"`
-		Enabled             bool       `json:"enabled"`
-		NextRunAt           time.Time  `json:"nextRunAt"`
-		LastRunAt           *time.Time `json:"lastRunAt"`
-		LastStatus          string     `json:"lastStatus"`
-		LastError           string     `json:"lastError"`
-		ConsecutiveFailures int        `json:"consecutiveFailures"`
+		Alert               *model.ReportAlert `json:"alert,omitempty"`
+		LastFiredAt         *time.Time         `json:"lastFiredAt,omitempty"`
+		ID                  uint               `json:"id"`
+		Kind                string             `json:"kind"`
+		Target              string             `json:"target"`
+		HasSecret           bool               `json:"hasSecret"`
+		Frequency           string             `json:"frequency"`
+		Hour                int                `json:"hour"`
+		Minute              int                `json:"minute"`
+		Weekday             int                `json:"weekday"`
+		Timezone            string             `json:"timezone"`
+		Enabled             bool               `json:"enabled"`
+		NextRunAt           time.Time          `json:"nextRunAt"`
+		LastRunAt           *time.Time         `json:"lastRunAt"`
+		LastStatus          string             `json:"lastStatus"`
+		LastError           string             `json:"lastError"`
+		ConsecutiveFailures int                `json:"consecutiveFailures"`
 	}
 
 	DashboardSubscriptionListResponse struct {

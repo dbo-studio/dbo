@@ -18,7 +18,9 @@ export const ChartMetricValue = styled(Typography)(({ theme }) => ({
 
 export const ChartPlotRoot = styled(Box)({});
 
-export const ChartPlotFrame = styled(Box)<{ $height: number }>(({ $height }) => ({
+export const ChartPlotFrame = styled(Box, { shouldForwardProp: (prop) => !String(prop).startsWith('$') })<{
+  $height: number;
+}>(({ $height }) => ({
   height: $height
 }));
 
@@ -27,14 +29,19 @@ export const ChartHeatmapRoot = styled(Box)(({ theme }) => ({
   overflow: 'auto'
 }));
 
-export const ChartHeatmapGrid = styled(Box)<{ $columnCount: number }>(({ theme, $columnCount }) => ({
+export const ChartHeatmapGrid = styled(Box, { shouldForwardProp: (prop) => !String(prop).startsWith('$') })<{
+  $columnCount: number;
+}>(({ theme, $columnCount }) => ({
   display: 'grid',
   gridTemplateColumns: `minmax(80px, auto) repeat(${$columnCount}, minmax(48px, 1fr))`,
   gap: '2px',
   fontSize: theme.typography.caption.fontSize
 }));
 
-export const ChartHeatmapCell = styled(Box)<{ $shade: number; $finite: boolean }>(({ theme, $shade, $finite }) => ({
+export const ChartHeatmapCell = styled(Box, { shouldForwardProp: (prop) => !String(prop).startsWith('$') })<{
+  $shade: number;
+  $finite: boolean;
+}>(({ theme, $shade, $finite }) => ({
   minHeight: 28,
   borderRadius: variables.radius.small,
   display: 'grid',

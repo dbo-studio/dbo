@@ -20,11 +20,12 @@ func buildProviderChatRequest(
 	engine string,
 ) *aiProvider.ChatRequest {
 	providerReq := &aiProvider.ChatRequest{
-		Messages: conversationHistory(chat),
-		Summary:  chat.Summary,
-		Model:    modelName,
-		Context:  contextStr,
-		Engine:   engine,
+		Messages:     conversationHistory(chat),
+		Summary:      chat.Summary,
+		EarlierTools: earlierToolResults(chat),
+		Model:        modelName,
+		Context:      contextStr,
+		Engine:       engine,
 	}
 
 	if req.ContextOpts == nil {

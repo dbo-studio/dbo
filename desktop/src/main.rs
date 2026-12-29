@@ -1,13 +1,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod menu;
+mod recovery;
+mod scripts;
+mod sql_files;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+use sql_files::is_sql_file;
 #[cfg_attr(not(desktop), path = "tray_mobile.rs")]
 mod tray;
 
 use std::env;
 use std::fs;
 use std::net::TcpListener;
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -23,7 +28,6 @@ type PendingOpenFiles = Arc<Mutex<Vec<String>>>;
 const DEFAULT_PORT: u16 = 5124;
 pub const SIDECAR_FAILED_EVENT: &str = "sidecar://failed";
 const OPEN_FILES_EVENT: &str = "file://open";
-const MAX_SQL_FILE_BYTES: u64 = 50 * 1024 * 1024;
 
 #[derive(Clone, serde::Serialize)]
 struct SidecarFailedPayload {
@@ -40,13 +44,15 @@ fn main() {
     let sidecar_stopping_for_cleanup = sidecar_stopping.clone();
     let sidecar_events_for_cleanup = sidecar_events.clone();
     // Files passed at launch (Windows/Linux argv); macOS delivers them via RunEvent::Opened.
-    let pending_open_files: PendingOpenFiles =
-        Arc::new(Mutex::new(env::args().skip(1).filter(|a| is_sql_file(a)).collect()));
+    let pending_open_files: PendingOpenFiles = Arc::new(Mutex::new(sql_files::sql_args(
+        env::args(),
+        &env::current_dir().unwrap_or_default(),
+    )));
 
     let mut builder = tauri::Builder::default()
         // Must be registered first. Forwards files from a second launch to this instance.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            queue_open_files(app, argv.into_iter().skip(1).filter(|a| is_sql_file(a)).collect());
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            queue_open_files(app, sql_files::sql_args(argv, cwd.as_ref()));
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -70,14 +76,39 @@ fn main() {
             get_backend_host,
             restart_backend,
             take_pending_open_files,
-            read_sql_file,
+            sql_files::read_sql_file,
+            sql_files::write_sql_file,
+            sql_files::stat_sql_file,
+            sql_files::choose_sql_files,
+            sql_files::choose_sql_destination,
+            recovery::sql_recovery,
+            recovery::sql_dirty,
+            recovery::resolve_sql_exit,
+            sql_files::recent_sql_files,
+            sql_files::remember_sql_file,
+            sql_files::pin_recent_sql_file,
+            sql_files::clear_recent_sql_files,
+            scripts::script_folders,
+            scripts::add_script_folder,
+            scripts::remove_script_folder,
+            scripts::list_scripts,
+            scripts::index_scripts,
+            scripts::create_script,
+            scripts::rename_script,
+            scripts::delete_script,
+            scripts::reveal_script,
             set_window_toolbar,
             tray::set_keep_running,
             tray::update_tray_status,
             tray::quit_app
         ]);
 
-    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "windows"))]
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "android",
+        target_os = "windows"
+    ))]
     {
         builder = builder.plugin(tauri_plugin_biometry::init());
     }
@@ -97,7 +128,15 @@ fn main() {
     }
 
     builder
-        .setup(|app| {
+        .setup(move |app| {
+            let grants = sql_files::SqlFiles::load(app.path().app_data_dir()?);
+            if let Ok(initial) = pending_open_files.lock() {
+                grants.authorize(initial.iter().map(PathBuf::from));
+            }
+            app.manage(Arc::new(grants));
+            app.manage(scripts::Watcher::default());
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || scripts::watch(&handle));
             setup_macos_toolbar(app)?;
             menu::setup_menu(app)?;
             tray::setup(app)?;
@@ -134,6 +173,12 @@ fn main() {
             #[cfg(not(target_os = "macos"))]
             let _ = app;
 
+            if let RunEvent::ExitRequested { ref api, .. } = event {
+                if recovery::intercept(app) {
+                    api.prevent_exit();
+                    return;
+                }
+            }
             if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
                 cleanup_sidecar(
                     &sidecar_child_for_cleanup,
@@ -152,8 +197,20 @@ fn setup_close_to_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error
     let window = main_window.as_ref().window();
     let window_for_events = window.clone();
     window.on_window_event(move |event| {
+        if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+            window_for_events
+                .state::<Arc<sql_files::SqlFiles>>()
+                .authorize(paths.iter().cloned());
+        }
+        // A recent file may have been deleted while another app had the focus.
+        if let tauri::WindowEvent::Focused(true) = event {
+            let app = window_for_events.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || menu::refresh_recent(&app));
+        }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            if tray::hide_instead_of_close(&window_for_events) {
+            if tray::hide_instead_of_close(&window_for_events)
+                || recovery::intercept(window_for_events.app_handle())
+            {
                 api.prevent_close();
             }
         }
@@ -171,7 +228,9 @@ fn apply_macos_toolbar(app: &AppHandle, visible: bool) -> Result<(), Box<dyn std
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowToolbarStyle};
 
-    let window = app.get_webview_window("main").ok_or("main window not found")?;
+    let window = app
+        .get_webview_window("main")
+        .ok_or("main window not found")?;
     let mtm = MainThreadMarker::new().ok_or("toolbar must be applied on the main thread")?;
     // SAFETY: ns_window is the live NSWindow owned by the main webview window.
     let ns_window = unsafe { &*(window.ns_window()? as *const NSWindow) };
@@ -235,16 +294,12 @@ fn queue_open_files(app: &AppHandle, paths: Vec<String>) {
     if paths.is_empty() {
         return;
     }
+    app.state::<Arc<sql_files::SqlFiles>>()
+        .authorize(paths.iter().map(PathBuf::from));
     if let Ok(mut pending) = app.state::<PendingOpenFiles>().lock() {
         pending.extend(paths);
     }
     let _ = app.emit(OPEN_FILES_EVENT, ());
-}
-
-fn is_sql_file(path: &str) -> bool {
-    Path::new(path)
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
 }
 
 #[tauri::command]
@@ -253,18 +308,6 @@ fn take_pending_open_files(pending: State<'_, PendingOpenFiles>) -> Vec<String> 
         .lock()
         .map(|mut files| std::mem::take(&mut *files))
         .unwrap_or_default()
-}
-
-#[tauri::command]
-fn read_sql_file(path: String) -> Result<String, String> {
-    if !is_sql_file(&path) {
-        return Err("Not a .sql file".into());
-    }
-    let size = fs::metadata(&path).map_err(|e| e.to_string())?.len();
-    if size > MAX_SQL_FILE_BYTES {
-        return Err("File is too large".into());
-    }
-    fs::read_to_string(&path).map_err(|e| e.to_string())
 }
 
 fn setup_environment() {

@@ -126,8 +126,13 @@ func buildMessage(from string, to []string, subject, html string, files []attach
 	_ = qp.Close()
 
 	for _, file := range files {
+		media := mime.FormatMediaType("text/csv", map[string]string{"charset": "utf-8", "name": file.Name})
+		if strings.HasSuffix(file.Name, ".png") {
+			media = mime.FormatMediaType("image/png", map[string]string{"name": file.Name})
+		}
+
 		part, err := writer.CreatePart(textproto.MIMEHeader{
-			"Content-Type":              {mime.FormatMediaType("text/csv", map[string]string{"charset": "utf-8", "name": file.Name})},
+			"Content-Type":              {media},
 			"Content-Disposition":       {mime.FormatMediaType("attachment", map[string]string{"filename": file.Name})},
 			"Content-Transfer-Encoding": {"base64"},
 		})

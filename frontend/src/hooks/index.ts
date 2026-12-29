@@ -2,7 +2,7 @@ export * from './useConnectionTabs';
 export * from './useContextMenu';
 export * from './useCurrentConnection';
 export * from './useDesktopMenu';
-export * from './useDesktopOpenFiles';
+export * from './useSqlFiles';
 export * from './useEditorSessionContext';
 export * from './useLayoutMode';
 export * from './useResponsiveSidebar';

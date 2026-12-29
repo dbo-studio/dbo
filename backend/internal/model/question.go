@@ -5,6 +5,9 @@ import "time"
 // Question is a saved report: a read-only query on a connection and how to chart it.
 // Dashboards reuse it, so it keeps the name the dashboards PRD gives it.
 type Question struct {
+	CollectionID uint
+	ReadOnly     bool   `gorm:"-"`
+	Shared       bool   `gorm:"-"`
 	ID           uint   `gorm:"primaryKey,autoIncrement"`
 	OwnerID      string `gorm:"index;not null;default:''"`
 	ConnectionID uint   `gorm:"index;not null"`

@@ -10,3 +10,11 @@ export type AdminUserType = {
   disabledAt?: string | null;
   createdAt: string;
 };
+
+export type AdminUserUpdate = {
+  role?: string;
+  permissions?: UserPermissions;
+  disabled?: boolean;
+  password?: string;
+  totpDisabled?: boolean;
+};

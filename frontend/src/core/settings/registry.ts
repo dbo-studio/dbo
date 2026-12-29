@@ -151,6 +151,12 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
     keywords: ['analytics', 'telemetry']
   },
   {
+    id: 'general.reopenFiles',
+    sectionId: 0,
+    label: locales.reopen_files,
+    keywords: ['reopen', 'session', 'sql files', 'restore', 'desktop']
+  },
+  {
     id: 'general.debug',
     sectionId: 0,
     label: locales.debug_mode,

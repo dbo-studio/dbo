@@ -6,7 +6,8 @@ export const useSetBoard = (connectionId: number): ((next: DashboardType) => voi
   const queryClient = useQueryClient();
 
   return (next) =>
-    queryClient.setQueryData<DashboardType[]>(['dashboards', connectionId], (boards) =>
-      boards?.map((item) => (item.id === next.id ? next : item))
+    queryClient.setQueriesData<DashboardType[]>(
+      { queryKey: connectionId ? ['dashboards', connectionId] : ['dashboards'], exact: !!connectionId },
+      (boards) => boards?.map((item) => (item.id === next.id ? next : item))
     );
 };

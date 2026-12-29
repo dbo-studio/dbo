@@ -52,11 +52,7 @@ const SECTION_CONTENT: Record<number, JSX.Element> = {
   3: <AiPanel />,
   4: <SecurityPanel />,
   5: <AboutPanel />,
-  6: (
-    <Box data-settings-id='admin.users'>
-      <AdministrationPanel />
-    </Box>
-  ),
+  6: <AdministrationPanel />,
   7: <NotificationsPanel />,
   8: <BackupSettingsPanel />
 };

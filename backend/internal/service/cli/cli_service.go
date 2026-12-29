@@ -30,14 +30,36 @@ const cliTimeout = 30 * time.Second
 var ErrHostEscape = errors.New("this statement can reach the database host and is not allowed in the terminal")
 
 // hostEscape matches statements that read or write server files, run programs, or load code. The SQL editor
-// is the place for deliberate use of these under Safe Mode; the terminal refuses them outright.
-var hostEscape = regexp.MustCompile(`(?is)\b(copy\b[^;]*\b(to|from)\s+program|pg_read_(binary_)?file|pg_ls_dir|pg_stat_file|lo_(import|export)|load_file\s*\(|into\s+(out|dump)file|xp_cmdshell|load\s+data\s+(local\s+)?infile|attach\s+database|load_extension|create\s+(or\s+replace\s+)?(function|procedure)[^;]*\blanguage\s+(plpython|plperl|c)\b)`)
+// is the place for deliberate use of these under Safe Mode; the terminal refuses them outright. It runs on text
+// with comments and string contents removed (see stripForGuard), so a comment cannot split a keyword.
+// shortcut: a blocklist, not a parser; keep it in step with new dialect functions.
+var hostEscape = regexp.MustCompile(`(?is)\b(copy\b[^;]*\b(to|from)\s+(program\b|'')|pg_(read_(binary_)?file|ls_\w+|stat_file|read_server_files|write_server_files|execute_server_program)|lo_(import|export|get|put|from_bytea)|load_file\s*\(|into\s+(out|dump)file|xp_\w+|sp_configure|sp_oa\w+|openrowset|opendatasource|bulk\s+insert|load\s+data|attach\s+database|load_extension|readfile\s*\(|writefile\s*\(|dblink\w*|create\s+extension|(file|url|s3|hdfs|executable|remote|remoteSecure|jdbc|odbc)\s*\(|create\s+(or\s+replace\s+)?(function|procedure)[^;]*\blanguage\s+(plpython\w*|plperl\w*|c)\b)`)
+
+var (
+	guardExecComment = regexp.MustCompile(`/\*!\d*`)
+	guardBlock       = regexp.MustCompile(`(?s)/\*.*?\*/`)
+	guardLine        = regexp.MustCompile(`--[^\n]*`)
+	guardLiteral     = regexp.MustCompile(`'(?:[^']|'')*'`)
+)
+
+// stripForGuard removes what could hide or fake a keyword: comments (MySQL executable comments keep their body)
+// and the contents of string literals.
+func stripForGuard(sql string) string {
+	sql = guardExecComment.ReplaceAllString(sql, " ")
+	sql = guardBlock.ReplaceAllString(sql, " ")
+	sql = strings.ReplaceAll(sql, "*/", " ")
+	sql = guardLine.ReplaceAllString(sql, " ")
+
+	return guardLiteral.ReplaceAllString(sql, "''")
+}
 
 // ErrBusy is returned while the same user already has a statement running.
 var ErrBusy = errors.New("a statement is already running; wait for it or press Ctrl+C")
 
 type ICLIService interface {
 	Run(ctx context.Context, req *dto.CliRunRequest) (*dto.CliResult, error)
+	// Cancel stops the caller's running statement, if any.
+	Cancel(ctx context.Context) error
 }
 
 type Service struct {
@@ -47,11 +69,11 @@ type Service struct {
 	logger         logger.Logger
 
 	mu      sync.Mutex
-	running map[string]struct{}
+	running map[string]context.CancelFunc
 }
 
 func NewService(cr repository.IConnectionRepo, q serviceQuery.IQueryService, n serviceNoSQL.INoSQLService, l logger.Logger) *Service {
-	return &Service{connectionRepo: cr, queries: q, nosql: n, logger: l, running: map[string]struct{}{}}
+	return &Service{connectionRepo: cr, queries: q, nosql: n, logger: l, running: map[string]context.CancelFunc{}}
 }
 
 var _ ICLIService = (*Service)(nil)
@@ -62,7 +84,11 @@ func (s *Service) Run(ctx context.Context, req *dto.CliRunRequest) (*dto.CliResu
 	}
 
 	// One statement in flight per user: a terminal is serial, and this keeps a script loop from fanning out.
+	// The request context never ends when the client leaves, so Cancel (Ctrl+C) stops the statement instead.
 	owner := helper.CtxOwnerID(ctx)
+
+	ctx, cancel := context.WithTimeout(ctx, cliTimeout)
+	defer cancel()
 
 	s.mu.Lock()
 	if _, busy := s.running[owner]; busy {
@@ -71,7 +97,7 @@ func (s *Service) Run(ctx context.Context, req *dto.CliRunRequest) (*dto.CliResu
 		return nil, apperror.BadRequest(ErrBusy)
 	}
 
-	s.running[owner] = struct{}{}
+	s.running[owner] = cancel
 	s.mu.Unlock()
 
 	defer func() {
@@ -84,9 +110,6 @@ func (s *Service) Run(ctx context.Context, req *dto.CliRunRequest) (*dto.CliResu
 	if err != nil {
 		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
 	}
-
-	ctx, cancel := context.WithTimeout(ctx, cliTimeout)
-	defer cancel()
 
 	// Audit before running: the line is recorded even when it is rejected or fails. Statement text is truncated
 	// and never logged for NoSQL, where lines such as AUTH or CONFIG SET carry secrets.
@@ -107,7 +130,7 @@ func (s *Service) Run(ctx context.Context, req *dto.CliRunRequest) (*dto.CliResu
 		return &dto.CliResult{Kind: "value", Output: res.Output, Engine: "nosql"}, nil
 	}
 
-	if hostEscape.MatchString(req.Input) {
+	if hostEscape.MatchString(stripForGuard(req.Input)) {
 		return nil, apperror.Forbidden(ErrHostEscape)
 	}
 
@@ -123,12 +146,29 @@ func (s *Service) Run(ctx context.Context, req *dto.CliRunRequest) (*dto.CliResu
 	return toTable(resp), nil
 }
 
+func (s *Service) Cancel(ctx context.Context) error {
+	if err := helper.RequirePermission(ctx, permission.DataCli); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	cancel := s.running[helper.CtxOwnerID(ctx)]
+	s.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+
+	return nil
+}
+
 func (s *Service) audit(ctx context.Context, connectionID uint, kind, input string, redact bool) {
 	text := "[redacted]"
 	if !redact {
-		text = strings.Join(strings.Fields(input), " ")
-		if len(text) > 500 {
-			text = text[:500] + "…"
+		// Literals are dropped: CREATE USER ... PASSWORD 'x' must not reach the log.
+		text = strings.Join(strings.Fields(guardLiteral.ReplaceAllString(input, "'?'")), " ")
+		if r := []rune(text); len(r) > 500 {
+			text = string(r[:500]) + "…"
 		}
 	}
 

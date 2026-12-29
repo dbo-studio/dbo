@@ -1,24 +1,23 @@
+import { useConnectionStore } from '@/store/connectionStore/connection.store';
+import { BoardTabs, useBoardTab } from './BoardTabs';
+import TabEditor from './TabEditor';
+import { useDashboardParams } from './useDashboardParams';
 import { useCan } from '@/hooks/useFeaturePermissions';
 import { PERM } from '@/core/auth/permissions';
 import api from '@/api';
-import type { DashboardCardType, DashboardType } from '@/api/dashboard/types';
+import type { DashboardType } from '@/api/dashboard/types';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import SelectInput from '@/components/base/SelectInput/SelectInput';
 import type { SelectInputOption } from '@/components/base/SelectInput/types';
-import { questionParams, type QuestionParam } from '@/core/charts/chartSpec';
+import FilterEditor from './FilterEditor';
+import { boardFilters, filterTargets } from './boardFilters';
 import locales from '@/locales';
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent
-} from '@dnd-kit/core';
-import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import BoardGrid from './BoardGrid';
+import TextCard, { TextEditor } from './TextCard';
+import { useRef } from 'react';
+import type { CardLayout } from '@/api/dashboard/types';
 import { ToolbarSpacerStyled, ToolbarStyled } from '@/components/base/Toolbar/Toolbar.styled';
-import { IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Button, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type JSX } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
@@ -28,7 +27,7 @@ import ParamInput from '../ParamInput/ParamInput';
 import { exportBoard } from './boardJson';
 import AddCard from './AddCard/AddCard';
 import BoardCard from './BoardCard/BoardCard';
-import { BoardCanvasStyled, BoardFiltersStyled, BoardGridStyled, BoardRootStyled } from './BoardView.styled';
+import { BoardCanvasStyled, BoardFiltersStyled, BoardRootStyled } from './BoardView.styled';
 import { useSetBoard } from './useSetBoard';
 
 const REFRESH_OPTIONS: SelectInputOption[] = [
@@ -38,50 +37,82 @@ const REFRESH_OPTIONS: SelectInputOption[] = [
   { value: 15 * 60_000, label: locales.dashboard_refresh_15m }
 ];
 
-/** A board: its reports in a two-column grid, run on open and on Refresh all; Edit arranges the cards. */
+/** A board: its reports in a twelve-column grid, run on open and on Refresh all; Edit arranges the cards. */
 export default function BoardView({ board }: { board: DashboardType }): JSX.Element {
   const queryClient = useQueryClient();
   const setBoard = useSetBoard(board.connectionId);
+  const [textKind, setTextKind] = useState<'heading' | 'markdown'>();
   const [editing, setEditing] = useState(false);
+  const connections = useConnectionStore((state) => state.connections);
   const can = useCan();
   const [sharing, setSharing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [refreshMs, setRefreshMs] = useLocalStorage(`dashboard-refresh-${board.id}`, 0);
   // Typed values are applied on Enter or blur, so cards do not rerun on every key.
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [applied, setApplied] = useState<Record<string, string>>({});
-  // One widget per filter name; the first card that declares it sets its type, any card's saved default fills it.
-  const filterParams = [
-    ...new Map(
-      board.cards
-        .flatMap((card) => questionParams(card.question.sql))
-        .reverse()
-        .map((param): [string, QuestionParam] => [param.name, param])
-    ).values()
-  ].reverse();
-  const defaults = board.cards.reduce<Record<string, string>>((all, card) => ({ ...all, ...card.question.params }), {});
+  const { draft, setDraft, applied, apply } = useDashboardParams(board.id);
+  const [active, activate] = useBoardTab(board.tabs);
+  const [managing, setManaging] = useState(false);
+  const visible = board.cards.filter((card) => card.tabId === active);
+  const [configuring, setConfiguring] = useState(false);
+  const definitions = boardFilters(board);
+  const targets = filterTargets(board);
+  const filterParams = definitions
+    .filter((filter) => !filter.tabId || filter.tabId === active)
+    .map((filter) => {
+      const target =
+        filter.targets.find((candidate) =>
+          targets.some(
+            (item) => item.target.cardId === candidate.cardId && item.param.name === candidate.param && item.param.field
+          )
+        ) ?? filter.targets[0];
+      const source =
+        target && targets.find((item) => item.target.cardId === target.cardId && item.param.name === target.param);
+      const question = source?.card.question;
+      return {
+        name: filter.name,
+        type: filter.type,
+        field: source?.param.field,
+        connectionId: question?.connectionId,
+        sourceName: connections?.find((conn) => Number(conn.id) === question?.connectionId)?.name,
+        scope: { database: question?.database, schema: question?.schema },
+        required: filter.required
+      };
+    });
+  const defaults = Object.fromEntries(definitions.map((filter) => [filter.name, filter.default]));
   const filters = { ...defaults, ...applied };
   const shown = { ...filters, ...draft };
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-  const { mutate: reorder } = useMutation({
-    mutationFn: (cards: DashboardCardType[]) =>
-      api.dashboard.reorderCards(
-        board.id,
-        cards.map((card) => card.id)
-      ),
-    // Show the new order at once; the server's answer replaces it, a failure puts the old one back.
-    onMutate: (cards) => setBoard({ ...board, cards }),
-    onSuccess: setBoard,
-    onError: () => setBoard(board)
-  });
+  const pendingRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const revisionRef = useRef(0);
+  const { mutate: saveLayout } = useMutation({
+    scope: { id: `board-layout-${board.id}` },
+    mutationFn: ({ id, cards }: { id: number; cards: CardLayout[]; revision: number }) =>
+      api.dashboard.updateLayout(id, cards),
+    onSuccess: (saved, request) => {
+      if (request.revision === revisionRef.current) setBoard(saved);
+    },
 
-  const onDragEnd = ({ active, over }: DragEndEvent): void => {
-    if (!over || active.id === over.id) return;
-    const ids = board.cards.map((card) => card.id);
-    reorder(arrayMove(board.cards, ids.indexOf(Number(active.id)), ids.indexOf(Number(over.id))));
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['dashboards', board.connectionId] })
+  });
+  const commit = (layout: CardLayout[]): void => {
+    const byId = new Map(layout.map((item) => [item.id, item]));
+    const cards = board.cards
+      .map((card) => {
+        const cell = byId.get(card.id);
+        if (!cell) return card;
+        return { ...card, ...cell, width: cell.w > 6 ? (2 as const) : (1 as const) };
+      })
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    setBoard({ ...board, cards });
+    clearTimeout(pendingRef.current);
+    const current = ++revisionRef.current;
+    pendingRef.current = setTimeout(() => {
+      pendingRef.current = undefined;
+      saveLayout({
+        id: board.id,
+        cards: cards.map(({ id, x, y, w, h, tabId }) => ({ id, x, y, w, h, tabId })),
+        revision: current
+      });
+    }, 250);
   };
 
   return (
@@ -93,7 +124,53 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
           options={REFRESH_OPTIONS}
           onChange={(picked) => setRefreshMs((picked as SelectInputOption).value as number)}
         />
-        {editing && <AddCard board={board} />}
+        {editing && <AddCard board={board} tabId={active} />}
+        {editing && (
+          <>
+            <Button data-testid='add-heading' onClick={() => setTextKind('heading')}>
+              {locales.dashboard_heading}
+            </Button>
+            <Button data-testid='add-markdown' onClick={() => setTextKind('markdown')}>
+              {locales.dashboard_note}
+            </Button>
+          </>
+        )}
+        {textKind && <TextEditor board={board} tabId={active} kind={textKind} onClose={() => setTextKind(undefined)} />}
+        {editing && (
+          <Button data-testid='dashboard-manage-tabs' onClick={() => setManaging(true)}>
+            {locales.dashboard_tabs}
+          </Button>
+        )}
+        {managing && (
+          <TabEditor
+            board={board}
+            onClose={() => setManaging(false)}
+            onSave={(saved, id) => {
+              clearTimeout(pendingRef.current);
+              revisionRef.current++;
+              setBoard(saved);
+              activate(id);
+              setManaging(false);
+            }}
+          />
+        )}
+        {editing && targets.length > 0 && (
+          <Button data-testid='board-edit-filters' onClick={() => setConfiguring(true)}>
+            {locales.dashboard_filters}
+          </Button>
+        )}
+        {configuring && (
+          <FilterEditor
+            board={board}
+            onClose={() => setConfiguring(false)}
+            onSave={(saved) => {
+              setBoard(saved);
+              setDraft({});
+              apply({});
+              setConfiguring(false);
+            }}
+          />
+        )}
         <ToolbarSpacerStyled />
         <Stack direction='row' spacing={2}>
           <Tooltip title={locales.ai_board_refresh}>
@@ -105,7 +182,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
               <CustomIcon type='refresh' />
             </IconButton>
           </Tooltip>
-          {can(PERM.boardsShare) && (
+          {!board.shared && can(PERM.boardsShare) && (
             <Tooltip title={locales.share_title}>
               <IconButton
                 aria-label={locales.share_title}
@@ -116,7 +193,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
               </IconButton>
             </Tooltip>
           )}
-          {can(PERM.boardsShare) && (
+          {!board.shared && can(PERM.boardsShare) && (
             <Tooltip title={locales.schedule_title}>
               <IconButton
                 aria-label={locales.schedule_title}
@@ -142,6 +219,7 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
               aria-pressed={editing}
               color={editing ? 'primary' : 'default'}
               onClick={() => setEditing(!editing)}
+              disabled={board.readOnly}
               data-testid='dashboard-edit'
             >
               <CustomIcon type={editing ? 'check' : 'pen'} />
@@ -152,45 +230,56 @@ export default function BoardView({ board }: { board: DashboardType }): JSX.Elem
         <ScheduleDialog board={board} open={scheduling} onClose={() => setScheduling(false)} />
       </ToolbarStyled>
       <BoardCanvasStyled>
+        <BoardTabs tabs={board.tabs} active={active} onSelect={activate} />
         {filterParams.length > 0 && (
           <BoardFiltersStyled data-testid='dashboard-filters'>
             {filterParams.map((param) => (
-              <ParamInput
-                key={param.name}
-                param={param}
-                value={shown[param.name] ?? ''}
-                onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
-                onCommit={(value) => setApplied((current) => ({ ...current, [param.name]: value }))}
-                connectionId={board.connectionId}
-                scope={{ database: board.cards[0]?.question.database, schema: board.cards[0]?.question.schema }}
-              />
+              <Stack key={param.name} spacing={0.25}>
+                {param.field && (
+                  <Typography variant='caption' color='textSubdued' data-testid='filter-connection' noWrap>
+                    {param.sourceName ?? param.connectionId}
+                  </Typography>
+                )}
+                <ParamInput
+                  param={param}
+                  value={shown[param.name] ?? ''}
+                  onChange={(value) => setDraft((current) => ({ ...current, [param.name]: value }))}
+                  onCommit={(value) => apply({ ...applied, [param.name]: value })}
+                  connectionId={param.connectionId ?? board.connectionId}
+                  scope={param.scope}
+                />
+              </Stack>
             ))}
           </BoardFiltersStyled>
         )}
-        {board.cards.length === 0 ? (
+        {visible.length === 0 ? (
           <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
             <Typography variant='body2' color='textSubdued'>
               {locales.ai_boards_empty}
             </Typography>
-            <AddCard board={board} />
+            <AddCard board={board} tabId={active} />
           </Stack>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={board.cards.map((card) => card.id)} strategy={rectSortingStrategy}>
-              <BoardGridStyled>
-                {board.cards.map((card) => (
-                  <BoardCard
-                    key={card.id}
-                    board={board}
-                    card={card}
-                    editing={editing}
-                    filters={filters}
-                    refreshMs={refreshMs}
-                  />
-                ))}
-              </BoardGridStyled>
-            </SortableContext>
-          </DndContext>
+          <BoardGrid key={active} cards={visible} onCommit={editing ? commit : undefined}>
+            {(card) =>
+              card.kind ? (
+                <TextCard board={board} editing={editing} card={card} />
+              ) : (
+                <BoardCard
+                  board={board}
+                  card={card}
+                  editing={editing}
+                  onFilter={(name, value) => {
+                    setDraft((current) => ({ ...current, [name]: value }));
+                    apply({ ...applied, [name]: value });
+                  }}
+                  definitions={definitions}
+                  filters={filters}
+                  refreshMs={refreshMs}
+                />
+              )
+            }
+          </BoardGrid>
         )}
       </BoardCanvasStyled>
     </BoardRootStyled>

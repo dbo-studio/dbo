@@ -1,3 +1,6 @@
+import { useSelectedTab } from '@/hooks/useSelectedTab';
+import { useCanReports } from '@/hooks/useFeaturePermissions';
+import type { EditorTabType } from '@/types';
 import api from '@/api';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { ExportModal } from '@/components/common/ExportModal/ExportModal';
@@ -27,6 +30,20 @@ export default function QueryEditorActions({
 }: QueryEditorActionsProps): JSX.Element {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const queryClient = useQueryClient();
+  const tab = useSelectedTab<EditorTabType>();
+  const reportsAllowed = useCanReports();
+  const addQuestionTab = useTabStore((state) => state.addQuestionTab);
+  const saveAsReport = (): void => {
+    const sql = getQuery();
+    if (!sql.trim()) {
+      toast.error(locales.empty_query);
+      return;
+    }
+    addQuestionTab({
+      name: locales.question_untitled,
+      draft: { sql, database: tab?.database, schema: tab?.schema, preview: true }
+    });
+  };
   const perms = useFeaturePermissions();
   const { isMobile } = useLayoutMode();
   const [showExport, setShowExport] = useState({
@@ -116,6 +133,17 @@ export default function QueryEditorActions({
   };
   const actions: Action[] = [
     { key: 'save', label: locales.save, icon: 'save', onClick: () => void saveQuery() },
+    ...(reportsAllowed
+      ? [
+          {
+            key: 'report',
+            label: locales.save_as_report,
+            icon: 'save' as const,
+            testId: 'save-as-report',
+            onClick: saveAsReport
+          }
+        ]
+      : []),
     ...(perms.export || onExport
       ? [
           {

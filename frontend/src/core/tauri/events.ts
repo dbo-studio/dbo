@@ -38,6 +38,9 @@ export const streams = {
       });
     }
   },
+  scripts: {
+    onChanged: async (callback: () => void): Promise<UnlistenFn> => listen(ServerEvent.ScriptsChanged, callback)
+  },
   sidecar: {
     onFailed: async (callback: (reason: string) => void): Promise<UnlistenFn> => {
       return listen<SidecarFailedPayload>(ServerEvent.SidecarFailed, (event) => {
