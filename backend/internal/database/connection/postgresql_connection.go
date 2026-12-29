@@ -1,6 +1,7 @@
 package databaseConnection
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/url"
@@ -169,18 +170,35 @@ func openPostgresqlConnection(connection *model.Connection, databaseName string)
 	return postgresDialector(connection, dsn)
 }
 
+// avoidCachedPlans describes each query again: pgx's default keeps prepared plans per pooled connection, and
+// SELECT * then fails with "cached plan must not change result type" after an ALTER TABLE. A mode set in the URI stays.
+func avoidCachedPlans(cfg *pgx.ConnConfig) {
+	if cfg.DefaultQueryExecMode == pgx.QueryExecModeCacheStatement {
+		cfg.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
+	}
+}
+
 // postgresDialector opens dsn. For a tunneled connection the server address is
 // a loopback port, so TLS verification is pinned to the real DB host name.
 func postgresDialector(connection *model.Connection, dsn string) gorm.Dialector {
 	serverName := gjson.Get(connection.Options, tlsServerNameKey).String()
 	if serverName == "" {
-		return postgres.New(postgres.Config{DSN: dsn})
+		return postgres.New(postgres.Config{
+			DSN: dsn,
+			OptionOpenDB: []stdlib.OptionOpenDB{stdlib.OptionBeforeConnect(func(_ context.Context, cfg *pgx.ConnConfig) error {
+				avoidCachedPlans(cfg)
+
+				return nil
+			})},
+		})
 	}
 
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		return nil
 	}
+
+	avoidCachedPlans(cfg)
 
 	if cfg.TLSConfig != nil {
 		cfg.TLSConfig.ServerName = serverName

@@ -120,8 +120,9 @@ func (s *ISchemaServiceImpl) ApplyChange(ctx context.Context, req *dto.SchemaCha
 	}
 
 	defer func() {
-		// Cache keys are owner-scoped (tree, autocomplete); the bare connection prefix matches none of them.
+		// Tree and autocomplete keys are owner-scoped; the drivers' column and key metadata sits under the bare connection prefix.
 		_ = s.cache.DeleteByPrefix(context.WithoutCancel(ctx), cache.OwnerConnectionPrefix(helper.CtxOwnerID(ctx), connection.ID))
+		_ = s.cache.DeleteByPrefix(context.WithoutCancel(ctx), cache.ConnectionPrefix(connection.ID))
 	}()
 
 	atomic, isAtomic := repo.(contract.AtomicExecutor)

@@ -5,15 +5,16 @@ DBO Studio publishes a single-container image that serves the built web UI and A
 ## Quick start
 
 ```bash
-docker run -d \
-  -p 9000:9000 \
+docker run -d --name dbo \
+  -e APP_PORT=9000 \
+  -p 127.0.0.1:9000:9000 \
   -v "$(pwd)/data:/backend/data" \
   ghcr.io/dbo-studio/dbo/dbo:latest
 ```
 
 Open [http://localhost:9000](http://localhost:9000).
 
-The image defaults to `APP_PORT=9000` and `APP_ENV=docker`. App metadata and secrets persist in `/backend/data` inside the container — mount a volume there.
+The image defaults to `APP_PORT=8080` and `APP_ENV=docker`, so set `APP_PORT` to the container port you map. Login is off by default: the command above only listens on your own machine. App metadata and secrets persist in `/backend/data` inside the container — mount a volume there.
 
 ## Docker Compose (production)
 
@@ -64,7 +65,7 @@ Build locally:
 
 ```bash
 docker build -t dbo-local .
-docker run -p 9000:9000 -v dbo-data:/backend/data dbo-local
+docker run -e APP_PORT=9000 -p 127.0.0.1:9000:9000 -v dbo-data:/backend/data dbo-local
 ```
 
 ## Development stack

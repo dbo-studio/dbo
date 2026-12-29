@@ -27,43 +27,31 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/table_view.png" width="100%" alt="DBO Studio table view">
+  <img src="docs/img/demo.gif" width="100%" alt="Asking the AI agent for a schema change, reviewing the SQL it drafted, then applying it to a PostgreSQL table">
 </p>
-
-> [!NOTE]
-> **DBO Studio 2.0** adds MongoDB and Redis, SSH tunnels, scheduled backups, dashboards and shareable reports, transactions, and a much more capable AI assistant. See [What's new in 2.0](#whats-new-in-20).
 
 ---
 
 ## Why DBO
 
-- **Minimal by design** — a fast, focused UI that stays out of your way.
-- **One tool for many engines** — PostgreSQL, MySQL, SQLite, MongoDB, Redis, SQL Server, ClickHouse and their cloud variants.
-- **AI that knows your schema** — chat with your data, but keep every change reviewable.
-- **Yours to run** — a desktop app, or a single Docker image on your own server. MIT licensed.
-
-## What's new in 2.0
-
-| Area | Highlights |
-| ---- | ---------- |
-| **NoSQL** | Full MongoDB editor (documents, indexes, aggregation, import/export, backup and restore) and a Redis-family key browser with an AI assistant for both |
-| **Connectivity** | SSH tunnels / bastion hosts for PostgreSQL, MySQL, MongoDB and Redis; per-connection SSL; locked connections that prompt for the password inline |
-| **Backups** | Scheduled backups with smart retention, retries and missed-run alerts; folder, S3 (Object Lock), SFTP and FTP destinations; restore tests into a scratch database |
-| **Dashboards** | Boards of saved reports with more chart types (combo, scatter, bubble, funnel, gauge, heatmap, pivot, trend), bound report filters, share links with visit logs and email subscriptions |
-| **Data editing** | Transactions, cell selection in the grid, row totals, time-zone aware datetimes, import preview with column mapping |
-| **AI** | Claude-style chat composer, `@` context picker, agent mode with a reviewable change set, explain-this-failed-backup, bring your own provider or a local model |
-| **More engines** | SQL Server and ClickHouse (beta), SQLite indexes / triggers / checks, MySQL keys and events |
-| **Desktop** | Tray and background running, stable MCP port, first-run onboarding, account sign-in |
+- **The AI proposes, you approve** — the agent drafts schema changes as a reviewable change set. You see the SQL and accept or reject each step before it runs.
+- **Your model, your server** — use any OpenAI-compatible provider or a local LLM, or skip AI entirely. Run DBO as a desktop app or a single Docker image.
+- **SQL and NoSQL in one place** — edit PostgreSQL rows, MongoDB documents and Redis keys in the same app, instead of keeping one client per database.
+- **Backups you can trust** — schedule and encrypt them, then have DBO restore a PostgreSQL, MySQL or SQLite backup into a scratch database to prove it works.
+- **MIT licensed** — the whole app is in this repo.
 
 ## Screenshots
 
 <p align="center">
-  <a href="docs/img/query_tab.png"><img src="docs/img/query_tab.png" width="49%" alt="SQL editor with results"></a>
-  <a href="docs/img/db_design.png"><img src="docs/img/db_design.png" width="49%" alt="Table designer"></a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/table_view-dark.png"><img src="docs/img/table_view.png" width="100%" alt="Browsing the orders table in the data grid"></picture>
 </p>
 <p align="center">
-  <a href="docs/img/diagram.png"><img src="docs/img/diagram.png" width="49%" alt="ER diagram"></a>
-  <a href="docs/img/mongo.png"><img src="docs/img/mongo.png" width="49%" alt="MongoDB document editor"></a>
+  <img src="docs/img/query_tab.png" width="49%" alt="SQL editor with results, dark theme">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/db_design-dark.png"><img src="docs/img/db_design.png" width="49%" alt="Table designer"></picture>
+</p>
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/diagram-dark.png"><img src="docs/img/diagram.png" width="49%" alt="ER diagram"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/mongo-dark.png"><img src="docs/img/mongo.png" width="49%" alt="MongoDB document editor"></picture>
 </p>
 
 ## Features
@@ -86,23 +74,43 @@
 - **MCP server** — expose your databases to external tools such as Cursor or Claude Code via the Model Context Protocol
 
 ### Operate
-- **Backups** — scheduled, encrypted, retained smartly, sent to cloud storage, with notifications
+- **Backups** — scheduled and encrypted, kept in a folder, S3, SFTP or FTP, with alerts for missed runs
 - **Dashboards** — build reports and charts, arrange them on boards, share by link or subscribe by email
 - **SSH tunnels & SSL** — reach private databases safely
 - **Teams** — local accounts, permissions and shared connections when self-hosted
 
 ## Supported databases
 
-| Database | Status |
-| -------- | ------ |
-| [PostgreSQL](https://dbo-studio.com/docs/guides/postgresql) — plus Supabase, Neon, AlloyDB, TimescaleDB, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
-| [MySQL](https://dbo-studio.com/docs/guides/mysql) — plus MariaDB, Percona, Amazon RDS / Aurora, Cloud SQL, Azure | Supported |
-| [SQLite](https://dbo-studio.com/docs/guides/sqlite) | Supported |
-| [MongoDB](https://dbo-studio.com/docs/guides/mongodb) | Supported |
-| [Redis](https://dbo-studio.com/docs/guides/redis), Valkey, KeyDB, Dragonfly | Supported |
-| [SQL Server](https://dbo-studio.com/docs/guides/sql-server), [ClickHouse](https://dbo-studio.com/docs/guides/clickhouse) | Beta — browse, query, edit rows, create and alter tables (ClickHouse: mutations, engines, materialized views) |
+| Database | Also connects to | What you can do |
+| -------- | ---------------- | --------------- |
+| [PostgreSQL](https://dbo-studio.com/docs/guides/postgresql) | Supabase, Neon, TimescaleDB, AlloyDB, Amazon RDS and Aurora, Cloud SQL, Azure Database | SQL editor, data grid, table designer, ER diagram, import/export, backups |
+| [MySQL](https://dbo-studio.com/docs/guides/mysql) | MariaDB, Percona, Amazon RDS and Aurora, Cloud SQL, Azure Database | Same as PostgreSQL |
+| [SQLite](https://dbo-studio.com/docs/guides/sqlite) | — | Same as PostgreSQL, on a local file |
+| [MongoDB](https://dbo-studio.com/docs/guides/mongodb) | — | Document editor, shell, aggregations, indexes, import/export, backups |
+| [Redis](https://dbo-studio.com/docs/guides/redis) | Valkey, KeyDB, Dragonfly | Key browser and editor for strings, hashes, lists, sets and sorted sets, TTLs. Single node only, no backups |
+| [SQL Server](https://dbo-studio.com/docs/guides/sql-server) (beta) | Azure SQL | SQL editor, data grid, table designer, ER diagram, import/export, backups |
+| [ClickHouse](https://dbo-studio.com/docs/guides/clickhouse) (beta) | ClickHouse Cloud | SQL editor, data grid, table designer with engines and partitioning, materialized views, import/export, backups |
+
+SSH tunnels, TLS and the AI assistant are covered in the [documentation](https://dbo-studio.com/docs).
 
 ## Quick start
+
+### Docker
+
+```bash
+docker run -d --name dbo \
+  -e APP_PORT=9000 \
+  -p 127.0.0.1:9000:9000 \
+  -v "$(pwd)/data:/backend/data" \
+  ghcr.io/dbo-studio/dbo/dbo:latest
+```
+
+Open [http://localhost:9000](http://localhost:9000). To reach a database running on the same machine, use `host.docker.internal` as the host (on Linux, add `--add-host host.docker.internal:host-gateway` to the command).
+
+> [!IMPORTANT]
+> Login is off by default, so the command above only listens on your own machine. Before opening it to a network, set `APP_AUTH_MODE=local` and follow the [security guide](docs/deployment/security.md).
+
+For Compose, environment variables and upgrades, see the [deployment docs](docs/deployment/docker.md).
 
 ### Desktop
 
@@ -128,17 +136,6 @@ See [Linux packages](docs/deployment/linux-packages.md) for Snap interface notes
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/DBO.app
 > ```
-
-### Docker
-
-```bash
-docker run -d \
-  -p 9000:9000 \
-  -v "$(pwd)/data:/backend/data" \
-  ghcr.io/dbo-studio/dbo/dbo:latest
-```
-
-Open [http://localhost:9000](http://localhost:9000). For Compose, environment variables, upgrades and security, see the [deployment docs](docs/deployment/docker.md).
 
 ## Documentation
 

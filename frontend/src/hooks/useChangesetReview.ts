@@ -1,7 +1,10 @@
 import api from '@/api';
+import { TabMode } from '@/core/enums';
 import { withSafeModeRetry } from '@/core/utils/safeModeGate';
 import locales from '@/locales';
 import { isOpen, useChangesetStore } from '@/store/changesetStore/changeset.store';
+import { useDataStore } from '@/store/dataStore/data.store';
+import { useTabStore } from '@/store/tabStore/tab.store';
 import { useTreeStore } from '@/store/treeStore/tree.store';
 import type { AiChangeset, AiChangesetOpStatus, SchemaChangeOp } from '@/types';
 import { useQueryClient } from '@tanstack/react-query';
@@ -101,6 +104,11 @@ export const useChangesetReview = (changesetId: number): ChangesetReview => {
         // A MongoDB or Redis change moves documents and keys that an open Browse tab lists.
         queryClient.invalidateQueries({ queryKey: ['nosql'] })
       ]);
+
+      const grid = useDataStore.getState();
+      // Running the query again drops unsaved edits, so a grid that has some waits for the user's own refresh.
+      const hasEdits = [grid.editedRows, grid.removedRows, grid.unSavedRows].some((rows) => rows.length > 0);
+      if (useTabStore.getState().selectedTab()?.mode === TabMode.Data && !hasEdits) grid.toggleReRunQuery();
     } catch (error) {
       // The proposal changed after the preview: show it as it is now, to review again.
       if (axios.isAxiosError(error) && error.response?.status === 409) {

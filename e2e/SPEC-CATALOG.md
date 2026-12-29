@@ -123,6 +123,7 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `pg/backup-seal.spec.ts`
 - `pg/backup-ui.spec.ts`
 - `pg/backup.spec.ts`
+- `pg/changeset-grid-refresh.spec.ts`
 - `pg/changeset-ops.spec.ts`
 - `pg/connection-ssh.spec.ts`
 - `pg/connection-ssl.spec.ts`
