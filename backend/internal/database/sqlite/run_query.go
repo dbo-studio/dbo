@@ -9,6 +9,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
+	quote "github.com/dbo-studio/dbo/internal/database/ddl/quote"
 	"github.com/samber/lo"
 	"golang.org/x/sync/errgroup"
 )
@@ -81,21 +82,13 @@ func (r *SQLiteRepository) fromWhere(req *dto.RunQueryRequest, node contract.DBN
 
 	_, _ = fmt.Fprintf(&sb, "FROM %s", databaseCore.QuoteSQLiteIdent(node.Table))
 
-	if len(req.Filters) > 0 {
-		sb.WriteString(" WHERE ")
-
-		for i, filter := range req.Filters {
-			columnExpr := databaseCore.QuoteSQLiteIdent(filter.Column)
-			if dto.FilterIsLikeOperator(filter.Operator) {
-				columnExpr = fmt.Sprintf("CAST(%s AS TEXT)", columnExpr)
-			}
-
-			_, _ = fmt.Fprintf(&sb, "%s %s", columnExpr, dto.FilterPredicate(filter.Operator, filter.Value))
-			if i < len(req.Filters)-1 {
-				_, _ = fmt.Fprintf(&sb, " %s ", filter.Next)
-			}
-		}
-	}
+	sb.WriteString(contract.WhereClause(req, contract.WhereDialect{
+		// SQLite reads an unknown "name" as text, so a mistyped column would match nothing instead of failing.
+		Quote:        quote.MysqlIdent,
+		CastText:     func(column string) string { return fmt.Sprintf("CAST(%s AS TEXT)", column) },
+		Literal:      quote.PostgresLiteral,
+		BoolKeywords: true,
+	}))
 
 	return sb.String()
 }

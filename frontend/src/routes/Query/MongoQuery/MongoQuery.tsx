@@ -1,6 +1,6 @@
 import api from '@/api';
 import { registerMongoCompletions, setMongoContext } from '@/components/base/MongoEditor/mongoCompletions';
-import { setupLanguage } from '@/components/base/InlineSqlEditor/helpers/languageSetup';
+import { setupLanguage } from '@/components/base/CodeEditor/helpers/languageSetup';
 import { editorConfig } from '@/components/base/SqlEditor/helpers/editorConfig';
 import ResizableYBox from '@/components/base/ResizableBox/ResizableYBox';
 import DataTable from '@/components/common/DataTable/DataTable';

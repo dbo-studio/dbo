@@ -9,6 +9,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	contract "github.com/dbo-studio/dbo/internal/database/contract"
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
+	quote "github.com/dbo-studio/dbo/internal/database/ddl/quote"
 	"github.com/samber/lo"
 	"golang.org/x/sync/errgroup"
 )
@@ -92,21 +93,11 @@ func (r *PostgresRepository) fromWhere(req *dto.RunQueryRequest, node contract.D
 
 	_, _ = fmt.Fprintf(&sb, "FROM %s", table)
 
-	if len(req.Filters) > 0 {
-		sb.WriteString(" WHERE ")
-
-		for i, filter := range req.Filters {
-			columnExpr := databaseCore.QuotePGIdent(filter.Column)
-			if dto.FilterIsLikeOperator(filter.Operator) {
-				columnExpr = fmt.Sprintf("%s::text", columnExpr)
-			}
-
-			_, _ = fmt.Fprintf(&sb, "%s %s", columnExpr, dto.FilterPredicate(filter.Operator, filter.Value))
-			if i < len(req.Filters)-1 {
-				_, _ = fmt.Fprintf(&sb, " %s ", filter.Next)
-			}
-		}
-	}
+	sb.WriteString(contract.WhereClause(req, contract.WhereDialect{
+		Quote:    databaseCore.QuotePGIdent,
+		CastText: func(column string) string { return fmt.Sprintf("%s::text", column) },
+		Literal:  quote.PostgresLiteral,
+	}))
 
 	return sb.String()
 }

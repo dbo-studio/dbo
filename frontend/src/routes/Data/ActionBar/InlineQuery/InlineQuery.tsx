@@ -28,7 +28,7 @@ export default function InlineQuery() {
   const handleUpdateQuery = useCallback(
     (v: string) => {
       const tab = useTabStore.getState().selectedTab<DataTabType>();
-      if (!tab) return;
+      if (!tab || (tab.inlineQuery ?? '') === v) return;
       updateSelectedTab({
         ...tab,
         inlineQuery: v

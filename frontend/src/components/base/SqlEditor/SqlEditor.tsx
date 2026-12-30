@@ -11,7 +11,8 @@ import type * as Monaco from 'monaco-editor';
 import { useEffect, useImperativeHandle, useRef, useState, type JSX } from 'react';
 import { changeMetaProviderSetting } from './helpers/dbMetaProvider.ts';
 import { editorConfig } from './helpers/editorConfig.ts';
-import { setupLanguage } from './helpers/languageSetup.ts';
+import { setupLanguage } from '../CodeEditor/helpers/languageSetup.ts';
+import { registerSqlCompletions } from './helpers/languageSetup.ts';
 import { useInlineAITrigger } from './hooks/useInlineAITrigger.ts';
 import { useSqlValidation } from './hooks/useSqlValidation.ts';
 
@@ -154,6 +155,7 @@ export default function SqlEditor({
 
   useEffect(() => {
     if (monaco) {
+      registerSqlCompletions(monaco);
       void (async () => {
         await setupLanguage(monaco, theme.editorTheme);
       })();

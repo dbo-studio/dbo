@@ -13,15 +13,17 @@ import (
 
 type (
 	RunQueryRequest struct {
-		ConnectionID int32       `json:"connectionId"`
-		NodeID       string      `json:"nodeId"`
-		Limit        *int        `json:"limit"`
-		Page         *int        `json:"page"`
-		InlineQuery  *string     `json:"inlineQuery"`
-		Filters      []FilterDto `json:"filters"`
-		Sorts        []SortDto   `json:"sorts"`
-		Columns      []string
-		Confirmed    bool `json:"confirmed"`
+		ConnectionID int32   `json:"connectionId"`
+		NodeID       string  `json:"nodeId"`
+		Limit        *int    `json:"limit"`
+		Page         *int    `json:"page"`
+		InlineQuery  *string `json:"inlineQuery"`
+		// Inline is InlineQuery once parsed. It is never read from a request body.
+		Inline    InlineCondition `json:"-"`
+		Filters   []FilterDto     `json:"filters"`
+		Sorts     []SortDto       `json:"sorts"`
+		Columns   []string
+		Confirmed bool `json:"confirmed"`
 		// BackgroundAfterSeconds is how long the request waits before the query moves to the background
 		// (default 10, 0 keeps it in the request).
 		BackgroundAfterSeconds *int `json:"backgroundAfterSeconds"`
@@ -33,6 +35,8 @@ type (
 		Columns []Column         `json:"columns"`
 		// Total is the number of rows the filters match across all pages; nil when the driver does not count.
 		Total *int64 `json:"total,omitempty"`
+		// Error is the database's message when the statement failed; Data then holds one row that repeats it.
+		Error string `json:"error,omitempty"`
 	}
 
 	FilterDto struct {
@@ -78,6 +82,8 @@ type (
 		Paginated      bool             `json:"paginated"`
 		Limit          int              `json:"limit"`
 		Page           int              `json:"page"`
+		// Error is the database's message when the statement failed; Data then holds one row that repeats it.
+		Error string `json:"error,omitempty"`
 	}
 
 	Column struct {

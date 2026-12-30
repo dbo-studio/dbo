@@ -3,11 +3,13 @@ import locales from '@/locales';
 import Editor, { useMonaco, type OnMount } from '@monaco-editor/react';
 import { Box, CircularProgress } from '@mui/material';
 import { KeyCode, KeyMod } from 'monaco-editor';
-import { useEffect, type JSX } from 'react';
+import type { editor } from 'monaco-editor';
+import { useEffect, useState, type JSX } from 'react';
+import { setupLanguage } from '../CodeEditor/helpers/languageSetup';
 import { registerMongoCompletions } from '../MongoEditor/mongoCompletions';
-import { setConditionContext } from './helpers/dbMetaProvider';
+import { setConditionColumns } from './helpers/conditionContext';
 import { inlineEditorConfig } from './helpers/editorConfig';
-import { setupLanguage } from './helpers/languageSetup';
+import { registerConditionCompletions } from './helpers/languageSetup';
 import { InlineSqlEditorStyled } from './InlineSqlEditor.styled';
 import type { ConditionSqlEditorProps } from './types';
 
@@ -21,20 +23,17 @@ export default function InlineSqlEditor({
   onEnter
 }: ConditionSqlEditorProps): JSX.Element {
   const monaco = useMonaco();
+  const [model, setModel] = useState<editor.ITextModel | null>(null);
   const theme = useSettingStore((state) => state.theme);
 
   useEffect(() => {
-    if (!columns) return;
-    setConditionContext(columns);
-
-    return () => {
-      setConditionContext(undefined);
-    };
-  }, [columns]);
+    if (columns && model) setConditionColumns(model, columns);
+  }, [columns, model]);
 
   useEffect(() => {
     if (monaco) {
       registerMongoCompletions(monaco);
+      registerConditionCompletions(monaco);
       void (async () => {
         await setupLanguage(monaco, theme.editorTheme);
       })();
@@ -42,12 +41,14 @@ export default function InlineSqlEditor({
   }, [monaco, theme.editorTheme]);
 
   const handleEditorDidMount: OnMount = (editorInstance) => {
+    setModel(editorInstance.getModel());
     editorInstance.addCommand(
       KeyCode.Enter,
       () => {
         onEnter?.(editorInstance.getValue());
       },
-      '!suggestWidgetVisible'
+      // An open list with nothing picked must not swallow Enter.
+      '!suggestWidgetVisible || !suggestWidgetHasFocusedSuggestion'
     );
 
     // A one-line filter has no use for Monaco's command palette (F1, Cmd/Ctrl+Shift+P).
@@ -73,10 +74,7 @@ export default function InlineSqlEditor({
     });
 
     editorInstance.onDidBlurEditorText(() => {
-      const currentValue = editorInstance.getValue();
-      if (currentValue && currentValue !== value.toString()) {
-        onBlur?.(currentValue);
-      }
+      onBlur?.(editorInstance.getValue());
     });
   };
 
@@ -90,8 +88,6 @@ export default function InlineSqlEditor({
         value={value}
         options={{
           ...inlineEditorConfig,
-          // The SQL bar suggests on demand; Mongo filters are short enough to suggest as you type.
-          ...(language === 'json' ? { quickSuggestions: true, suggestOnTriggerCharacters: true } : {}),
           placeholder: placeholder
         }}
         onMount={handleEditorDidMount}

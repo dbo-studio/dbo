@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
+	contract "github.com/dbo-studio/dbo/internal/database/contract"
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/samber/lo"
@@ -75,22 +76,11 @@ func (r *Repository) fromWhere(req *dto.RunQueryRequest, namespace, table string
 
 	_, _ = fmt.Fprintf(&sb, "FROM %s", r.qualified(namespace, table))
 
-	if len(req.Filters) > 0 {
-		sb.WriteString(" WHERE ")
-
-		for i, f := range req.Filters {
-			column := r.d.Quote(f.Column)
-			if dto.FilterIsLikeOperator(f.Operator) {
-				column = r.d.CastText(column)
-			}
-
-			_, _ = fmt.Fprintf(&sb, "%s %s", column, dto.FilterPredicate(f.Operator, f.Value))
-
-			if i < len(req.Filters)-1 {
-				_, _ = fmt.Fprintf(&sb, " %s ", f.Next)
-			}
-		}
-	}
+	sb.WriteString(contract.WhereClause(req, contract.WhereDialect{
+		Quote:    r.d.Quote,
+		CastText: r.d.CastText,
+		Literal:  func(value string) string { return r.literal(value) },
+	}))
 
 	return sb.String()
 }

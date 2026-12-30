@@ -1,4 +1,5 @@
 import type * as Monaco from 'monaco-editor';
+import { getConditionColumns } from '../../InlineSqlEditor/helpers/conditionContext';
 import { CompletionItemInsertTextRule, CompletionItemKind, SQL_KEYWORDS } from './constants';
 import { getColumns, getDataBasesAndSchemas, getTables, getViews } from './dbMetaProvider';
 import { getAllTableNames, getSqlFunctions, getTableForAlias, parseSqlContext } from './sqlParser';
@@ -7,6 +8,9 @@ export const completionService = (
   model: Monaco.editor.ITextModel,
   position: Monaco.Position
 ): Monaco.languages.CompletionList => {
+  // The condition bar above the grid has its own suggestions.
+  if (getConditionColumns(model)) return { suggestions: [] };
+
   const word = model.getWordUntilPosition(position);
   const range = {
     startLineNumber: position.lineNumber,

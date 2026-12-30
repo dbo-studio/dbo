@@ -42,6 +42,10 @@ export class DataBrowserPage extends BasePage {
     return this.page.getByTestId("query-preview");
   }
 
+  get inlineQueryEditor(): Locator {
+    return this.page.getByTestId("inline-query").locator(".monaco-editor").first();
+  }
+
   get inlineQueryRunButton(): Locator {
     return this.page.getByTestId("inline-query-run");
   }

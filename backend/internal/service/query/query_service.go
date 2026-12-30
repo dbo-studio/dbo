@@ -130,21 +130,17 @@ func (i IQueryServiceImpl) Run(ctx context.Context, req *dto.RunQueryRequest) (*
 
 	inline := strings.TrimSpace(lo.FromPtr(req.InlineQuery))
 	if inline != "" {
-		filter, err := databaseContract.ParseInlineQueryPredicate(inline)
+		condition, err := databaseContract.ParseInlineQuery(inline)
 		if err != nil {
-			// Injection stays a hard rejection. A bad predicate is a result row, same as a raw query error.
-			if strings.Contains(err.Error(), "not allowed") {
+			// Injection stays a hard rejection. A bad condition is a result row, same as a raw query error.
+			if errors.Is(err, databaseContract.ErrInlineNotAllowed) {
 				return nil, apperror.BadRequest(apperror.ErrInvalidInlineQuery)
 			}
 
 			return queryFailure(inline, err), nil
 		}
 
-		if err := filter.Validate(); err != nil {
-			return nil, apperror.Validation(err)
-		}
-
-		req.Filters = append([]dto.FilterDto{filter}, req.Filters...)
+		req.Inline = condition
 		req.InlineQuery = nil
 	}
 
@@ -174,6 +170,7 @@ func (i IQueryServiceImpl) Run(ctx context.Context, req *dto.RunQueryRequest) (*
 func queryFailure(query string, err error) *dto.RunQueryResponse {
 	return &dto.RunQueryResponse{
 		Query: query,
+		Error: err.Error(),
 		Columns: []databaseContract.Column{
 			{Name: "Query", Type: "Varchar", MappedType: "string", IsActive: true},
 			{Name: "Message", Type: "Varchar", MappedType: "string", IsActive: true},
@@ -305,11 +302,7 @@ func (i IQueryServiceImpl) AutoComplete(ctx context.Context, req *dto.AutoComple
 		return i.noSQLAutoComplete(ctx, connection), nil
 	}
 
-	repo, err := database.NewDatabaseRepository(ctx, connection, i.cm)
-	if err != nil {
-		return nil, err
-	}
-
+	// Before connecting: reaching a remote server can take seconds the cached catalog does not need.
 	resultFromCache, err := i.findResultFromCache(ctx, req)
 	if err != nil {
 		return nil, apperror.InternalServerError(err)
@@ -317,6 +310,11 @@ func (i IQueryServiceImpl) AutoComplete(ctx context.Context, req *dto.AutoComple
 
 	if resultFromCache != nil {
 		return resultFromCache, nil
+	}
+
+	repo, err := database.NewDatabaseRepository(ctx, connection, i.cm)
+	if err != nil {
+		return nil, err
 	}
 
 	autocomplete, err := repo.AutoComplete(ctx, req)

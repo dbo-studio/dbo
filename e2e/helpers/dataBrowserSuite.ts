@@ -150,6 +150,80 @@ export function defineDataBrowserTests(engine: DbEngine): void {
       });
     });
 
+    test("Inline Query understands loose and combined conditions", async ({
+      page,
+    }, testInfo) => {
+      await withSeed(page, testInfo, "inline-smart", async (seed) => {
+        await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
+        await seed.dataGrid.waitForData("Alpha");
+
+        await test.step("1=1 keeps every row", async () => {
+          await seed.dataBrowser.runInlineQuery("1=1");
+          await seed.dataGrid.expectCellVisible("Alpha");
+          await seed.dataGrid.expectCellVisible("Hotel");
+        });
+
+        await test.step("AND, OR, parentheses and IN combine", async () => {
+          await seed.dataBrowser.runInlineQuery(
+            "name IN ('Alpha','Charlie') and (name='Charlie' OR name LIKE 'Z%')",
+          );
+          await seed.dataGrid.expectCellHidden("Alpha");
+          await seed.dataGrid.expectCellVisible("Charlie");
+        });
+
+        await test.step("An unfinished condition says what is missing", async () => {
+          await seed.dataBrowser.setInlineQuery("name =");
+          await seed.dataBrowser.inlineQueryRunButton.click();
+          await expect(page.getByTestId("query-error")).toContainText(
+            "add a value after =",
+          );
+        });
+      });
+    });
+
+    test("Inline Query suggests while typing and Enter runs it", async ({
+      page,
+    }, testInfo) => {
+      await withSeed(page, testInfo, "inline-suggest", async (seed) => {
+        await seed.dataBrowser.openTableFromTree(seed.treePath, seed.tableName);
+        await seed.dataGrid.waitForData("Alpha");
+        const suggestions = page.locator(".suggest-widget.visible");
+        await seed.dataBrowser.inlineQueryEditor.click();
+
+        await test.step("Columns, then operators", async () => {
+          await page.keyboard.type("na", { delay: 60 });
+          await expect(
+            suggestions.getByRole("listitem", { name: /^name/ }),
+          ).toBeVisible();
+          await page.keyboard.press("Tab");
+          await expect(
+            suggestions.getByRole("listitem", { name: /^LIKE/ }),
+          ).toBeVisible();
+        });
+
+        await test.step("The finished condition is colored and runs on Enter", async () => {
+          await page.keyboard.type("= 'Charlie' ", { delay: 60 });
+          await expect(
+            suggestions.getByRole("listitem", { name: /^AND/ }),
+          ).toBeVisible();
+          await expect
+            .poll(() =>
+              seed.dataBrowser.inlineQueryEditor
+                .locator(".view-line span span")
+                .evaluateAll(
+                  (spans) =>
+                    new Set(spans.map((span) => getComputedStyle(span).color))
+                      .size,
+                ),
+            )
+            .toBeGreaterThan(1);
+          await page.keyboard.press("Enter");
+          await seed.dataGrid.expectCellHidden("Alpha");
+          await seed.dataGrid.expectCellVisible("Charlie");
+        });
+      });
+    });
+
     test("Grid save shows the database error", async ({ page }, testInfo) => {
       test.skip(
         engine === "clickhouse",
@@ -224,7 +298,7 @@ export function defineDataBrowserTests(engine: DbEngine): void {
           };
           expect(body.data?.data?.[0]?.Message ?? "").toMatch(/not_a_column/i);
           await expect(
-            seed.dataGrid.grid.getByText(/not_a_column/i).first(),
+            page.getByTestId("query-error").getByText(/not_a_column/i),
           ).toBeVisible();
           await expect(
             page.locator("[data-sonner-toast]").filter({
