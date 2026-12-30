@@ -117,7 +117,7 @@ func (p *ImportProcessor) Process(ctx context.Context, job *model.Job) error {
 		return p.processDatabase(ctx, job, connection, repo, data)
 	}
 
-	return p.processLargeFile(ctx, job, repo, data, true)
+	return p.processLargeFile(ctx, job, connection, repo, data, true)
 }
 
 func writeLegacyImportFile(data dto.ImportJob) (string, error) {
@@ -170,7 +170,7 @@ func underImportDir(path string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func (p *ImportProcessor) processLargeFile(ctx context.Context, job *model.Job, dbRepo databaseContract.DatabaseRepository, data dto.ImportJob, report bool) error {
+func (p *ImportProcessor) processLargeFile(ctx context.Context, job *model.Job, connection *model.Connection, dbRepo databaseContract.DatabaseRepository, data dto.ImportJob, report bool) error {
 	if ctx.Err() != nil {
 		return fmt.Errorf("job was canceled")
 	}
@@ -242,7 +242,7 @@ func (p *ImportProcessor) processLargeFile(ctx context.Context, job *model.Job, 
 			return readErr
 		}
 
-		rows, cols, parseErr := parseSQLFile(raw)
+		rows, cols, parseErr := parseSQLFile(databaseContract.SyntaxOf(connection.ConnectionType), raw)
 		if parseErr != nil {
 			return parseErr
 		}
@@ -431,7 +431,7 @@ func (p *ImportProcessor) importSQLDump(ctx context.Context, job *model.Job, con
 		return err
 	}
 
-	statements := sqlguard.Split(string(raw))
+	statements := sqlguard.SplitToRun(databaseContract.SyntaxOf(connection.ConnectionType), string(raw))
 
 	db, err := p.cm.GetConnection(ctx, connection, false)
 	if err != nil {
@@ -665,7 +665,7 @@ func (p *ImportProcessor) importZip(ctx context.Context, job *model.Job, connect
 		}
 
 		chunkJob := &model.Job{ID: job.ID}
-		if err := p.processLargeFile(ctx, chunkJob, repo, fileJob, false); err != nil {
+		if err := p.processLargeFile(ctx, chunkJob, connection, repo, fileJob, false); err != nil {
 			failedRows++
 
 			errors = append(errors, databaseContract.ImportError{Message: fmt.Sprintf("%s: %s", target, err.Error())})

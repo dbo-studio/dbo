@@ -9,6 +9,7 @@ import { AuthSessionSettings } from './AuthSessionSettings/AuthSessionSettings';
 import { CheckUpdate } from './CheckUpdate/CheckUpdate';
 import { DebugMode } from './DebugMode/DebugMode';
 import { DisplayTimeZone } from './DisplayTimeZone/DisplayTimeZone';
+import { LiveCheck } from './LiveCheck/LiveCheck';
 import { ResetFactory } from './ResetFactory/ResetFactory';
 import { ShowLogs } from './ShowLogs/ShowLogs';
 
@@ -21,6 +22,7 @@ export default function GeneralPanel(): JSX.Element {
     <Box>
       <SettingGroup>
         <DisplayTimeZone />
+        <LiveCheck />
         <AccountSettings />
         <AuthSessionSettings />
         <CheckUpdate />

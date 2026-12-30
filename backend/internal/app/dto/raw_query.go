@@ -8,8 +8,17 @@ import (
 type (
 	RawQueryRequest  = databaseContract.RawQueryRequest
 	RawQueryResponse = databaseContract.RawQueryResponse
+	QueryErrorAt     = databaseContract.QueryErrorAt
 	Column           = databaseContract.Column
+	ExplainRequest   = databaseContract.ExplainRequest
+	QueryPlan        = databaseContract.QueryPlan
 )
+
+// CheckQueryResponse is empty for a statement the database accepts, or cannot judge without running it.
+type CheckQueryResponse struct {
+	Error   string        `json:"error,omitempty"`
+	ErrorAt *QueryErrorAt `json:"errorAt,omitempty"`
+}
 
 // TransactionRequest names the editor tab's transaction on a connection.
 type TransactionRequest struct {

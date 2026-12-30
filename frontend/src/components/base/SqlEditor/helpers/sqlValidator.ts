@@ -1,175 +1,50 @@
-import type * as Monaco from 'monaco-editor';
-import { MarkerSeverity } from './constants';
+import { tokenizeSql, type SqlToken } from './sqlTokenizer';
 
-export type SqlValidationError = {
-  message: string;
-  severity: 'error' | 'warning' | 'info';
-  line: number;
-  column: number;
-  length: number;
+export type SqlValidationError = { message: string; start: number; end: number };
+
+const CLOSES: Record<string, string> = { ')': '(', ']': '[' };
+const PAIR_NAMES: Record<string, string> = { '(': 'parenthesis', '[': 'bracket' };
+const OPEN_NAMES: Record<string, string> = {
+  "'": 'Unmatched single quote',
+  '"': 'Unmatched double quote',
+  '`': 'Unmatched backtick',
+  '/': 'Comment is never closed'
 };
+const NEVER_TWICE = /^(?:select|from|where)$/i;
 
-export function validateSql(text: string): SqlValidationError[] {
+/** Marks only what no engine accepts; everything else is left to the database. */
+export function validateSql(sql: string, connectionType?: string): SqlValidationError[] {
   const errors: SqlValidationError[] = [];
-  const lines = text.split('\n');
+  const opened: SqlToken[] = [];
+  let previous: SqlToken | undefined;
 
-  const normalizedText = text
-    .replace(/--.*$/gm, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .trim();
+  for (const token of tokenizeSql(sql, connectionType)) {
+    const at = { start: token.start, end: token.start + 1 };
+    if (token.open) errors.push({ message: OPEN_NAMES[token.text[0]], ...at });
+    if (token.kind === 'comment') continue;
 
-  if (normalizedText.length === 0) {
-    return errors;
-  }
-
-  let singleQuoteCount = 0;
-  let doubleQuoteCount = 0;
-  let backtickCount = 0;
-
-  for (let i = 0; i < normalizedText.length; i++) {
-    const char = normalizedText[i];
-    const prevChar = i > 0 ? normalizedText[i - 1] : '';
-
-    if (prevChar === '\\') {
-      continue;
+    if (token.text in PAIR_NAMES) {
+      opened.push(token);
+    } else if (token.text in CLOSES) {
+      if (opened.at(-1)?.text === CLOSES[token.text]) opened.pop();
+      else errors.push({ message: `Unmatched closing ${PAIR_NAMES[CLOSES[token.text]]}`, ...at });
     }
 
-    if (char === "'") {
-      singleQuoteCount++;
-    } else if (char === '"') {
-      doubleQuoteCount++;
-    } else if (char === '`') {
-      backtickCount++;
+    if (previous && NEVER_TWICE.test(token.text) && same(previous, token)) {
+      errors.push({ message: `Duplicate ${token.text.toUpperCase()} keyword`, start: token.start, end: token.end });
     }
+    previous = token;
   }
 
-  let parenCount = 0;
-  let bracketCount = 0;
-
-  for (let i = 0; i < normalizedText.length; i++) {
-    const char = normalizedText[i];
-    if (char === '(') parenCount++;
-    if (char === ')') parenCount--;
-    if (char === '[') bracketCount++;
-    if (char === ']') bracketCount--;
+  // An open quote already swallowed the brackets after it.
+  if (!errors.length) {
+    opened.forEach(({ text, start }) =>
+      errors.push({ message: `Unmatched opening ${PAIR_NAMES[text]}`, start, end: start + 1 })
+    );
   }
-
-  if (singleQuoteCount % 2 !== 0) {
-    const lastQuoteIndex = normalizedText.lastIndexOf("'");
-    const line = text.substring(0, lastQuoteIndex).split('\n').length;
-    const column = lines[line - 1]?.lastIndexOf("'") ?? 0;
-    errors.push({
-      message: 'Unmatched single quote',
-      severity: 'error',
-      line,
-      column: column + 1,
-      length: 1
-    });
-  }
-
-  if (doubleQuoteCount % 2 !== 0) {
-    const lastQuoteIndex = normalizedText.lastIndexOf('"');
-    const line = text.substring(0, lastQuoteIndex).split('\n').length;
-    const column = lines[line - 1]?.lastIndexOf('"') ?? 0;
-    errors.push({
-      message: 'Unmatched double quote',
-      severity: 'error',
-      line,
-      column: column + 1,
-      length: 1
-    });
-  }
-
-  if (backtickCount % 2 !== 0) {
-    const lastBacktickIndex = normalizedText.lastIndexOf('`');
-    const line = text.substring(0, lastBacktickIndex).split('\n').length;
-    const column = lines[line - 1]?.lastIndexOf('`') ?? 0;
-    errors.push({
-      message: 'Unmatched backtick',
-      severity: 'error',
-      line,
-      column: column + 1,
-      length: 1
-    });
-  }
-
-  if (parenCount !== 0) {
-    const line = text.split('\n').length;
-    errors.push({
-      message: parenCount > 0 ? 'Unmatched opening parenthesis' : 'Unmatched closing parenthesis',
-      severity: 'error',
-      line,
-      column: 1,
-      length: 1
-    });
-  }
-
-  if (bracketCount !== 0) {
-    const line = text.split('\n').length;
-    errors.push({
-      message: bracketCount > 0 ? 'Unmatched opening bracket' : 'Unmatched closing bracket',
-      severity: 'error',
-      line,
-      column: 1,
-      length: 1
-    });
-  }
-
-  const upperText = normalizedText.toUpperCase();
-
-  if (upperText.includes('SELECT') && !upperText.includes('FROM') && !upperText.match(/SELECT\s+[\w\s,()]+FROM/)) {
-    const selectIndex = upperText.indexOf('SELECT');
-    const line = normalizedText.substring(0, selectIndex).split('\n').length;
-    const column = lines[line - 1]?.indexOf('SELECT') ?? 0;
-
-    if (normalizedText.substring(selectIndex + 6).trim().length > 0) {
-      errors.push({
-        message: 'SELECT statement missing FROM clause',
-        severity: 'warning',
-        line,
-        column: column + 1,
-        length: 6
-      });
-    }
-  }
-
-  const keywordPatterns = [
-    { pattern: /\bFROM\s+FROM\b/i, message: 'Duplicate FROM keyword', severity: 'error' as const },
-    { pattern: /\bWHERE\s+WHERE\b/i, message: 'Duplicate WHERE keyword', severity: 'error' as const },
-    { pattern: /\bSELECT\s+SELECT\b/i, message: 'Duplicate SELECT keyword', severity: 'error' as const }
-  ];
-
-  for (const { pattern, message, severity } of keywordPatterns) {
-    const match = pattern.exec(normalizedText);
-    if (match) {
-      const line = normalizedText.substring(0, match.index).split('\n').length;
-      const column = lines[line - 1]?.indexOf(match[0]) ?? 0;
-      errors.push({
-        message,
-        severity,
-        line,
-        column: column + 1,
-        length: match[0].length
-      });
-    }
-  }
-
   return errors;
 }
 
-export function errorsToMarkers(errors: SqlValidationError[]): Monaco.editor.IMarkerData[] {
-  return errors.map((error) => ({
-    message: error.message,
-    severity:
-      error.severity === 'error'
-        ? MarkerSeverity.Error
-        : error.severity === 'warning'
-          ? MarkerSeverity.Warning
-          : MarkerSeverity.Info,
-    startLineNumber: error.line,
-    startColumn: error.column,
-    endLineNumber: error.line,
-    endColumn: error.column + error.length,
-    source: 'SQL Validator'
-  }));
+function same(a: SqlToken, b: SqlToken): boolean {
+  return a.text.toLowerCase() === b.text.toLowerCase();
 }

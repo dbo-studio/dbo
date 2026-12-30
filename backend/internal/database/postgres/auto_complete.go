@@ -2,6 +2,8 @@ package databasePostgres
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
@@ -91,9 +93,19 @@ func (r *PostgresRepository) AutoComplete(ctx context.Context, data *dto.AutoCom
 		}
 	}
 
+	viewNames := lo.Map(views, func(x View, _ int) string { return x.Name })
+
+	// Materialized views, partitioned and foreign tables can be queried too, though the lists above leave them out.
+	for _, name := range slices.Sorted(maps.Keys(batched)) {
+		if _, listed := columns[name]; !listed {
+			columns[name] = batched[name]
+			viewNames = append(viewNames, name)
+		}
+	}
+
 	return &dto.AutoCompleteResponse{
 		Databases: lo.Map(databases, func(x Database, _ int) string { return x.Name }),
-		Views:     lo.Map(views, func(x View, _ int) string { return x.Name }),
+		Views:     viewNames,
 		Schemas:   lo.Map(schemas, func(x Schema, _ int) string { return x.Name }),
 		Tables:    lo.Map(tables, func(x Table, _ int) string { return x.Name }),
 		Columns:   columns,

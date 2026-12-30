@@ -31,9 +31,15 @@ func (r *Repository) TableStructure(ctx context.Context, table string, database,
 		return nil, apperror.DriverError(err)
 	}
 
+	comments, err := r.d.Comments(ctx, db, ns, table)
+	if err != nil {
+		return nil, apperror.DriverError(err)
+	}
+
 	return &contract.TableStructure{
+		Comment: comments[""],
 		Columns: lo.Map(columns, func(c ColumnInfo, _ int) contract.StructureColumn {
-			return contract.StructureColumn{Name: c.Name, DataType: c.DataType, NotNull: c.NotNull, Default: lo.FromPtr(c.Default), IsPrimaryKey: c.IsPrimaryKey}
+			return contract.StructureColumn{Name: c.Name, DataType: c.DataType, NotNull: c.NotNull, Default: lo.FromPtr(c.Default), IsPrimaryKey: c.IsPrimaryKey, Comment: comments[c.Name]}
 		}),
 		Indexes: indexes,
 		ForeignKeys: lo.Map(foreignKeys, func(fk ForeignKey, _ int) contract.StructureForeignKey {

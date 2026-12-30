@@ -2,6 +2,7 @@ import { useSelectedTab } from '@/hooks/useSelectedTab';
 import { useCanReports } from '@/hooks/useFeaturePermissions';
 import type { EditorTabType } from '@/types';
 import api from '@/api';
+import { formatQuery as formatQuerySql } from '@/components/base/SqlEditor/helpers/formatQuery';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import { ExportModal } from '@/components/common/ExportModal/ExportModal';
 import { shortcuts, tools } from '@/core/utils';
@@ -23,6 +24,7 @@ export default function QueryEditorActions({
   onFormat,
   onRunQuery,
   onAiExplain,
+  onExplain,
   loading,
   formatQuery,
   onExport,
@@ -68,7 +70,7 @@ export default function QueryEditorActions({
       formatQuery();
       return;
     }
-    updateQuery(tools.formatSql(getQuery(), 'postgresql'));
+    updateQuery(formatQuerySql(getQuery(), currentConnection?.type));
     onFormat();
   };
 
@@ -164,6 +166,18 @@ export default function QueryEditorActions({
       icon: 'format',
       onClick: handleFormatSql
     },
+    ...(onExplain
+      ? [
+          {
+            key: 'plan',
+            label: locales.plan_explain,
+            tooltip: locales.plan_explain_hint,
+            icon: 'network' as const,
+            testId: 'query-explain',
+            onClick: onExplain
+          }
+        ]
+      : []),
     { key: 'ai', label: locales.ai_explain, icon: 'sparkles', onClick: onAiExplain },
     // While a transaction is open, commit/rollback stay visible below instead.
     ...(!formatQuery && !transaction.active

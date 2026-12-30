@@ -10,6 +10,16 @@ import (
 )
 
 func (r *PostgresRepository) TableStructure(ctx context.Context, table string, database, schema *string) (*contract.TableStructure, error) {
+	// Without a schema the catalog queries would mix every table of that name.
+	if lo.FromPtr(schema) == "" {
+		found, err := r.tableSchema(ctx, database, table)
+		if err != nil {
+			return nil, apperror.DriverError(err)
+		}
+
+		schema = stringPtrOrNil(found)
+	}
+
 	columns, err := r.columns(ctx, database, &table, schema, nil, false, false)
 	if err != nil {
 		return nil, apperror.DriverError(err)
@@ -30,9 +40,15 @@ func (r *PostgresRepository) TableStructure(ctx context.Context, table string, d
 		return nil, apperror.DriverError(err)
 	}
 
+	comment, err := r.tableComment(ctx, database, lo.CoalesceOrEmpty(lo.FromPtr(schema), "public"), table)
+	if err != nil {
+		return nil, apperror.DriverError(err)
+	}
+
 	primary := lo.SliceToMap(primaryKeys, func(key PrimaryKey) (string, bool) { return key.ColumnName, true })
 
 	return &contract.TableStructure{
+		Comment: comment,
 		Columns: lo.Map(columns, func(column Column, _ int) contract.StructureColumn {
 			return contract.StructureColumn{
 				Name:         column.ColumnName,
@@ -40,6 +56,7 @@ func (r *PostgresRepository) TableStructure(ctx context.Context, table string, d
 				NotNull:      column.IsNullable == "NO",
 				Default:      lo.FromPtr(column.ColumnDefault),
 				IsPrimaryKey: primary[column.ColumnName],
+				Comment:      lo.FromPtr(column.Comment),
 			}
 		}),
 		Indexes: indexes,
@@ -53,6 +70,24 @@ func (r *PostgresRepository) TableStructure(ctx context.Context, table string, d
 			}
 		}),
 	}, nil
+}
+
+func (r *PostgresRepository) tableComment(ctx context.Context, database *string, schema, table string) (string, error) {
+	conn, err := r.db(ctx, database)
+	if err != nil {
+		return "", err
+	}
+
+	var comment string
+
+	err = conn.WithContext(ctx).Raw(`
+		SELECT COALESCE(obj_description(c.oid, 'pg_class'), '')
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE c.relname = ? AND n.nspname = ? AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+	`, table, schema).Scan(&comment).Error
+
+	return comment, err
 }
 
 // structureIndexes lists the indexes of a table except the one behind its primary key.

@@ -12,6 +12,8 @@ require (
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/joho/godotenv v1.5.1
+	github.com/mattn/go-sqlite3 v1.14.55
+	github.com/microsoft/go-mssqldb v1.12.0
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/openai/openai-go/v2 v2.7.1
@@ -69,9 +71,7 @@ require (
 	github.com/kr/fs v0.1.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/mattn/go-sqlite3 v1.14.55 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
-	github.com/microsoft/go-mssqldb v1.12.0 // indirect
 	github.com/minio/crc64nvme v1.1.1 // indirect
 	github.com/minio/md5-simd v1.1.2 // indirect
 	github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b // indirect

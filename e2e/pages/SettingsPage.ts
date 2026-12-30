@@ -132,6 +132,14 @@ export class SettingsPage extends BasePage {
     await expect(root).toContainText(name);
   }
 
+  async selectLiveCheck(name: "Off" | "Except production" | "All connections"): Promise<void> {
+    await this.navigateTo("General");
+    const root = this.page.getByTestId("settings-live-check");
+    await root.locator("input").click();
+    await this.page.getByRole("option", { name, exact: true }).click();
+    await expect(root).toContainText(name);
+  }
+
   async expectMemberSettingsScope(): Promise<void> {
     await expect(this.aiMenuItem).toBeVisible({ timeout: 10000 });
     await expect(this.administrationMenuItem).toHaveCount(0);

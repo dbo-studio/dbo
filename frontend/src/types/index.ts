@@ -8,3 +8,4 @@ export * from './Events';
 export * from './General';
 export * from './SavedQuery';
 export * from './Tab';
+export * from './QueryPlan';

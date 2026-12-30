@@ -5,16 +5,23 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
+	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
 	"github.com/dbo-studio/dbo/pkg/apperror"
 	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/dbo-studio/dbo/pkg/txsession"
 	"github.com/samber/lo"
 	"gorm.io/gorm"
 )
+
+// Syntax is how this connection's engine reads a statement.
+func (r *BaseRepository) Syntax() sqlguard.Syntax {
+	return databaseContract.SyntaxOf(r.connection.ConnectionType)
+}
 
 func (r *BaseRepository) RunRawQuery(ctx context.Context, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error) {
 	db := r.db
@@ -42,7 +49,11 @@ func (r *BaseRepository) RunRawQueryOn(ctx context.Context, db *gorm.DB, req *dt
 	}
 
 	run := runRawScript
-	if req.ReadOnly {
+
+	switch {
+	case req.CheckOnly:
+		run = checkStatement
+	case req.ReadOnly:
 		run = runReadOnly
 	}
 
@@ -55,7 +66,10 @@ func (r *BaseRepository) RunRawQueryOn(ctx context.Context, db *gorm.DB, req *dt
 			return nil, apperror.QueryCanceled()
 		}
 
-		return r.CommandResponseBuilder(result, endTime, err), nil
+		response := r.CommandResponseBuilder(&dto.RawQueryResponse{Query: req.Query}, endTime, err)
+		response.ErrorAt = ErrorLocation(r.Syntax(), req.Query, err)
+
+		return response, nil
 	}
 
 	// No result columns means the (last) statement returned no rows, e.g. UPDATE/INSERT.
@@ -97,7 +111,7 @@ func openRows(ctx context.Context, db *gorm.DB, req *dto.RawQueryRequest) (*sql.
 // result is returned. A single statement, or one with bound args, goes straight to runRawQuery. Inside a
 // tab's open transaction (ctx carries it) the statements run on that transaction.
 func runRawScript(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error) {
-	statements := sqlguard.Split(req.Query)
+	statements := sqlguard.SplitToRun(r.Syntax(), req.Query)
 	if len(req.Args) > 0 || len(statements) < 2 {
 		return runRawQuery(ctx, r, db, req)
 	}
@@ -107,7 +121,8 @@ func runRawScript(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.
 	var result *dto.RawQueryResponse
 
 	scope := db.WithContext(ctx).Connection
-	if inTx {
+	// A session switched to another database already holds its one connection, and gorm cannot take one from it.
+	if _, pinned := db.Statement.ConnPool.(*sql.Conn); inTx || pinned {
 		scope = func(fc func(tx *gorm.DB) error) error { return fc(db) }
 	}
 
@@ -119,7 +134,7 @@ func runRawScript(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.
 					_ = conn.Exec("ROLLBACK").Error
 				}
 
-				return fmt.Errorf("statement %d of %d: %w", i+1, len(statements), err)
+				return &statementError{index: i, total: len(statements), err: err}
 			}
 		}
 
@@ -134,7 +149,7 @@ func runRawScript(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.
 				_ = conn.Exec("ROLLBACK").Error
 			}
 
-			return fmt.Errorf("statement %d of %d: %w", len(statements), len(statements), err)
+			return &statementError{index: len(statements) - 1, total: len(statements), err: err}
 		}
 
 		return nil
@@ -150,15 +165,13 @@ func runRawScript(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.
 }
 
 func runRawQuery(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error) {
-	queryResults := make([]map[string]any, 0)
-
 	limit, _ := sqlguard.ResolveLimitPage(req.Limit, req.Page)
 
 	rows, err := openRows(ctx, db, req)
 	if err != nil {
 		return &dto.RawQueryResponse{
 			Query: req.Query,
-			Data:  queryResults,
+			Data:  []map[string]any{},
 			Limit: limit,
 			Page:  lo.FromPtrOr(req.Page, 1),
 		}, err
@@ -170,26 +183,76 @@ func runRawQuery(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.R
 		}
 	}(rows)
 
-	columns, err := rows.Columns()
+	structures, queryResults, err := r.readRows(ctx, db, rows, limit)
 	if err != nil {
 		return nil, err
+	}
+
+	// A batch sent in one piece answers with a result for each statement; the last one with columns is shown.
+	parts := sqlguard.Split(r.Syntax(), req.Query)
+	for len(parts) > 1 && (len(structures) == 0 || lo.SomeBy(parts[:len(parts)-1], mayReturnRows)) {
+		// The next result comes only after all rows of this one.
+		for rows.Next() {
+		}
+
+		if !rows.NextResultSet() {
+			break
+		}
+
+		columns, data, err := r.readRows(ctx, db, rows, limit)
+		if err != nil {
+			return nil, err
+		}
+
+		if len(columns) > 0 {
+			structures, queryResults = columns, data
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &dto.RawQueryResponse{
+		Query:   req.Query,
+		Data:    queryResults,
+		Columns: structures,
+		Limit:   limit,
+		Page:    max(lo.FromPtr(req.Page), 1),
+	}, nil
+}
+
+// silentPattern finds the T-SQL statements that surely answer without rows.
+var silentPattern = regexp.MustCompile(`(?i)^(?:declare|set|insert|update|delete|merge|select\s+@\w+\s*=)`)
+
+func mayReturnRows(statement string) bool {
+	return !silentPattern.MatchString(statement) || strings.Contains(strings.ToLower(statement), "output")
+}
+
+// readRows reads one result, up to limit rows.
+func (r *BaseRepository) readRows(ctx context.Context, db *gorm.DB, rows *sql.Rows, limit int) ([]dto.Column, []map[string]any, error) {
+	queryResults := make([]map[string]any, 0)
+
+	columns, err := rows.Columns()
+	if err != nil {
+		return nil, nil, err
 	}
 
 	columnTypes, err := rows.ColumnTypes()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	for rows.Next() {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		var data map[string]any
 
 		err := db.WithContext(ctx).ScanRows(rows, &data)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		queryResults = append(queryResults, data)
@@ -200,7 +263,7 @@ func runRawQuery(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.R
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	structures, columnMappedTypes := r.columnStructures(columns, columnTypes)
@@ -211,18 +274,7 @@ func runRawQuery(ctx context.Context, r *BaseRepository, db *gorm.DB, req *dto.R
 		queryResults[i] = SanitizeQueryResultsWithTypes(queryResults[i], columnMappedTypes)
 	}
 
-	page := 1
-	if req.Page != nil && *req.Page > 0 {
-		page = *req.Page
-	}
-
-	return &dto.RawQueryResponse{
-		Query:   req.Query,
-		Data:    queryResults,
-		Columns: structures,
-		Limit:   limit,
-		Page:    page,
-	}, nil
+	return structures, queryResults, nil
 }
 
 func (r *BaseRepository) columnStructures(columns []string, columnTypes []*sql.ColumnType) ([]dto.Column, map[string]string) {

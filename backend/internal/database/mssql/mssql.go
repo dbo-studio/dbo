@@ -120,10 +120,29 @@ ORDER BY c.ORDINAL_POSITION`, namespace, table).Scan(&rows).Error
 	}), nil
 }
 
+func (m mssql) Comments(ctx context.Context, db *gorm.DB, namespace, table string) (map[string]string, error) {
+	return generic.ScanComments(ctx, db, `
+		SELECT COALESCE(c.name, '') AS column_name, CAST(p.value AS NVARCHAR(4000)) AS comment
+		FROM sys.extended_properties p
+		LEFT JOIN sys.columns c ON c.object_id = p.major_id AND c.column_id = p.minor_id
+		WHERE p.class = 1 AND p.name = 'MS_Description' AND p.major_id = OBJECT_ID(?)
+	`, m.Quote(namespace)+"."+m.Quote(table))
+}
+
 func (mssql) ColumnNames(_ context.Context, db *gorm.DB, namespace string) ([]generic.TableColumn, error) {
 	var rows []generic.TableColumn
 
-	err := db.Raw(`SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION`, namespace).Scan(&rows).Error
+	// A synonym answers with the columns of the table behind it.
+	err := db.Raw(`
+		SELECT o.name AS table_name, c.name AS column_name
+		FROM (
+			SELECT name, object_id FROM sys.objects WHERE schema_id = SCHEMA_ID(?) AND type IN ('U', 'V')
+			UNION ALL
+			SELECT name, OBJECT_ID(base_object_name) FROM sys.synonyms WHERE schema_id = SCHEMA_ID(?)
+		) o
+		JOIN sys.columns c ON c.object_id = o.object_id
+		ORDER BY o.name, c.column_id
+	`, namespace, namespace).Scan(&rows).Error
 
 	return rows, err
 }

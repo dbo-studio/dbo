@@ -67,11 +67,14 @@ func (r *Repository) RunRawQuery(ctx context.Context, req *dto.RawQueryRequest) 
 	}
 	defer cleanup()
 
-	if !req.ReadOnly && !r.d.ReturnsRows(req.Query) {
+	if !req.ReadOnly && !req.CheckOnly && !r.d.ReturnsRows(req.Query) {
 		start := time.Now()
 		err := db.WithContext(ctx).Exec(req.Query).Error
 
-		return r.base.CommandResponseBuilder(&dto.RawQueryResponse{Query: req.Query}, time.Since(start), err), nil
+		response := r.base.CommandResponseBuilder(&dto.RawQueryResponse{Query: req.Query}, time.Since(start), err)
+		response.ErrorAt = databaseCore.ErrorLocation(r.base.Syntax(), req.Query, err)
+
+		return response, nil
 	}
 
 	resp, err := r.base.RunRawQueryOn(ctx, db, req)

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/blastrain/vitess-sqlparser/sqlparser"
+	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/samber/lo"
 )
 
@@ -28,7 +29,7 @@ func (r *BaseRepository) ParseSQL(sqlText string) *SQLParseResult {
 		return result
 	}
 
-	stmt, err := sqlparser.Parse(cleanSQL)
+	stmt, err := sqlguard.Parse(cleanSQL)
 	if err != nil {
 		result.extractBasicInfo(cleanSQL)
 		return result

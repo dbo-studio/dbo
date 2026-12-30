@@ -712,7 +712,9 @@ func (s IAiChangesetServiceImpl) allowedByTier(ctx context.Context, changeset *m
 	case model.AgentTierReadOnly:
 		return apperror.Forbidden(errTierReadOnly)
 	case model.AgentTierDataWrite:
-		if lo.SomeBy(ops, func(op dto.SchemaChangeOp) bool { return !isDataChange(op) }) {
+		if lo.SomeBy(ops, func(op dto.SchemaChangeOp) bool {
+			return !isDataChange(contract.SyntaxOf(connection.ConnectionType), op)
+		}) {
 			return apperror.Forbidden(errTierSchema)
 		}
 	}
@@ -721,9 +723,9 @@ func (s IAiChangesetServiceImpl) allowedByTier(ctx context.Context, changeset *m
 }
 
 // isDataChange reports whether an op only changes rows: a data change, or the undo of one.
-func isDataChange(op dto.SchemaChangeOp) bool {
+func isDataChange(syntax sqlguard.Syntax, op dto.SchemaChangeOp) bool {
 	return op.Op == dto.SchemaChangeWrite ||
-		op.Op == dto.SchemaChangeUndo && sqlguard.ClassifySQL(op.SQL).Class == sqlguard.ClassWriteDML
+		op.Op == dto.SchemaChangeUndo && sqlguard.ClassifySQL(syntax, op.SQL).Class == sqlguard.ClassWriteDML
 }
 
 func writeRequest(changeset *model.AiChangeset, sql string) *dto.WritePreviewRequest {

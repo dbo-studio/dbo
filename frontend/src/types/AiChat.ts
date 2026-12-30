@@ -106,7 +106,15 @@ export type WritePreview = {
 
 /** The live definition of a table a changeset changes. */
 export type TableStructure = {
-  columns: { name: string; dataType: string; notNull: boolean; default?: string; isPrimaryKey: boolean }[];
+  comment?: string;
+  columns: {
+    name: string;
+    dataType: string;
+    notNull: boolean;
+    default?: string;
+    isPrimaryKey: boolean;
+    comment?: string;
+  }[];
   indexes: { name: string; columns: string[]; unique: boolean }[];
   foreignKeys: { name: string; columns: string[]; refTable: string; refColumns: string[]; onDelete?: string }[];
 };

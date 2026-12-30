@@ -180,7 +180,7 @@ func (p *RestoreProcessor) restoreHostSQL(ctx context.Context, job *model.Job, c
 		return err
 	}
 
-	statements := sqlguard.Split(string(raw))
+	statements := sqlguard.SplitToRun(databaseContract.SyntaxOf(connection.ConnectionType), string(raw))
 
 	db, err := p.cm.GetConnection(ctx, connection, false)
 	if err != nil {

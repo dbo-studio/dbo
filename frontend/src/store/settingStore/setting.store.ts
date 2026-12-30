@@ -45,7 +45,8 @@ export const useSettingStore: UseBoundStore<StoreApi<SettingState>> = create<Set
         },
         editor: {
           enableEditorAi: true,
-          scrollToBottom: false
+          scrollToBottom: false,
+          liveCheck: 'notProduction'
         },
         general: {
           debug: false,
@@ -138,6 +139,7 @@ export const useSettingStore: UseBoundStore<StoreApi<SettingState>> = create<Set
             ...currentState,
             ...persisted,
             // Settings added later fall back to their defaults for people who saved before them.
+            editor: { ...currentState.editor, ...persisted?.editor },
             general: {
               ...currentState.general,
               ...persisted?.general,

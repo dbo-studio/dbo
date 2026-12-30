@@ -1,40 +1,55 @@
 import type * as Monaco from 'monaco-editor';
 import * as monaco from 'monaco-editor';
-import { useEffect, useRef } from 'react';
-import { DEBOUNCE_DELAYS } from '../helpers/constants';
-import { errorsToMarkers, validateSql } from '../helpers/sqlValidator';
+import { useEffect } from 'react';
+import type { AutoCompleteType } from '@/types';
+import { DEBOUNCE_DELAYS, MarkerSeverity } from '../helpers/constants';
+import { getEditorMetadata } from '../helpers/editorMetadata';
+import { markerRange } from '../helpers/markerRange';
+import { setSqlProblems } from '../helpers/quickFixService';
+import { lintSql } from '../helpers/sqlLinter';
+import { validateSql } from '../helpers/sqlValidator';
 
-export function useSqlValidation(editor: Monaco.editor.IStandaloneCodeEditor | null, value: string): void {
-  const timerRef = useRef<number | null>(null);
-
+/** Marks mistakes a moment after the typing stops. `catalog` is what names are checked against. */
+export function useSqlValidation(
+  editor: Monaco.editor.IStandaloneCodeEditor | null,
+  value: string,
+  connectionType: string | undefined,
+  catalog: AutoCompleteType
+): void {
   useEffect(() => {
-    if (!editor || !value) {
-      return;
-    }
+    const model = editor?.getModel();
+    if (!model) return;
 
-    const model = editor.getModel();
-    if (!model) {
-      return;
-    }
+    const mark = (): void => {
+      if (model.isDisposed()) return;
+      const text = model.getValue();
+      const cursor = editor?.hasTextFocus() ? editor.getPosition() : null;
+      const typedAt = cursor ? model.getOffsetAt(cursor) : -1;
+      const syntax = validateSql(text, connectionType).map((problem) => ({ ...problem, severity: 'error' as const }));
+      // A name is not wrong while it is being written.
+      const lint = lintSql(text, getEditorMetadata(model)).filter(({ isName, end }) => !isName || end !== typedAt);
 
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-    }
-
-    timerRef.current = window.setTimeout(() => {
-      try {
-        const errors = validateSql(value);
-        const markers = errorsToMarkers(errors);
-        monaco.editor.setModelMarkers(model, 'sql-validator', markers);
-      } catch {
-        /* ignored */
-      }
-    }, DEBOUNCE_DELAYS.sqlValidation);
-
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
+      setSqlProblems(model, lint);
+      monaco.editor.setModelMarkers(
+        model,
+        'sql-validator',
+        [...syntax, ...lint].map(({ message, severity, start, end }) => ({
+          message,
+          severity: severity === 'error' ? MarkerSeverity.Error : MarkerSeverity.Warning,
+          ...markerRange(model, start, end)
+        }))
+      );
     };
-  }, [editor, value]);
+
+    let timer = window.setTimeout(mark, DEBOUNCE_DELAYS.sqlValidation);
+    // Leaving a half-typed name makes it a finished one.
+    const moves = editor?.onDidChangeCursorPosition(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(mark, DEBOUNCE_DELAYS.sqlValidation);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      moves?.dispose();
+    };
+  }, [editor, value, connectionType, catalog]);
 }

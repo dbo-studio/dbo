@@ -154,8 +154,13 @@ func (s *AiServiceImpl) previewWrite(ctx context.Context, chatID uint, rawArgs s
 		return nil, fmt.Errorf("at most %d statements fit in one change; split the work", maxWriteStatements)
 	}
 
+	conn, err := s.connectionRepo.Find(ctx, toolCtx.ConnectionID)
+	if err != nil {
+		return nil, fmt.Errorf("connection not found")
+	}
+
 	for i, statement := range statements {
-		if _, err := sqlguard.WriteStatement(statement); err != nil {
+		if _, err := sqlguard.WriteStatement(contract.SyntaxOf(conn.ConnectionType), statement); err != nil {
 			if len(statements) > 1 {
 				err = fmt.Errorf("statement %d: %w", i+1, err)
 			}
@@ -166,11 +171,6 @@ func (s *AiServiceImpl) previewWrite(ctx context.Context, chatID uint, rawArgs s
 
 			return nil, err
 		}
-	}
-
-	conn, err := s.connectionRepo.Find(ctx, toolCtx.ConnectionID)
-	if err != nil {
-		return nil, fmt.Errorf("connection not found")
 	}
 
 	// The preview shows rows to the model, so it is a read too.

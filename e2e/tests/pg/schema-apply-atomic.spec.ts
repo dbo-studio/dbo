@@ -69,6 +69,8 @@ test.describe("Persisted changeset apply is atomic", () => {
         expect(response.status()).toBe(200);
         expect(await tableCount(page, connectionId, fresh)).toBe(1);
       });
+
+      await page.request.post("/api/query/raw", { data: { connectionId, query: `DROP TABLE ${existing}, ${fresh}` } });
     });
     } finally {
       await llm.stop();

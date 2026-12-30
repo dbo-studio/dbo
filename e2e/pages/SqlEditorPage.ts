@@ -3,6 +3,36 @@ import { API_DB_TIMEOUT, apiRoute, waitForResponseDuring } from "../helpers/netw
 import { openSqlEditorFromHeader } from "../helpers/openSqlEditor";
 import { BasePage } from "./BasePage";
 
+type MonacoRange = {
+  startLineNumber: number;
+  startColumn: number;
+  endLineNumber: number;
+  endColumn: number;
+};
+
+/** The part of `window.monaco` the page object reads. */
+type MonacoApi = {
+  editor: {
+    getEditors: () => Array<{
+      getModel: () => {
+        uri: unknown;
+        getValue: () => string;
+        getValueInRange: (range: MonacoRange) => string;
+        getPositionAt: (offset: number) => { lineNumber: number; column: number };
+      };
+      getSelection: () => MonacoRange;
+      getScrolledVisiblePosition: (position: { lineNumber: number; column: number }) => {
+        top: number;
+        left: number;
+        height: number;
+      };
+      focus: () => void;
+      setSelection: (range: MonacoRange) => void;
+    }>;
+    getModelMarkers: (filter: { owner: string; resource: unknown }) => MonacoRange[];
+  };
+};
+
 /**
  * Page Object for SQL Editor
  */
@@ -23,6 +53,11 @@ export class SqlEditorPage extends BasePage {
     this.runButton = page.getByRole("button", { name: "Run query" });
     this.formatButton = page.getByRole("button", { name: "Beautify", exact: true });
     this.minifyButton = page.getByRole("button", { name: /minify/i });
+  }
+
+  /** Rows of the open suggestion list. */
+  get suggestions(): Locator {
+    return this.page.locator(".suggest-widget.visible .monaco-list-row");
   }
 
   get stopButton(): Locator {
@@ -291,6 +326,88 @@ export class SqlEditorPage extends BasePage {
       }
       return monacoApi?.editor?.getModels?.()?.[0]?.getValue() ?? "";
     });
+  }
+
+  /** The words underlined for the last failed run. */
+  async queryErrorWords(): Promise<string[]> {
+    return this.markedWords("query-error");
+  }
+
+  /** The words one source underlines: "query-error" and "live-check" (the database) or "sql-validator" (the editor's own checks). */
+  async markedWords(owner: string): Promise<string[]> {
+    return this.page.evaluate((from) => {
+      const { editor } = (window as unknown as { monaco: MonacoApi }).monaco;
+      const model = editor.getEditors()[0].getModel();
+      return editor
+        .getModelMarkers({ owner: from, resource: model.uri })
+        .map((marker) => model.getValueInRange(marker));
+    }, owner);
+  }
+
+  /** Takes the first correction for the problem at the cursor. */
+  async quickFix(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as unknown as { monaco: MonacoApi }).monaco.editor.getEditors()[0].focus();
+    });
+    // Monaco reads the platform from the user agent, which is Windows in these runs.
+    await this.page.keyboard.press("Control+.");
+    await expect(this.page.locator(".action-widget").getByText(/^Change to/).first()).toBeVisible();
+    await this.page.keyboard.press("Enter");
+  }
+
+  /** Reads again and again for longer than the checks wait, and expects nothing to be marked. */
+  async expectQuietFor(read: () => Promise<string[]>, ms = 1500): Promise<void> {
+    const end = Date.now() + ms;
+    await expect
+      .poll(async () => {
+        expect(await read()).toEqual([]);
+        return Date.now() > end;
+      })
+      .toBe(true);
+  }
+
+  async selectedText(): Promise<string> {
+    return this.page.evaluate(() => {
+      const [editor] = (window as unknown as { monaco: MonacoApi }).monaco.editor.getEditors();
+      return editor.getModel().getValueInRange(editor.getSelection());
+    });
+  }
+
+  /** Rests the pointer on the first occurrence of `text`, `offset` characters in. */
+  async hoverWord(text: string, offset = 1): Promise<void> {
+    // The hover of the previous word closes when the pointer leaves the editor.
+    await this.page.mouse.move(0, 0);
+    await expect(this.page.locator(".monaco-hover:visible")).toHaveCount(0);
+    const box = await this.editor.boundingBox();
+    const at = await this.page.evaluate(
+      ([wanted, skip]) => {
+        const [editor] = (window as unknown as { monaco: MonacoApi }).monaco.editor.getEditors();
+        const model = editor.getModel();
+        const index = model.getValue().indexOf(wanted as string) + (skip as number);
+        return editor.getScrolledVisiblePosition(model.getPositionAt(index));
+      },
+      [text, offset] as const,
+    );
+    if (!box) throw new Error("the editor is not on screen");
+    await this.page.mouse.move(box.x + at.left + 2, box.y + at.top + at.height / 2, { steps: 4 });
+  }
+
+  /** Selects the first occurrence of `text`. */
+  async select(text: string): Promise<void> {
+    await this.page.evaluate((wanted) => {
+      const [editor] = (window as unknown as { monaco: MonacoApi }).monaco.editor.getEditors();
+      const model = editor.getModel();
+      const start = model.getValue().indexOf(wanted);
+      const from = model.getPositionAt(start);
+      const to = model.getPositionAt(start + wanted.length);
+      editor.setSelection({
+        startLineNumber: from.lineNumber,
+        startColumn: from.column,
+        endLineNumber: to.lineNumber,
+        endColumn: to.column,
+      });
+    }, text);
+    expect(await this.selectedText()).toBe(text);
   }
 
   async formatSql(): Promise<void> {

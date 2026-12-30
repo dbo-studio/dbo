@@ -13,8 +13,8 @@ var ErrBlocked = errors.New("blocked")
 // WriteStatement returns the one INSERT, UPDATE or DELETE (with a WHERE) in
 // sql. Anything else is refused: reads belong to execute_sql, schema changes to
 // propose_schema_change, and the destructive or unclear to the user's own hands.
-func WriteStatement(sql string) (string, error) {
-	classification := ClassifySQL(sql)
+func WriteStatement(syntax Syntax, sql string) (string, error) {
+	classification := ClassifySQL(syntax, sql)
 
 	switch {
 	case len(classification.Statements) != 1:

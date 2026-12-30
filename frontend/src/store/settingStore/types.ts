@@ -58,6 +58,8 @@ export type AiToolDensity = 'compact' | 'balanced' | 'detailed';
 export type EditorSettings = {
   enableEditorAi: boolean;
   scrollToBottom: boolean;
+  /** On which connections the database checks a statement while it is written: none, all but production, or all. */
+  liveCheck: 'off' | 'notProduction' | 'all';
   aiChatMode?: AiChatMode;
   aiWhatsNewSeen?: boolean;
   /** How much of the agent's tool activity the chat shows, like Cursor's tool call density. */

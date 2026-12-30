@@ -1,4 +1,5 @@
-import type { GridMetaType, RunQueryResponseType } from '@/api/query/types';
+import type { GridMetaType, RanQueryType, RunQueryResponseType } from '@/api/query/types';
+import type { QueryErrorMark } from '@/components/base/SqlEditor/helpers/queryErrorMark';
 import type { CellRange } from '@/components/common/DataGrid/cellRange';
 import type { PaneId } from '@/store/tabStore/tabs';
 import type { EditedRow } from '@/types';
@@ -78,13 +79,16 @@ export type DataQuerySlice = {
   queryPaginated: boolean;
   totalRows: number | undefined;
   queryError: string | undefined;
+  queryErrorMark: QueryErrorMark | undefined;
+  ranQuery: RanQueryType | undefined;
   clearPendingEditorQueryRun: () => void;
   clearPendingTerminalCommand: () => void;
   /** Opens the terminal and puts a command on its prompt, or runs it. For connections without an editor tab (Redis). */
   sendToTerminal: (command: string, run: boolean) => void;
   cancelRunningQuery: (options?: { silent?: boolean }) => void;
   runQuery: (abortController?: AbortController) => Promise<RunQueryResponseType | undefined>;
-  runRawQuery: (query?: string, abortController?: AbortController) => Promise<RunQueryResponseType | undefined>;
+  /** Runs the editor's query; without `run`, repeats the one behind the rows on screen. */
+  runRawQuery: (run?: RanQueryType, abortController?: AbortController) => Promise<RunQueryResponseType | undefined>;
   runQueryInEditor: (query: string) => void;
   /** Puts SQL into the active Query tab (or a new one) and syncs the open editor. */
   insertQueryInEditor: (query: string) => void;

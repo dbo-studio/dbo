@@ -131,6 +131,14 @@ FROM system.columns WHERE database = ? AND table = ? ORDER BY position`, namespa
 	}), nil
 }
 
+func (clickhouse) Comments(ctx context.Context, db *gorm.DB, namespace, table string) (map[string]string, error) {
+	return generic.ScanComments(ctx, db, `
+		SELECT name AS column_name, comment FROM system.columns WHERE database = ? AND table = ?
+		UNION ALL
+		SELECT '' AS column_name, comment FROM system.tables WHERE database = ? AND name = ?
+	`, namespace, table, namespace, table)
+}
+
 func (clickhouse) ColumnNames(_ context.Context, db *gorm.DB, namespace string) ([]generic.TableColumn, error) {
 	var rows []generic.TableColumn
 

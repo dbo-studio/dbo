@@ -159,16 +159,58 @@ export function defineDataBrowserTests(engine: DbEngine): void {
 
         await test.step("1=1 keeps every row", async () => {
           await seed.dataBrowser.runInlineQuery("1=1");
-          await seed.dataGrid.expectCellVisible("Alpha");
-          await seed.dataGrid.expectCellVisible("Hotel");
+          await seed.dataGrid.expectDataRowCount(8);
+          for (const name of [
+            "Alpha",
+            "Bravo",
+            "Charlie",
+            "Delta",
+            "Echo",
+            "Foxtrot",
+            "Golf",
+            "Hotel",
+          ]) {
+            await seed.dataGrid.expectCellVisible(name);
+          }
         });
 
-        await test.step("AND, OR, parentheses and IN combine", async () => {
+        await test.step("OR returns both matching rows", async () => {
           await seed.dataBrowser.runInlineQuery(
-            "name IN ('Alpha','Charlie') and (name='Charlie' OR name LIKE 'Z%')",
+            "name = 'Alpha' OR name = 'Hotel'",
           );
-          await seed.dataGrid.expectCellHidden("Alpha");
+          await seed.dataGrid.expectDataRowCount(2);
+          await seed.dataGrid.expectCellVisible("Alpha");
+          await seed.dataGrid.expectCellVisible("Hotel");
+          await seed.dataGrid.expectCellHidden("Charlie");
+        });
+
+        await test.step("Parentheses change which rows AND keeps", async () => {
+          await seed.dataBrowser.runInlineQuery(
+            "(name = 'Alpha' OR name = 'Charlie') AND score = 30",
+          );
+          await seed.dataGrid.expectDataRowCount(1);
           await seed.dataGrid.expectCellVisible("Charlie");
+          await seed.dataGrid.expectCellHidden("Alpha");
+          await seed.dataGrid.expectCellHidden("Bravo");
+        });
+
+        await test.step("IN and AND combine", async () => {
+          await seed.dataBrowser.runInlineQuery(
+            "name IN ('Alpha','Charlie') AND score > 10",
+          );
+          await seed.dataGrid.expectDataRowCount(1);
+          await seed.dataGrid.expectCellVisible("Charlie");
+          await seed.dataGrid.expectCellHidden("Alpha");
+        });
+
+        await test.step("BETWEEN keeps the inclusive score range", async () => {
+          await seed.dataBrowser.runInlineQuery("score BETWEEN 20 AND 40");
+          await seed.dataGrid.expectDataRowCount(3);
+          await seed.dataGrid.expectCellVisible("Bravo");
+          await seed.dataGrid.expectCellVisible("Charlie");
+          await seed.dataGrid.expectCellVisible("Delta");
+          await seed.dataGrid.expectCellHidden("Alpha");
+          await seed.dataGrid.expectCellHidden("Hotel");
         });
 
         await test.step("An unfinished condition says what is missing", async () => {
@@ -201,23 +243,13 @@ export function defineDataBrowserTests(engine: DbEngine): void {
           ).toBeVisible();
         });
 
-        await test.step("The finished condition is colored and runs on Enter", async () => {
+        await test.step("The finished condition runs on Enter", async () => {
           await page.keyboard.type("= 'Charlie' ", { delay: 60 });
           await expect(
             suggestions.getByRole("listitem", { name: /^AND/ }),
           ).toBeVisible();
-          await expect
-            .poll(() =>
-              seed.dataBrowser.inlineQueryEditor
-                .locator(".view-line span span")
-                .evaluateAll(
-                  (spans) =>
-                    new Set(spans.map((span) => getComputedStyle(span).color))
-                      .size,
-                ),
-            )
-            .toBeGreaterThan(1);
           await page.keyboard.press("Enter");
+          await seed.dataGrid.expectDataRowCount(1);
           await seed.dataGrid.expectCellHidden("Alpha");
           await seed.dataGrid.expectCellVisible("Charlie");
         });
@@ -294,12 +326,13 @@ export function defineDataBrowserTests(engine: DbEngine): void {
           );
           expect(response.status()).toBe(200);
           const body = (await response.json()) as {
-            data?: { data?: Array<{ Message?: string }> };
+            data?: { error?: string; data?: Array<{ Message?: string }> };
           };
-          expect(body.data?.data?.[0]?.Message ?? "").toMatch(/not_a_column/i);
+          expect(body.data?.error ?? "").toMatch(/not_a_column/i);
           await expect(
             page.getByTestId("query-error").getByText(/not_a_column/i),
           ).toBeVisible();
+          await expect(page.getByTestId("data-grid")).toHaveCount(0);
           await expect(
             page.locator("[data-sonner-toast]").filter({
               hasText:

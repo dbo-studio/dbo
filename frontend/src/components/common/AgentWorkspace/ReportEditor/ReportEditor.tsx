@@ -265,6 +265,7 @@ export default function ReportEditor({
             <SqlEditor
               value={sql}
               onChange={setSql}
+              context={{ connectionType: engine, database, schema }}
               autocomplete={autocomplete ?? EMPTY_AUTOCOMPLETE}
               onRunQuery={() => run()}
             />

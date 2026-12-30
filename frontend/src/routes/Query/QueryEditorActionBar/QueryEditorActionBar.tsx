@@ -9,14 +9,17 @@ import QueryEditorActions from './QueryEditorActions/QueryEditorActions';
 import QueryEditorLeading from './QueryEditorLeading/QueryEditorLeading';
 
 // Room needed for both selects, the AI switch and the full icon row on one line.
-const COLLAPSE_BELOW_PX = 760;
+const COLLAPSE_BELOW_PX = 790;
 
 export default function QueryEditorActionBar({
   databases,
   schemas,
+  catalogLoading,
+  onRetryCatalog,
   onFormat,
   onRunQuery,
   onAiExplain,
+  onExplain,
   loading,
   formatQuery,
   onExport,
@@ -37,7 +40,12 @@ export default function QueryEditorActionBar({
   return (
     <QueryEditorActionBarStackStyled ref={barRef}>
       <QueryEditorActionBarBoxStyled>
-        <QueryEditorLeading databases={databases} schemas={schemas} />
+        <QueryEditorLeading
+          databases={databases}
+          schemas={schemas}
+          catalogLoading={catalogLoading}
+          onRetryCatalog={onRetryCatalog}
+        />
       </QueryEditorActionBarBoxStyled>
       <QueryEditorActionBarActionsBoxStyled>
         <QueryEditorActions
@@ -46,6 +54,7 @@ export default function QueryEditorActionBar({
           onFormat={onFormat}
           onRunQuery={onRunQuery}
           onAiExplain={onAiExplain}
+          onExplain={onExplain}
           formatQuery={formatQuery}
           onExport={onExport}
           onStop={onStop}

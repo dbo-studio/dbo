@@ -96,14 +96,13 @@ func (r *SQLiteRepository) getColumns(ctx context.Context, table string, columnN
 	return columns, nil
 }
 
-// columnsLite returns column names only from PRAGMA table_info.
+// columnsLite returns column names only, with the generated ones that PRAGMA table_info leaves out.
 func (r *SQLiteRepository) columnsLite(ctx context.Context, table string) ([]string, error) {
-	columns, err := r.getColumns(ctx, table, nil, false)
-	if err != nil {
-		return nil, err
-	}
+	names := make([]string, 0)
+	err := r.base.DB().WithContext(ctx).
+		Raw("SELECT name FROM pragma_table_xinfo(?) WHERE hidden <> 1 ORDER BY cid", table).Scan(&names).Error
 
-	return lo.Map(columns, func(c Column, _ int) string { return c.ColumnName }), nil
+	return names, err
 }
 
 func (r *SQLiteRepository) getPrimaryKeys(ctx context.Context, table Table) ([]string, error) {

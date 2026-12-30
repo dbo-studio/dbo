@@ -317,7 +317,7 @@ func buildChangeSteps(connectionType string, req *dto.SchemaChangeRequest) ([]ch
 
 	// Data changes run last, so they see the tables and columns the others make.
 	for _, i := range writeIndexes {
-		statement, err := sqlguard.WriteStatement(req.Ops[i].SQL)
+		statement, err := sqlguard.WriteStatement(contract.SyntaxOf(connectionType), req.Ops[i].SQL)
 		if err != nil {
 			return nil, err
 		}

@@ -1,20 +1,23 @@
-import DataTable from '@/components/common/DataTable/DataTable';
 import Modal from '@/components/base/Modal/Modal';
+import QueryPlanPanel from '@/components/common/QueryPlan/QueryPlanPanel';
+import type { PlanState } from '@/components/common/QueryPlan/hooks/useQueryPlan';
 import locales from '@/locales';
-import type { RunQueryResponseType } from '@/api/query/types';
 import { Box, Button } from '@mui/material';
+import type { JSX } from 'react';
 
-export default function SqlExplainDialog({ plan, onClose }: { plan: RunQueryResponseType; onClose: () => void }) {
+type SqlExplainDialogProps = { state: PlanState; onAnalyze: () => void; onClose: () => void };
+
+export default function SqlExplainDialog({ state, onAnalyze, onClose }: SqlExplainDialogProps): JSX.Element {
   return (
     <Modal
       open
       onClose={onClose}
-      title={locales.nosql_explain}
+      title={locales.plan_title}
       size='xl'
       footer={<Button onClick={onClose}>{locales.close}</Button>}
     >
-      <Box sx={{ height: 380 }} data-testid='sql-explain'>
-        <DataTable rows={plan.data.map((row, index) => ({ ...row, dbo_index: index }))} columns={plan.columns} />
+      <Box sx={{ height: 480 }} data-testid='sql-explain'>
+        <QueryPlanPanel state={state} onAnalyze={onAnalyze} onLeave={onClose} />
       </Box>
     </Modal>
   );

@@ -7,8 +7,12 @@ import {
   STAGES,
   UPDATE_OPERATORS
 } from '@/components/base/MongoEditor/mongoTerms';
-import { SQL_KEYWORDS } from '@/components/base/SqlEditor/helpers/constants';
-import { getSqlFunctions } from '@/components/base/SqlEditor/helpers/sqlParser';
+import {
+  SQL_KEYWORDS,
+  SQL_STATEMENTS,
+  SQL_VALUE_KEYWORDS,
+  sqlFunctionsFor
+} from '@/components/base/SqlEditor/helpers/constants';
 import { cyan, dim, green, magenta, yellow } from './format';
 
 export type TerminalLanguage = 'sql' | 'mongo' | 'redis';
@@ -31,8 +35,10 @@ const REDIS_COMMANDS =
     ' '
   );
 
-const SQL_WORDS = [...new Set([...SQL_KEYWORDS.flatMap((k) => k.split(' ')), 'EXPLAIN', 'WITH', 'RETURNING', 'DESC', 'ASC', 'BEGIN', 'COMMIT', 'ROLLBACK', 'TRUNCATE', 'PRIMARY', 'KEY', 'DEFAULT', 'REFERENCES', 'USING'])]; // prettier-ignore
-const SQL_FUNCTION_NAMES = getSqlFunctions().map((f) => f.label);
+const SQL_WORDS = [
+  ...new Set([...SQL_STATEMENTS, ...SQL_KEYWORDS, ...SQL_VALUE_KEYWORDS, 'OUTER'].flatMap((k) => k.split(' ')))
+];
+const SQL_FUNCTION_NAMES = sqlFunctionsFor('postgresql').map((f) => f.name);
 const SQL_HIGHLIGHT = new Set([...SQL_WORDS, ...SQL_FUNCTION_NAMES]);
 const REDIS_HIGHLIGHT = new Set(REDIS_COMMANDS);
 

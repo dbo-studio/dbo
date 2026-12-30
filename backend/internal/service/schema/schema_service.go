@@ -167,10 +167,16 @@ func countOf(value any) int64 {
 // PreviewWrites counts the rows of several data changes run in order, as one
 // batch that is rolled back, and samples the rows each would touch now.
 func (s *ISchemaServiceImpl) PreviewWrites(ctx context.Context, req *dto.WritePreviewRequest, sqls []string) ([]*dto.WritePreviewResponse, error) {
+	connection, err := s.connectionRepo.Find(ctx, req.ConnectionID)
+	if err != nil {
+		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+	}
+
+	syntax := contract.SyntaxOf(connection.ConnectionType)
 	statements := make([]string, len(sqls))
 
 	for i, sql := range sqls {
-		statement, err := sqlguard.WriteStatement(sql)
+		statement, err := sqlguard.WriteStatement(syntax, sql)
 		if err != nil {
 			return nil, apperror.BadRequest(lo.Ternary(len(sqls) > 1, fmt.Errorf("statement %d: %w", i+1, err), err))
 		}
@@ -178,17 +184,10 @@ func (s *ISchemaServiceImpl) PreviewWrites(ctx context.Context, req *dto.WritePr
 		statements[i] = statement
 	}
 
-	connection, err := s.connectionRepo.Find(ctx, req.ConnectionID)
-	if err != nil {
-		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
-	}
-
 	repo, err := database.NewDatabaseRepository(ctx, connection, s.cm)
 	if err != nil {
 		return nil, err
 	}
-
-	syntax := contract.SyntaxOf(connection.ConnectionType)
 
 	// A preview runs the statements and rolls them back: locks, triggers and sequences are real. Where a write needs
 	// the user first (Safe Mode, a locked production connection), the rows are only counted.

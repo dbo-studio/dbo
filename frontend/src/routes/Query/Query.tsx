@@ -1,9 +1,12 @@
 import api from '@/api';
-import type { RunQueryResponseType } from '@/api/query/types';
+import type { RanQueryType, RunQueryResponseType } from '@/api/query/types';
 import EmptyState from '@/components/base/EmptyState/EmptyState';
 import ResizableYBox from '@/components/base/ResizableBox/ResizableYBox.tsx';
 import SqlEditor from '@/components/base/SqlEditor/SqlEditor.tsx';
+import { findQueryError } from '@/components/base/SqlEditor/helpers/queryErrorMark';
 import { SqlEditorRef } from '@/components/base/SqlEditor/types';
+import QueryPlanPanel from '@/components/common/QueryPlan/QueryPlanPanel';
+import { useQueryPlan } from '@/components/common/QueryPlan/hooks/useQueryPlan';
 import { shortcuts } from '@/core/utils';
 import { useCurrentConnection, useLayoutMode, useShortcut } from '@/hooks';
 import { useAiBridge } from '@/hooks/useAiBridge';
@@ -13,12 +16,15 @@ import { useSyncEditorContext } from '@/hooks/useSyncEditorContext';
 import locales from '@/locales';
 import BackgroundQueryNotice from '@/components/common/BackgroundQueryNotice/BackgroundQueryNotice';
 import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
+import { schemaChangingSql } from '@/store/dataStore/slices/dataQuery.slice';
 import { useDataStore, useDataStoreApi } from '@/store/dataStore/data.store';
-import { useTabStore } from '@/store/tabStore/tab.store';
+import { useSettingStore } from '@/store/settingStore/setting.store';
+import { selectTabs, useTabStore } from '@/store/tabStore/tab.store';
 import { useTransactionStore } from '@/store/transactionStore/transaction.store';
 import type { AutoCompleteType, ColumnType, EditorTabType, RowType } from '@/types';
 import { Tab, Tabs } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as monaco from 'monaco-editor';
 import type { JSX, SyntheticEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -31,6 +37,10 @@ type QueryMobileView = 'editor' | 'results';
 
 const EMPTY_ROWS: RowType[] = [];
 const EMPTY_COLUMNS: ColumnType[] = [];
+
+const EMPTY_CATALOG: AutoCompleteType = { databases: [], schemas: [], tables: [], columns: {}, views: [] };
+
+const tabModelPath = (tabId: string): string => `query-tab/${tabId}`;
 
 const getActiveColumns = (columns: ColumnType[] | undefined): ColumnType[] =>
   columns?.filter((column) => column.isActive !== false) ?? [];
@@ -66,6 +76,7 @@ export default function Query(): JSX.Element {
   const cancelRunningQuery = useDataStore((state) => state.cancelRunningQuery);
   const { askAboutSelection } = useAiBridge();
   const connectionId = currentConnection?.id;
+  const queryClient = useQueryClient();
 
   // The server may still hold this tab's transaction after a reload, or have rolled it back on idle.
   useEffect(() => {
@@ -80,7 +91,13 @@ export default function Query(): JSX.Element {
       .catch(() => undefined);
   }, [selectedTab?.id, connectionId]);
 
-  const { data: autocomplete } = useQuery({
+  const {
+    data: autocomplete,
+    isPlaceholderData,
+    isFetching: isCatalogLoading,
+    isError: isCatalogFailed,
+    refetch: refetchCatalog
+  } = useQuery({
     queryKey: ['autocomplete', currentConnection?.id, sessionDatabase, sessionSchema],
     queryFn: async (): Promise<AutoCompleteType> =>
       api.query.autoComplete({
@@ -88,12 +105,32 @@ export default function Query(): JSX.Element {
         database: sessionDatabase,
         schema: sessionSchema
       }),
-    enabled: !!currentConnection
+    enabled: !!currentConnection,
+    // Picking a schema loads a new catalog; until then the editor keeps what still holds.
+    placeholderData: (previous, previousQuery): AutoCompleteType | undefined => {
+      const [, connection, database, schema] = previousQuery?.queryKey ?? [];
+      if (!previous || connection !== connectionId) return undefined;
+      const sameDatabase = !database || database === sessionDatabase;
+      if (sameDatabase && (!schema || schema === sessionSchema)) return previous;
+      return { ...EMPTY_CATALOG, databases: previous.databases, schemas: sameDatabase ? previous.schemas : [] };
+    }
   });
 
   useSyncEditorContext(
-    autocomplete ? { databases: autocomplete.databases ?? [], schemas: autocomplete.schemas ?? [] } : undefined
+    autocomplete && !isPlaceholderData
+      ? { databases: autocomplete.databases ?? [], schemas: autocomplete.schemas ?? [] }
+      : undefined
   );
+
+  // Closed tabs leave their editor text behind; the open ones keep it for undo.
+  const tabs = useTabStore(selectTabs);
+  useEffect(() => {
+    const open = new Set(tabs.map((tab) => `/${tabModelPath(tab.id)}`));
+    monaco.editor
+      .getModels()
+      .filter(({ uri }) => uri.path.startsWith(`/${tabModelPath('')}`) && !open.has(uri.path))
+      .forEach((model) => model.dispose());
+  }, [tabs]);
 
   const loadData = useCallback(async (): Promise<void> => {
     try {
@@ -134,7 +171,7 @@ export default function Query(): JSX.Element {
   );
 
   const executeRawQuery = useCallback(
-    async (sql?: string): Promise<RunQueryResponseType | undefined> => {
+    async (run: RanQueryType): Promise<RunQueryResponseType | undefined> => {
       if (selectedTab) {
         const latestTab = useTabStore.getState().selectedTab<EditorTabType>();
         const pagination = latestTab?.pagination ?? { page: 1, limit: 100 };
@@ -145,11 +182,17 @@ export default function Query(): JSX.Element {
           });
         }
       }
-      const res = await runRawQuery(sql);
+      const res = await runRawQuery(run);
       applyQueryResult(res);
+      if (res && !res.error) {
+        // Tables already described in the editor may have changed too.
+        if (schemaChangingSql(run.query))
+          void queryClient.invalidateQueries({ queryKey: ['autocomplete', connectionId] });
+        else void refetchCatalog();
+      }
       return res;
     },
-    [applyQueryResult, runRawQuery, selectedTab]
+    [applyQueryResult, connectionId, queryClient, refetchCatalog, runRawQuery, selectedTab]
   );
 
   useEffect(() => {
@@ -164,7 +207,7 @@ export default function Query(): JSX.Element {
       setValue(query);
       updateQuery(query, selectedTab?.id);
       if (!run) return;
-      const res = await executeRawQuery(query);
+      const res = await executeRawQuery({ query, at: 0 });
       if (res && !res.error) {
         toast.success(locales.run_query);
       }
@@ -178,9 +221,22 @@ export default function Query(): JSX.Element {
     updateQuery(query, selectedTab?.id);
   };
 
+  const queryPlan = useQueryPlan(selectedTab?.id ?? '');
+  const explainQuery = async (): Promise<void> => {
+    const query = sqlEditorRef.current?.getStatement() ?? value;
+    if (connectionId === undefined || !query.trim()) return;
+    if (isMobile) setMobileView('results');
+    await queryPlan.explain({
+      connectionId,
+      query,
+      database: sessionDatabase || undefined,
+      schema: sessionSchema || undefined
+    });
+  };
+
   const runQuery = async (): Promise<void> => {
-    const selectedQuery = sqlEditorRef.current?.getSelectedQuery();
-    await executeRawQuery(selectedQuery === '' ? undefined : selectedQuery);
+    if (queryPlan.state) queryPlan.close();
+    await executeRawQuery(sqlEditorRef.current?.getQueryToRun() ?? { query: value, at: 0 });
   };
 
   useShortcut(shortcuts.runQuery, () => {
@@ -209,10 +265,39 @@ export default function Query(): JSX.Element {
   const displayRows = rows;
   const displayColumns = useMemo(() => getActiveColumns(allColumns), [allColumns]);
 
-  const hasResults = useDataStore((state) => !!state.queryError) || displayColumns.length > 0;
+  const hasResults = useDataStore((state) => !!state.queryError) || displayColumns.length > 0 || !!queryPlan.state;
   const showMobileTabs = isMobile && hasResults;
   // Initial results panel size; container is flex-sized so this must leave room for the editor.
-  const resultsPanelHeight = 320;
+  const resultsPanelHeight = queryPlan.state ? 440 : 320;
+
+  const liveCheckOn = useSettingStore((state) => state.editor.liveCheck);
+  const inTransaction = useTransactionStore((state) => !!selectedTab && selectedTab.id in state.byTab);
+  const liveCheck =
+    (liveCheckOn === 'all' || (liveCheckOn === 'notProduction' && currentConnection?.env !== 'prod')) &&
+    !['alert', 'safe'].includes(currentConnection?.safeMode ?? '') &&
+    // Only the transaction itself sees what it changed.
+    !inTransaction;
+
+  const errorMark = useDataStore((state) => state.queryErrorMark);
+  const errorRange = errorMark && findQueryError(value, errorMark, currentConnection?.type);
+  const errorProps = errorRange && {
+    errorLine: value.slice(0, errorRange.start).split('\n').length,
+    onLocateError: (): void => {
+      setMobileView('editor');
+      sqlEditorRef.current?.reveal(errorRange);
+    }
+  };
+
+  const results = queryPlan.state ? (
+    <QueryPlanPanel
+      state={queryPlan.state}
+      onAnalyze={(): void => void queryPlan.analyze()}
+      onClose={queryPlan.close}
+      onLeave={(): void => setMobileView('editor')}
+    />
+  ) : (
+    <QueryResultGrid loading={isDataFetching} rows={displayRows} columns={displayColumns} {...errorProps} />
+  );
 
   return (
     <>
@@ -220,8 +305,11 @@ export default function Query(): JSX.Element {
         loading={isDataFetching}
         onRunQuery={() => void runQuery()}
         onAiExplain={handleAiExplain}
+        onExplain={(): void => void explainQuery()}
         databases={autocomplete?.databases ?? []}
         schemas={autocomplete?.schemas ?? []}
+        catalogLoading={isCatalogLoading}
+        onRetryCatalog={isCatalogFailed ? () => void refetchCatalog() : undefined}
         onFormat={(): void => setValue(getQuery())}
       />
       {showMobileTabs && (
@@ -237,17 +325,20 @@ export default function Query(): JSX.Element {
               ref={sqlEditorRef}
               onRunQuery={() => void runQuery()}
               onChange={handleUpdateState}
+              onExplain={(): void => void explainQuery()}
               onAiSelection={(sql, action) => askAboutSelection(sql, action)}
-              autocomplete={
-                autocomplete ?? {
-                  databases: [],
-                  schemas: [],
-                  tables: [],
-                  columns: {},
-                  views: []
-                }
-              }
+              path={selectedTab ? tabModelPath(selectedTab.id) : undefined}
+              context={{
+                connectionId,
+                connectionType: currentConnection?.type,
+                database: sessionDatabase,
+                schema: sessionSchema,
+                loading: isCatalogLoading
+              }}
+              autocomplete={autocomplete ?? EMPTY_CATALOG}
               value={value}
+              liveCheck={liveCheck}
+              problem={errorRange && { ...errorRange, message: errorMark.message }}
             />
           </QueryEditorBoxStyled>
         )}
@@ -257,12 +348,10 @@ export default function Query(): JSX.Element {
           <BackgroundQueryNotice tabId={selectedTab.id} />
         ) : hasResults ? (
           isMobile ? (
-            mobileView === 'results' && (
-              <QueryResultGrid loading={isDataFetching} rows={displayRows} columns={displayColumns} />
-            )
+            mobileView === 'results' && results
           ) : (
             <ResizableYBox height={resultsPanelHeight} direction={'btt'}>
-              <QueryResultGrid loading={isDataFetching} rows={displayRows} columns={displayColumns} />
+              {results}
             </ResizableYBox>
           )
         ) : (

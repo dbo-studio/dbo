@@ -14,7 +14,7 @@ import (
 
 // ParseImportFile reads an import file into rows and the column names found in it.
 // delimiter only matters for csv and may be empty.
-func ParseImportFile(format, delimiter string, data []byte) (rows [][]string, columns []string, err error) {
+func ParseImportFile(syntax sqlguard.Syntax, format, delimiter string, data []byte) (rows [][]string, columns []string, err error) {
 	switch format {
 	case "csv":
 		var comma rune
@@ -26,7 +26,7 @@ func ParseImportFile(format, delimiter string, data []byte) (rows [][]string, co
 	case "json":
 		return parseJSONFile(data)
 	case "sql":
-		return parseSQLFile(data)
+		return parseSQLFile(syntax, data)
 	default:
 		return nil, nil, fmt.Errorf("unsupported file format: %s", format)
 	}
@@ -82,8 +82,8 @@ func ApplyImportMapping(rows [][]string, columns []string, mapping map[string]st
 	return out, target, nil
 }
 
-func parseSQLFile(fileData []byte) ([][]string, []string, error) {
-	statements := sqlguard.Split(string(fileData))
+func parseSQLFile(syntax sqlguard.Syntax, fileData []byte) ([][]string, []string, error) {
+	statements := sqlguard.Split(syntax, string(fileData))
 	if len(statements) == 0 {
 		return nil, nil, fmt.Errorf("empty SQL file")
 	}
@@ -99,7 +99,7 @@ func parseSQLFile(fileData []byte) ([][]string, []string, error) {
 			continue
 		}
 
-		parsed, err := sqlparser.Parse(stmt)
+		parsed, err := sqlguard.Parse(stmt)
 		if err != nil {
 			return nil, nil, fmt.Errorf("statement %d: %w", i+1, err)
 		}

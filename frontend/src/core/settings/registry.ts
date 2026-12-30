@@ -127,6 +127,12 @@ export const SETTINGS_ENTRIES: SettingsEntryDef[] = [
     keywords: ['timezone', 'time zone', 'utc', 'timestamp', 'date']
   },
   {
+    id: 'general.liveCheck',
+    sectionId: 0,
+    label: locales.settings_live_check,
+    keywords: ['live', 'check', 'sql', 'editor', 'errors', 'lint', 'validate']
+  },
+  {
     id: 'general.session',
     sectionId: 0,
     label: locales.auth_session,

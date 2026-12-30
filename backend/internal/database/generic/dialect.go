@@ -65,6 +65,8 @@ type Dialect interface {
 	Columns(ctx context.Context, db *gorm.DB, namespace, table string) ([]ColumnInfo, error)
 	// ColumnNames returns the column names of every table and view in the namespace, in one query.
 	ColumnNames(ctx context.Context, db *gorm.DB, namespace string) ([]TableColumn, error)
+	// Comments returns the comments of a table's columns by name, with the table's own under "".
+	Comments(ctx context.Context, db *gorm.DB, namespace, table string) (map[string]string, error)
 	ForeignKeys(ctx context.Context, db *gorm.DB, namespace, table string) ([]ForeignKey, error)
 	Indexes(ctx context.Context, db *gorm.DB, namespace, table string) ([]contract.StructureIndex, error)
 	// CastText wraps a quoted column so LIKE filters work on any column type.

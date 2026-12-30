@@ -2,6 +2,7 @@ import api from '@/api';
 import locales from '@/locales';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useTransactionStore } from '@/store/transactionStore/transaction.store';
+import { useTreeStore } from '@/store/treeStore/tree.store';
 import { getEditorSessionContext } from '@/hooks/useEditorSessionContext';
 import { useSelectedTab } from '@/hooks/useSelectedTab';
 import { useCallback } from 'react';
@@ -38,6 +39,7 @@ export const useTabTransaction = (): UseTabTransactionReturn => {
       if (!tabId || !connectionId) return;
       try {
         await api.query.endTransaction({ connectionId: Number(connectionId), tab: tabId }, commit);
+        if (commit) void useTreeStore.getState().reloadTree(false);
         toast.success(commit ? locales.transaction_committed : locales.transaction_rolled_back);
       } catch {
         toast.error(locales.transaction_failed);

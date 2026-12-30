@@ -19,7 +19,7 @@ func GuardReadOnlySQLFor(connectionType, sql string) (string, error) {
 		return statement, err
 	}
 
-	return sqlguard.ApplyLimitOffset(statement, maxSQLRows, 1).Query, nil
+	return sqlguard.ApplyLimitOffset(databaseContract.SyntaxOf(connectionType), statement, maxSQLRows, 1).Query, nil
 }
 
 func TruncateQueryResult(data []map[string]any) []map[string]any {

@@ -1,28 +1,44 @@
 import api from '@/api';
-import type { GridMetaType, RunQueryResponseType } from '@/api/query/types';
+import type { GridMetaType, RanQueryType, RunQueryResponseType } from '@/api/query/types';
+import { markQueryError } from '@/components/base/SqlEditor/helpers/queryErrorMark';
 import { indexedDBService } from '@/core/indexedDB/indexedDB.service';
 import locales from '@/locales';
-import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
+import { useBackgroundQueryStore, type BackgroundQuery } from '@/store/backgroundQuery/backgroundQuery.store';
+import { useConnectionStore } from '@/store/connectionStore/connection.store';
+import { useTreeStore } from '@/store/treeStore/tree.store';
 import type { JobEvent } from '@/store/jobEvents/jobEvents.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import type { DataTabType } from '@/types';
 import { toast } from 'sonner';
 
+/** What an editor tab keeps next to the rows of a run. */
+export function rawQueryMeta(tabId: string, res: RunQueryResponseType, ran?: RanQueryType): GridMetaType {
+  const { getQuery } = useTabStore.getState();
+  const connectionType = useConnectionStore.getState().currentConnection()?.type;
+  return {
+    gridEditable: !!res.editable,
+    updatableNodeId: res.nodeId,
+    editableReason: res.editableReason,
+    drivingTable: res.drivingTable,
+    queryError: res.error,
+    queryErrorMark: markQueryError(getQuery(tabId), res, ran?.at ?? 0, connectionType),
+    ranQuery: ran
+  };
+}
+
 /** Puts a finished query's rows where its tab loads them from, the way a normal run leaves them. */
-export async function storeQueryResult(tabId: string, kind: 'run' | 'raw', res: RunQueryResponseType): Promise<void> {
+export async function storeQueryResult(
+  tabId: string,
+  { kind, ran }: Pick<BackgroundQuery, 'kind' | 'ran'>,
+  res: RunQueryResponseType
+): Promise<void> {
   const tab = useTabStore
     .getState()
     .getTabs()
     .find((item) => item.id === tabId) as DataTabType | undefined;
   const gridMeta: GridMetaType =
     kind === 'raw'
-      ? {
-          gridEditable: !!res.editable,
-          updatableNodeId: res.nodeId,
-          editableReason: res.editableReason,
-          drivingTable: res.drivingTable,
-          queryError: res.error
-        }
+      ? rawQueryMeta(tabId, res, ran)
       : { gridEditable: !!tab?.editable, updatableNodeId: tab?.nodeId, totalRows: res.total, queryError: res.error };
 
   // A failed table run keeps the columns the tab already has; see runQuery in dataQuery.slice.
@@ -31,7 +47,7 @@ export async function storeQueryResult(tabId: string, kind: 'run' | 'raw', res: 
     indexedDBService.saveRows(tabId, res.error ? [] : res.data),
     indexedDBService.saveColumns(tabId, columns, gridMeta)
   ]);
-  if (res.query) useTabStore.getState().updateQuery(res.query, tabId);
+  if (kind === 'run' && res.query) useTabStore.getState().updateQuery(res.query, tabId);
 }
 
 /**
@@ -78,7 +94,8 @@ export async function settleBackgroundQuery(event: JobEvent): Promise<void> {
     const res = job.result?.data as RunQueryResponseType | undefined;
     if (!res) return;
 
-    await storeQueryResult(tabId, query.kind, res);
+    await storeQueryResult(tabId, query, res);
+    if (query.kind === 'raw' && !res.error) void useTreeStore.getState().reloadTree(false);
     useBackgroundQueryStore.getState().deliver(tabId);
   } catch {
     toast.error(locales.query_failed);

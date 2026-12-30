@@ -69,6 +69,8 @@ type (
 		Args []any `json:"-"`
 		// ReadOnly runs the one statement in a read-only session, so the engine refuses what a guard missed.
 		ReadOnly bool `json:"-"`
+		// CheckOnly has the engine compile the one statement and does not run it. Only Error and ErrorAt are answered.
+		CheckOnly bool `json:"-"`
 	}
 
 	RawQueryResponse struct {
@@ -84,6 +86,21 @@ type (
 		Page           int              `json:"page"`
 		// Error is the database's message when the statement failed; Data then holds one row that repeats it.
 		Error string `json:"error,omitempty"`
+		// ErrorAt is where in Query the error is, when the database blames the text.
+		ErrorAt *QueryErrorAt `json:"errorAt,omitempty"`
+	}
+
+	// QueryErrorAt places an error in the query. All positions are UTF-16 offsets into the query.
+	QueryErrorAt struct {
+		// Start and End enclose the failed statement.
+		Start int `json:"start"`
+		End   int `json:"end"`
+		// Offset is the exact place, when the database gives one.
+		Offset *int `json:"offset,omitempty"`
+		// Name is what the message is about when there is no exact place; Line is where to look for it (from, to).
+		Name string `json:"name,omitempty"`
+		Line []int  `json:"line,omitempty"`
+		Hint string `json:"hint,omitempty"`
 	}
 
 	Column struct {
@@ -130,6 +147,14 @@ type (
 		ConnectionID int32   `query:"connectionId"`
 		Database     *string `query:"database"`
 		Schema       *string `query:"schema"`
+	}
+
+	// TableStructureRequest names one table, for its columns, keys and comments.
+	TableStructureRequest struct {
+		ConnectionID int32   `query:"connectionId"`
+		Database     *string `query:"database"`
+		Schema       *string `query:"schema"`
+		Table        string  `query:"table"`
 	}
 
 	AutoCompleteResponse struct {
@@ -242,6 +267,13 @@ func (req EditedItem) Validate() error {
 func (req AutoCompleteRequest) Validate() error {
 	return validation.ValidateStruct(&req,
 		validation.Field(&req.ConnectionID, validation.Required, validation.Min(0)),
+	)
+}
+
+func (req TableStructureRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.ConnectionID, validation.Required, validation.Min(0)),
+		validation.Field(&req.Table, validation.Required, validation.Length(0, 256)),
 	)
 }
 

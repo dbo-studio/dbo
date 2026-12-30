@@ -10,6 +10,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/database"
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
+	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/internal/repository"
 	serviceDbtools "github.com/dbo-studio/dbo/internal/service/dbtools"
@@ -26,7 +27,10 @@ import (
 )
 
 type IQueryService interface {
-	Explain(ctx context.Context, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error)
+	// Explain returns the plan of one statement. Analyze also runs it.
+	Explain(ctx context.Context, req *dto.ExplainRequest) (*dto.QueryPlan, error)
+	// Check asks the database whether it would accept the statement, without running it.
+	Check(ctx context.Context, req *dto.RawQueryRequest) (*dto.CheckQueryResponse, error)
 	Run(ctx context.Context, req *dto.RunQueryRequest) (*dto.RunQueryResponse, error)
 	Raw(ctx context.Context, req *dto.RawQueryRequest) (*dto.RawQueryResponse, error)
 	// RunOrBackground and RawOrBackground are Run and Raw for the HTTP request: a query that outlasts the
@@ -35,6 +39,8 @@ type IQueryService interface {
 	RawOrBackground(ctx context.Context, req *dto.RawQueryRequest) (result *dto.RawQueryResponse, jobID uint, err error)
 	Update(ctx context.Context, req *dto.UpdateQueryRequest) (*dto.UpdateQueryResponse, error)
 	AutoComplete(ctx context.Context, req *dto.AutoCompleteRequest) (*dto.AutoCompleteResponse, error)
+	// TableStructure reads the columns, keys and comments of one table for the editor.
+	TableStructure(ctx context.Context, req *dto.TableStructureRequest) (*databaseContract.TableStructure, error)
 	// TransactionBegin opens a transaction that the tab's raw queries run in until TransactionEnd.
 	TransactionBegin(ctx context.Context, req *dto.TransactionRequest) error
 	TransactionEnd(ctx context.Context, req *dto.TransactionRequest, commit bool) error
@@ -194,7 +200,9 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 	policy := serviceSafemode.FromConnection(connection)
 	policy = i.unlockStore.WithUnlock(ctx, helper.CtxOwnerID(ctx), connection.ID, policy)
 
-	classification := sqlguard.ClassifySQL(req.Query)
+	syntax := databaseContract.SyntaxOf(connection.ConnectionType)
+
+	classification := sqlguard.ClassifySQL(syntax, req.Query)
 	if err := serviceSafemode.Enforce(policy, classification.Class, req.Confirmed); err != nil {
 		return nil, err
 	}
@@ -217,7 +225,7 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 	// T-SQL has no LIMIT: the runner stops reading at `limit` rows instead, so SQL Server has no later pages.
 	applied := sqlguard.LimitApplyResult{Query: originalQuery}
 	if connection.ConnectionType != databaseContract.SQLServer {
-		applied = sqlguard.ApplyLimitOffset(originalQuery, limit, page)
+		applied = sqlguard.ApplyLimitOffset(syntax, originalQuery, limit, page)
 	}
 
 	execReq := *req
@@ -250,12 +258,42 @@ func (i IQueryServiceImpl) Raw(ctx context.Context, req *dto.RawQueryRequest) (*
 		return nil, nil
 	}
 
+	// Autocomplete fills the driver table cache before CREATE TABLE, and tree search reads that cache.
+	// A committed DDL batch must drop it, or the new object stays invisible until a manual refresh.
+	if req.TransactionTab == "" && schemaChangingSQL(classification.Class) {
+		if err := i.invalidateSchemaCache(ctx, connection.ID); err != nil {
+			return nil, err
+		}
+	}
+
+	if applied.Paginated {
+		// The pages were asked for with a rewritten text; its positions move back to the one the user wrote.
+		resp.ErrorAt = databaseCore.MoveErrorLocation(syntax, resp.ErrorAt, originalQuery)
+	}
+
 	resp.Query = originalQuery
 	resp.Paginated = applied.Paginated
 	resp.Limit = limit
 	resp.Page = page
 
 	return resp, nil
+}
+
+func schemaChangingSQL(class sqlguard.Class) bool {
+	return class == sqlguard.ClassDDL || class == sqlguard.ClassCatastrophicDDL || class == sqlguard.ClassUnknown
+}
+
+func (i IQueryServiceImpl) invalidateSchemaCache(ctx context.Context, connectionID uint) error {
+	ownerID := helper.CtxOwnerID(ctx)
+	if err := i.cache.DeleteByPrefix(ctx, cache.OwnerConnectionPrefix(ownerID, connectionID)); err != nil {
+		return apperror.InternalServerError(err)
+	}
+
+	if err := i.cache.DeleteByPrefix(ctx, cache.ConnectionPrefix(connectionID)); err != nil {
+		return apperror.InternalServerError(err)
+	}
+
+	return nil
 }
 
 func (i IQueryServiceImpl) Update(ctx context.Context, req *dto.UpdateQueryRequest) (*dto.UpdateQueryResponse, error) {
@@ -330,6 +368,20 @@ func (i IQueryServiceImpl) AutoComplete(ctx context.Context, req *dto.AutoComple
 	}
 
 	return autocomplete, nil
+}
+
+func (i IQueryServiceImpl) TableStructure(ctx context.Context, req *dto.TableStructureRequest) (*databaseContract.TableStructure, error) {
+	connection, err := i.connectionRepo.Find(ctx, req.ConnectionID)
+	if err != nil {
+		return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+	}
+
+	repo, err := database.NewDatabaseRepository(ctx, connection, i.cm)
+	if err != nil {
+		return nil, err
+	}
+
+	return repo.TableStructure(ctx, req.Table, lo.EmptyableToPtr(lo.FromPtr(req.Database)), lo.EmptyableToPtr(lo.FromPtr(req.Schema)))
 }
 
 // noSQLAutoComplete lists the connection's containers as tables: MongoDB collections (database/collection) with their
@@ -424,6 +476,17 @@ func (i IQueryServiceImpl) TransactionEnd(ctx context.Context, req *dto.Transact
 
 	if err != nil {
 		return apperror.InternalServerError(err)
+	}
+
+	if commit {
+		connection, findErr := i.connectionRepo.Find(ctx, req.ConnectionID)
+		if findErr != nil {
+			return apperror.NotFound(apperror.ErrConnectionNotFound)
+		}
+
+		if err := i.invalidateSchemaCache(ctx, connection.ID); err != nil {
+			return err
+		}
 	}
 
 	return nil

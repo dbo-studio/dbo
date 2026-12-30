@@ -96,7 +96,8 @@ test("Explain shows the PostgreSQL plan for the open table", async ({ page }, te
 
       await test.step("Explain the current query and read its plan", async () => {
         await page.getByRole("button", { name: "Explain", exact: true }).click();
-        await expect(page.getByTestId("sql-explain")).toContainText(`Scan on ${table}`);
+        await expect(page.getByTestId("sql-explain")).toContainText(/Seq Scan/);
+        await expect(page.getByTestId("sql-explain")).toContainText(table);
       });
     } finally {
       await execute(`DROP TABLE IF EXISTS public."${table}"`);

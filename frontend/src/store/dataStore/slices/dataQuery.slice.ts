@@ -5,10 +5,11 @@ import {
   isBackgroundQuery,
   type BackgroundQueryType,
   type GridMetaType,
+  type RanQueryType,
   type RunQueryResponseType
 } from '@/api/query/types';
 import { filterOperatorRequiresValue } from '@/core/constants';
-import { reconcileBackgroundQuery } from '@/core/events/backgroundQueries';
+import { rawQueryMeta, reconcileBackgroundQuery } from '@/core/events/backgroundQueries';
 import { indexedDBService } from '@/core/indexedDB/indexedDB.service';
 import { withSafeModeRetry } from '@/core/utils/safeModeGate';
 import { getSafeModeError } from '@/core/utils/safeMode';
@@ -19,6 +20,7 @@ import { useAiStore } from '@/store/aiStore/ai.store';
 import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
 import { useConnectionStore } from '@/store/connectionStore/connection.store';
 import { useTransactionStore } from '@/store/transactionStore/transaction.store';
+import { useTreeStore } from '@/store/treeStore/tree.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import { getEditorSessionContext } from '@/hooks/useEditorSessionContext';
 import { DataTabType, EditorTabType } from '@/types';
@@ -81,6 +83,8 @@ export const createDataQuerySlice: StateCreator<
     queryPaginated: false,
     totalRows: undefined,
     queryError: undefined,
+    queryErrorMark: undefined,
+    ranQuery: undefined,
     clearPendingTerminalCommand: (): void => {
       set({ pendingTerminalCommand: undefined }, undefined, 'clearPendingTerminalCommand');
     },
@@ -130,7 +134,9 @@ export const createDataQuerySlice: StateCreator<
           editableReason: meta.editableReason,
           drivingTable: meta.drivingTable,
           totalRows: meta.totalRows,
-          queryError: meta.queryError
+          queryError: meta.queryError,
+          queryErrorMark: meta.queryErrorMark,
+          ranQuery: meta.ranQuery
         },
         undefined,
         'updateGridMeta'
@@ -253,7 +259,7 @@ export const createDataQuerySlice: StateCreator<
       }
     },
     runRawQuery: async (
-      query?: string,
+      run?: RanQueryType,
       abortController?: AbortController
     ): Promise<RunQueryResponseType | undefined> => {
       const selectedTabId = selectPaneSelectedTabId(get().paneId);
@@ -261,7 +267,7 @@ export const createDataQuerySlice: StateCreator<
       const currentConnectionId = useConnectionStore.getState().currentConnectionId;
       if (!currentConnectionId || !selectedTabId) return;
 
-      const requestQuery = query ? query : useTabStore.getState().getQuery(selectedTabId);
+      const ran = run ?? get().ranQuery ?? { query: useTabStore.getState().getQuery(selectedTabId), at: 0 };
       const controller = attachAbortController(abortController);
 
       const execute = async (confirmed: boolean): Promise<RunQueryResponseType | BackgroundQueryType> => {
@@ -269,7 +275,7 @@ export const createDataQuerySlice: StateCreator<
         return runRawQueryInBackground(
           {
             connectionId: Number(currentConnectionId),
-            query: requestQuery,
+            query: ran.query,
             database: session.database,
             schema: session.schema,
             confirmed,
@@ -298,24 +304,14 @@ export const createDataQuerySlice: StateCreator<
         if (isBackgroundQuery(answer)) {
           useBackgroundQueryStore
             .getState()
-            .start(selectedTabId, { jobId: answer.jobId, kind: 'raw', startedAt: Date.now() });
+            .start(selectedTabId, { jobId: answer.jobId, kind: 'raw', startedAt: Date.now(), ran });
           void reconcileBackgroundQuery(answer.jobId);
 
           return;
         }
 
         const res = answer;
-        if (res.query) {
-          useTabStore.getState().updateQuery(res.query, selectedTabId);
-        }
-
-        const gridMeta: GridMetaType = {
-          gridEditable: !!res.editable,
-          updatableNodeId: res.nodeId,
-          editableReason: res.editableReason,
-          drivingTable: res.drivingTable,
-          queryError: res.error
-        };
+        const gridMeta = rawQueryMeta(selectedTabId, res, ran);
 
         await get().updateGridMeta(gridMeta);
 
@@ -349,6 +345,10 @@ export const createDataQuerySlice: StateCreator<
           });
         }
 
+        if (!res.error && !useTransactionStore.getState().byTab[selectedTabId] && schemaChangingSql(ran.query)) {
+          void useTreeStore.getState().reloadTree(false);
+        }
+
         return res;
       } catch (error) {
         if (isCanceledError(error) || controller.signal.aborted) {
@@ -368,3 +368,5 @@ export const createDataQuerySlice: StateCreator<
     }
   };
 };
+
+export const schemaChangingSql = (sql: string): boolean => /\b(?:create|alter|drop|truncate|rename)\b/i.test(sql);

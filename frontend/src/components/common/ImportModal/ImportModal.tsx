@@ -114,7 +114,9 @@ export function ImportModal({ show, connectionId, table, scope, onClose }: Impor
       }
 
       const [read, target] = await Promise.all([
-        api.importExport.previewImport(file, format, format === 'csv' ? delimiter : undefined),
+        api.importExport.previewImport(file, format, format === 'csv' ? delimiter : undefined, 'table', {
+          connectionId
+        }),
         api.query.runRawQuery({ connectionId, query: `SELECT * FROM ${quote(engine, table)} WHERE 1 = 0` })
       ]);
       const names = target.columns.map((c) => c.name);

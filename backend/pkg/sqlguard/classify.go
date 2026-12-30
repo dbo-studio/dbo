@@ -64,13 +64,13 @@ func (c Class) Rank() int {
 }
 
 // ClassifySQL classifies a SQL batch. The highest-risk statement wins.
-func ClassifySQL(sql string) Classification {
+func ClassifySQL(syntax Syntax, sql string) Classification {
 	trimmed := strings.TrimSpace(sql)
 	if trimmed == "" {
 		return Classification{Class: ClassUnknown}
 	}
 
-	parts := splitStatements(trimmed)
+	parts := Split(syntax, trimmed)
 
 	best := Classification{Class: ClassRead, Statements: parts}
 	for _, part := range parts {
@@ -105,150 +105,6 @@ func ClassifyAction(action string) Class {
 	default:
 		return ClassUnknown
 	}
-}
-
-// Split splits a SQL script on statement boundaries, ignoring semicolons in strings, quoted names and comments.
-func Split(sql string) []string { return splitStatements(sql) }
-
-// splitStatements splits a SQL batch on statement boundaries. Semicolons inside
-// string literals, quoted identifiers, and comments are not boundaries.
-func splitStatements(sql string) []string {
-	parts := make([]string, 0, 4)
-
-	var sb strings.Builder
-
-	flush := func() {
-		if part := strings.TrimSpace(sb.String()); part != "" {
-			parts = append(parts, part)
-		}
-
-		sb.Reset()
-	}
-
-	var (
-		inSingle, inDouble, inBacktick bool
-		inLineComment, inBlockComment  bool
-		dollarTag                      string
-	)
-
-	runes := []rune(sql)
-	for i := 0; i < len(runes); i++ {
-		ch := runes[i]
-
-		switch {
-		case dollarTag != "":
-			sb.WriteRune(ch)
-
-			if ch == '$' && i+len(dollarTag)+1 <= len(runes) {
-				candidate := string(runes[i : i+len(dollarTag)+1])
-				if candidate == dollarTag+"$" {
-					sb.WriteString(dollarTag[1:])
-
-					i += len(dollarTag)
-					dollarTag = ""
-				}
-			}
-
-		case inLineComment:
-			sb.WriteRune(ch)
-
-			if ch == '\n' {
-				inLineComment = false
-			}
-
-		case inBlockComment:
-			sb.WriteRune(ch)
-
-			if ch == '*' && i+1 < len(runes) && runes[i+1] == '/' {
-				sb.WriteRune('/')
-
-				i++
-				inBlockComment = false
-			}
-
-		case inSingle:
-			sb.WriteRune(ch)
-
-			if ch == '\'' {
-				if i+1 < len(runes) && runes[i+1] == '\'' {
-					sb.WriteRune('\'')
-
-					i++
-				} else {
-					inSingle = false
-				}
-			}
-
-		case inDouble:
-			sb.WriteRune(ch)
-
-			if ch == '"' {
-				if i+1 < len(runes) && runes[i+1] == '"' {
-					sb.WriteRune('"')
-
-					i++
-				} else {
-					inDouble = false
-				}
-			}
-
-		case inBacktick:
-			sb.WriteRune(ch)
-
-			if ch == '`' {
-				inBacktick = false
-			}
-
-		case ch == '-' && i+1 < len(runes) && runes[i+1] == '-':
-			inLineComment = true
-
-			sb.WriteRune(ch)
-
-		case ch == '/' && i+1 < len(runes) && runes[i+1] == '*':
-			inBlockComment = true
-
-			sb.WriteRune(ch)
-
-		case ch == '\'':
-			inSingle = true
-
-			sb.WriteRune(ch)
-
-		case ch == '"':
-			inDouble = true
-
-			sb.WriteRune(ch)
-
-		case ch == '`':
-			inBacktick = true
-
-			sb.WriteRune(ch)
-
-		case ch == '$':
-			if tag, ok := readDollarQuoteTag(runes, i); ok {
-				dollarTag = tag
-				sb.WriteString(tag)
-
-				i += len(tag) - 1
-			} else {
-				sb.WriteRune(ch)
-			}
-
-		case ch == ';':
-			flush()
-
-		default:
-			sb.WriteRune(ch)
-		}
-	}
-
-	flush()
-
-	if len(parts) == 0 {
-		return []string{sql}
-	}
-
-	return parts
 }
 
 func readDollarQuoteTag(runes []rune, start int) (string, bool) {
@@ -293,7 +149,7 @@ func classifySingle(sql string) Class {
 		return ClassDDL
 	}
 
-	stmt, err := sqlparser.Parse(trimmed)
+	stmt, err := Parse(trimmed)
 	if err == nil {
 		return classifyParsed(stmt, trimmed)
 	}

@@ -9,6 +9,7 @@ type TableStructureRepository interface {
 }
 
 type TableStructure struct {
+	Comment     string                `json:"comment,omitempty"`
 	Columns     []StructureColumn     `json:"columns"`
 	Indexes     []StructureIndex      `json:"indexes"`
 	ForeignKeys []StructureForeignKey `json:"foreignKeys"`
@@ -20,6 +21,7 @@ type StructureColumn struct {
 	NotNull      bool   `json:"notNull"`
 	Default      string `json:"default,omitempty"`
 	IsPrimaryKey bool   `json:"isPrimaryKey"`
+	Comment      string `json:"comment,omitempty"`
 }
 
 type StructureIndex struct {

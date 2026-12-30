@@ -39,7 +39,9 @@ const createDataStore = (paneId: PaneId | 'scoped'): StoreApi<DataState> =>
               editableReason: undefined,
               drivingTable: undefined,
               totalRows: undefined,
-              queryError: undefined
+              queryError: undefined,
+              queryErrorMark: undefined,
+              ranQuery: undefined
             },
             undefined,
             'clearGridMetaBeforeLoad'
@@ -88,7 +90,9 @@ const createDataStore = (paneId: PaneId | 'scoped'): StoreApi<DataState> =>
                   editableReason: dbGridMeta.editableReason,
                   drivingTable: dbGridMeta.drivingTable,
                   totalRows: dbGridMeta.totalRows,
-                  queryError: dbGridMeta.queryError
+                  queryError: dbGridMeta.queryError,
+                  queryErrorMark: dbGridMeta.queryErrorMark,
+                  ranQuery: dbGridMeta.ranQuery
                 },
                 undefined,
                 'loadGridMeta'

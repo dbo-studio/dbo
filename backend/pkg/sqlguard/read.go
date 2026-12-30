@@ -1,12 +1,12 @@
 package sqlguard
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // ErrNotRead marks a statement that is not exactly one SELECT.
@@ -22,6 +22,7 @@ type Syntax struct {
 	foldsNames     bool // an unquoted name means its lower case
 	topRows        bool // no LIMIT
 	dashSpace      bool // "--" is a comment only before a space
+	batchVariables bool // DECLARE lasts until the end of the batch
 	// words are refused outside strings and quoted names; functions are refused when called, a trailing * is a prefix.
 	words     []string
 	functions []string
@@ -55,7 +56,7 @@ var (
 	// SyntaxSQLServer refuses words because T-SQL starts a new statement without a semicolon. All of them are
 	// reserved there, so none can be an unquoted name.
 	SyntaxSQLServer = Syntax{
-		brackets: true, nestedComments: true, topRows: true,
+		brackets: true, nestedComments: true, topRows: true, batchVariables: true,
 		words: []string{
 			"insert", "update", "delete", "merge", "drop", "alter", "create", "truncate", "exec", "execute", "grant", "revoke", "deny",
 			"bulk", "backup", "restore", "shutdown", "kill", "dbcc", "use", "set", "declare", "waitfor", "openrowset", "openquery",
@@ -72,6 +73,7 @@ const (
 	tokenWord
 	tokenName    // a quoted identifier
 	tokenLiteral // a string or a number
+	tokenRun     // a comment whose text MySQL runs
 )
 
 type token struct {
@@ -162,7 +164,35 @@ func matches(names []string, name string) bool {
 
 // tokens splits sql into words, quoted names and single symbols, dropping comments.
 func (s Syntax) tokens(runes []rune) ([]token, error) {
-	var tokens []token
+	var (
+		tokens  []token
+		blocked error
+	)
+
+	err := s.scan(runes, func(t token) {
+		if t.kind == tokenRun {
+			blocked = fmt.Errorf("%w: executable comments are not allowed", ErrBlocked)
+		}
+
+		tokens = append(tokens, t)
+	})
+	if err = cmp.Or(blocked, err); err != nil {
+		return nil, err
+	}
+
+	return tokens, nil
+}
+
+// scan hands out the tokens of a text one by one; a script can be too long to hold them all. It stops with an error at
+// a quote or comment that does not end.
+func (s Syntax) scan(runes []rune, found func(token)) error {
+	var last, beforeLast token
+
+	emit := func(t token) {
+		beforeLast, last = last, t
+
+		found(t)
+	}
 
 	at := func(i int) rune {
 		if i < len(runes) {
@@ -187,15 +217,13 @@ func (s Syntax) tokens(runes []rune) ([]token, error) {
 
 		case ch == '/' && at(i+1) == '*':
 			// MySQL and MariaDB run the text of /*! … */ and /*M! … */.
-			if at(i+2) == '!' || at(i+2) == 'M' && at(i+3) == '!' {
-				return nil, fmt.Errorf("%w: executable comments are not allowed", ErrBlocked)
-			}
+			runs := at(i+2) == '!' || at(i+2) == 'M' && at(i+3) == '!'
 
 			depth := 1
 			for i += 2; depth > 0; {
 				switch {
 				case i >= len(runes):
-					return nil, fmt.Errorf("%w: unterminated comment", ErrBlocked)
+					return fmt.Errorf("%w: unterminated comment", ErrBlocked)
 				case runes[i] == '*' && at(i+1) == '/':
 					depth--
 					i += 2
@@ -207,20 +235,19 @@ func (s Syntax) tokens(runes []rune) ([]token, error) {
 				}
 			}
 
+			if runs {
+				emit(token{kind: tokenRun, start: start, end: i})
+			}
+
 		case ch == '\'' || ch == '"' || ch == '`' || ch == '[' && s.brackets:
 			closing := ch
 			if ch == '[' {
 				closing = ']'
 			}
 
-			last := token{}
-			if len(tokens) > 0 {
-				last = tokens[len(tokens)-1]
-			}
-
 			// U&"…" can spell any name with escapes.
-			if ch == '"' && last.is("&") && last.end == start && len(tokens) > 1 && tokens[len(tokens)-2].is("u") {
-				return nil, fmt.Errorf("%w: escaped names are not allowed", ErrBlocked)
+			if ch == '"' && last.is("&") && last.end == start && beforeLast.is("u") {
+				return fmt.Errorf("%w: escaped names are not allowed", ErrBlocked)
 			}
 
 			// Postgres reads backslashes only in E'…'.
@@ -230,7 +257,7 @@ func (s Syntax) tokens(runes []rune) ([]token, error) {
 
 			for i++; ; i++ {
 				if i >= len(runes) {
-					return nil, fmt.Errorf("%w: unterminated quote", ErrBlocked)
+					return fmt.Errorf("%w: unterminated quote", ErrBlocked)
 				}
 
 				if runes[i] == '\\' && escapes && (ch != '`' || s.dollarQuotes) {
@@ -253,35 +280,38 @@ func (s Syntax) tokens(runes []rune) ([]token, error) {
 			i++
 
 			if ch == '\'' {
-				tokens = append(tokens, token{kind: tokenLiteral, start: start, end: i})
+				emit(token{kind: tokenLiteral, start: start, end: i})
 			} else {
-				tokens = append(tokens, token{kind: tokenName, text: strings.ToLower(name.String()), name: name.String(), start: start, end: i})
+				emit(token{kind: tokenName, text: strings.ToLower(name.String()), name: name.String(), start: start, end: i})
 			}
 
 		case ch == '$' && s.dollarQuotes:
 			tag, ok := readDollarQuoteTag(runes, i)
 			if !ok {
-				tokens = append(tokens, token{text: "$", start: start, end: i + 1})
+				emit(token{text: "$", start: start, end: i + 1})
 				i++
 
 				continue
 			}
 
-			length := utf8.RuneCountInString(tag)
-			rest := string(runes[i+length:])
+			closing := []rune(tag)
+			for i += len(closing); ; i++ {
+				if i+len(closing) > len(runes) {
+					return fmt.Errorf("%w: unterminated quote", ErrBlocked)
+				}
 
-			end := strings.Index(rest, tag)
-			if end < 0 {
-				return nil, fmt.Errorf("%w: unterminated quote", ErrBlocked)
+				if slices.Equal(runes[i:i+len(closing)], closing) {
+					break
+				}
 			}
 
-			i += 2*length + utf8.RuneCountInString(rest[:end])
-			tokens = append(tokens, token{kind: tokenLiteral, start: start, end: i})
+			i += len(closing)
+			emit(token{kind: tokenLiteral, start: start, end: i})
 
 		// A number ends where its digits do: T-SQL reads 1DELETE and 1eDELETE as a number and a word.
 		case ch >= '0' && ch <= '9':
 			i = numberEnd(runes, i)
-			tokens = append(tokens, token{kind: tokenLiteral, start: start, end: i})
+			emit(token{kind: tokenLiteral, start: start, end: i})
 
 		case ch == '_' || unicode.IsLetter(ch):
 			for i < len(runes) && isWordRune(runes[i]) {
@@ -289,15 +319,15 @@ func (s Syntax) tokens(runes []rune) ([]token, error) {
 			}
 
 			word := string(runes[start:i])
-			tokens = append(tokens, token{kind: tokenWord, text: strings.ToLower(word), name: word, start: start, end: i})
+			emit(token{kind: tokenWord, text: strings.ToLower(word), name: word, start: start, end: i})
 
 		default:
 			i++
-			tokens = append(tokens, token{text: string(ch), start: start, end: i})
+			emit(token{text: string(ch), start: start, end: i})
 		}
 	}
 
-	return tokens, nil
+	return nil
 }
 
 func isWordRune(r rune) bool {

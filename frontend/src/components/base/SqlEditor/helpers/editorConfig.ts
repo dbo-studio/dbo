@@ -1,7 +1,7 @@
 import type { editor } from 'monaco-editor';
 
 export const editorConfig: editor.IStandaloneEditorConstructionOptions = {
-  tabSize: 4,
+  tabSize: 2,
   contextmenu: false,
   renderValidationDecorations: 'on',
   accessibilitySupport: 'off',
@@ -10,9 +10,9 @@ export const editorConfig: editor.IStandaloneEditorConstructionOptions = {
   detectIndentation: false,
   folding: false,
   automaticLayout: true,
-  // Disable auto suggestion widget; require manual trigger (e.g., Ctrl+Space)
-  quickSuggestions: false,
-  suggestOnTriggerCharacters: false,
+  quickSuggestions: { other: true, comments: false, strings: true },
+  // After a space or dot the list only offers: Enter breaks the line until a letter is typed.
+  suggest: { selectionMode: 'whenQuickSuggestion' },
   wordBasedSuggestions: 'off',
   acceptSuggestionOnEnter: 'smart',
   tabCompletion: 'off',
@@ -28,14 +28,13 @@ export const editorConfig: editor.IStandaloneEditorConstructionOptions = {
     top: 8,
     bottom: 8
   },
-  renderLineHighlight: 'none',
+  renderLineHighlight: 'line',
   codeLens: false,
   scrollbar: {
     alwaysConsumeMouseWheel: false,
-    verticalScrollbarSize: 0
+    verticalScrollbarSize: 8
   },
   fontSize: 14,
-  fontWeight: 'bold',
   fontFamily: "'JetBrains Mono', monospace",
   inlineSuggest: { enabled: true, mode: 'prefix' }
 };

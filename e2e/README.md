@@ -115,8 +115,15 @@ Each row is a **product area**. Specs live under `tests/<engine>/`; see [`SPEC-C
 | Query CRUD MySQL         | `mysql/query-crud-mysql.spec.ts`              | same split + JOIN + editor `USE` database               |
 | Query CRUD SQLite        | `sqlite/query-crud-sqlite.spec.ts`            | same split + JOIN                                       |
 | Query format             | `shared/query-format.spec.ts`                 | Beautify / format messy SQL                              |
+| SQL editor typing        | `sqlite/editor-typing.spec.ts`                 | Text and undo per tab, fast typing, suggestions while the catalog loads, alias columns, no false warnings |
+| Query error place        | `{pg,mysql,sqlite,mssql,clickhouse}/query-error.spec.ts` | A failed run underlines the refused words, hover and jump, follows edits, selection runs, refresh repeats what ran |
+| Editor metadata          | `{pg,mysql,sqlite,mssql,clickhouse}/editor-metadata.spec.ts` | Hover on tables and columns (type, keys, comments, read once), types in suggestions, JOIN conditions from foreign keys |
+| Live check               | `{pg,mysql,sqlite,mssql,clickhouse}/live-check.spec.ts` | The database marks a wrong name before a run; INSERT/UPDATE/DELETE/DROP that are only typed change nothing; off by setting, on production, in a transaction |
+| Query plan               | `{pg,mysql,sqlite,mssql,clickhouse}/query-plan.spec.ts` | Explain draws the plan of the statement at the cursor without running it; steps and raw views; measured plan; missing-index draft in a new tab; confirm before measuring on production; tips to dismiss or ask AI about |
+| SQL scripts              | `{pg,mysql,sqlite,mssql,clickhouse}/sql-scripts.spec.ts` | Scripts are cut into statements the way the engine reads them: escaped quotes, comments, T-SQL variables |
+| Editor linter            | `sqlite/editor-linter.spec.ts`                 | Every rule with its correction, all statements checked, valid SQL stays clean, no marks on a name being typed |
 | SQL editor context       | `shared/editor-context.spec.ts`               | PG/MySQL/SQLite: select visibility + autofill           |
-| Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + inline conditions (1=1, AND/OR, IN, unfinished hint) with suggestions, colors and Enter + missing-column driver error + grid-save driver error + in-flight submit lock + Ctrl+A stays in preview |
+| Data browser             | `pg\|mysql\|sqlite/data-browser.spec.ts`      | filter/sort/page/columns/inline/preview + inline conditions (1=1 all rows, OR, parentheses, IN/AND, BETWEEN, unfinished hint) with suggestions and Enter + missing-column driver error + grid-save driver error + in-flight submit lock + Ctrl+A stays in preview |
 | Import / Export          | `pg\|mysql\|sqlite/import-export.spec.ts`     | CSV/JSON/SQL export+import, round-trip, continue-on-error |
 | Database round trip      | `pg\|mysql\|sqlite/database-roundtrip.spec.ts` | whole-database SQL dump and CSV zip import into an empty database; parent/child row counts match; skip/map zip files; statement-level SQL errors; export estimate |
 | Database import wizard   | `sqlite/database-import-wizard.spec.ts`       | tree Import on the SQLite connection: zip table mapping, skip a file, review estimate |

@@ -14,6 +14,7 @@ import (
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	"github.com/dbo-studio/dbo/internal/database"
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
+	databaseContract "github.com/dbo-studio/dbo/internal/database/contract"
 	"github.com/dbo-studio/dbo/internal/model"
 	"github.com/dbo-studio/dbo/internal/repository"
 	serviceJob "github.com/dbo-studio/dbo/internal/service/job"
@@ -150,7 +151,18 @@ func (s IImportExportImpl) ImportPreview(ctx context.Context, req *dto.ImportPre
 
 	defer func() { _ = os.Remove(path) }()
 
-	preview, err := previewByFormat(req, path, size)
+	var syntax sqlguard.Syntax
+
+	if req.Format == "sql" && req.ConnectionID > 0 {
+		connection, err := s.connectionRepo.Find(ctx, req.ConnectionID)
+		if err != nil {
+			return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+		}
+
+		syntax = databaseContract.SyntaxOf(connection.ConnectionType)
+	}
+
+	preview, err := previewByFormat(syntax, req, path, size)
 	if err != nil {
 		return nil, err
 	}
@@ -167,13 +179,13 @@ func (s IImportExportImpl) ImportPreview(ctx context.Context, req *dto.ImportPre
 	return preview, nil
 }
 
-func previewByFormat(req *dto.ImportPreviewRequest, path string, size int64) (*dto.ImportPreviewResponse, error) {
+func previewByFormat(syntax sqlguard.Syntax, req *dto.ImportPreviewRequest, path string, size int64) (*dto.ImportPreviewResponse, error) {
 	switch req.Format {
 	case "zip":
 		return previewZip(path, size, req.Delimiter)
 	case "sql":
 		if req.Scope == dto.ImportScopeDatabase {
-			statements, tables, err := processors.PreviewSQLDump(path)
+			statements, tables, err := processors.PreviewSQLDump(syntax, path)
 			if err != nil {
 				return nil, apperror.BadRequest(err)
 			}
@@ -186,7 +198,7 @@ func previewByFormat(req *dto.ImportPreviewRequest, path string, size int64) (*d
 			return &dto.ImportPreviewResponse{FileSize: size, Statements: statements, TotalRows: statements, Files: files}, nil
 		}
 
-		columns, rows, total, statements, err := processors.PreviewSQLInserts(path)
+		columns, rows, total, statements, err := processors.PreviewSQLInserts(syntax, path)
 		if err != nil {
 			return nil, apperror.BadRequest(err)
 		}
@@ -389,7 +401,12 @@ func (s IImportExportImpl) Export(ctx context.Context, req *dto.ExportRequest) (
 	// Exports are read-only by definition; never hand a write statement to the
 	// background job, which would bypass Safe Mode gating.
 	if !req.IsMultiTable() {
-		if class := sqlguard.ClassifySQL(req.Query).Class; class != sqlguard.ClassRead {
+		connection, err := s.connectionRepo.Find(ctx, req.ConnectionID)
+		if err != nil {
+			return nil, apperror.NotFound(apperror.ErrConnectionNotFound)
+		}
+
+		if class := sqlguard.ClassifySQL(databaseContract.SyntaxOf(connection.ConnectionType), req.Query).Class; class != sqlguard.ClassRead {
 			return nil, apperror.BadRequest(apperror.ErrExportQueryNotRead)
 		}
 	}

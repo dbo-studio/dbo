@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/blastrain/vitess-sqlparser/sqlparser"
+	"github.com/dbo-studio/dbo/pkg/sqlguard"
 	"github.com/samber/lo"
 )
 
@@ -47,7 +48,7 @@ func AnalyzeUpdatableQuery(sqlText string, defaultDatabase, defaultSchema *strin
 		return analysis
 	}
 
-	stmt, err := sqlparser.Parse(cleanSQL)
+	stmt, err := sqlguard.Parse(cleanSQL)
 	if err != nil {
 		return analysis
 	}

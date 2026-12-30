@@ -21,9 +21,6 @@ export const inlineEditorConfig: editor.IStandaloneEditorConstructionOptions = {
     vertical: 'hidden',
     horizontal: 'hidden'
   },
-  quickSuggestions: true,
-  suggestOnTriggerCharacters: true,
-  // After a space the list only offers: Enter runs the condition until an item is picked.
-  suggest: { selectionMode: 'whenQuickSuggestion' },
-  tabCompletion: 'off'
+  renderLineHighlight: 'none',
+  fontWeight: 'bold'
 };

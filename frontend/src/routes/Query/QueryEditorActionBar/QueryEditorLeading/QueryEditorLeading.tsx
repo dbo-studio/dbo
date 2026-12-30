@@ -12,11 +12,16 @@ import { useAiStore } from '@/store/aiStore/ai.store';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { EditorTabType } from '@/types';
-import { Stack, Switch, Tooltip, Typography } from '@mui/material';
+import { CircularProgress, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material';
 import { type ChangeEvent, type JSX, useState } from 'react';
 import type { QueryEditorLeadingProps } from '../../types';
 
-export default function QueryEditorLeading({ databases, schemas }: QueryEditorLeadingProps): JSX.Element {
+export default function QueryEditorLeading({
+  databases,
+  schemas,
+  catalogLoading,
+  onRetryCatalog
+}: QueryEditorLeadingProps): JSX.Element {
   const selectedTab = useSelectedTab<EditorTabType>();
   const updateSelectedTab = useTabStore((state) => state.updateSelectedTab);
   const currentConnection = useCurrentConnection();
@@ -146,6 +151,18 @@ export default function QueryEditorLeading({ databases, schemas }: QueryEditorLe
           onReady={() => updateEditor({ enableEditorAi: true })}
         />
       </Stack>
+      {catalogLoading && (
+        <Tooltip title={locales.catalog_loading}>
+          <CircularProgress size={14} aria-label={locales.catalog_loading} data-testid='editor-catalog-loading' />
+        </Tooltip>
+      )}
+      {!catalogLoading && onRetryCatalog && (
+        <Tooltip title={locales.catalog_failed}>
+          <IconButton aria-label={locales.catalog_failed} onClick={onRetryCatalog}>
+            <CustomIcon type='refresh' />
+          </IconButton>
+        </Tooltip>
+      )}
     </Stack>
   );
 }

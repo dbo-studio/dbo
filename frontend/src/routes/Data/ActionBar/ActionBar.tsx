@@ -1,10 +1,7 @@
-import api from '@/api';
-import type { RunQueryResponseType } from '@/api/query/types';
+import { useQueryPlan } from '@/components/common/QueryPlan/hooks/useQueryPlan';
 import { parseObjectNodeId } from '@/core/db/parseObjectNodeId';
 import { getConnectionAlias } from '@/core/db/connectionAliases';
-import { withSafeModeRetry } from '@/core/utils/safeModeGate';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
-import { toast } from 'sonner';
 import SqlExplainDialog from './SqlExplainDialog/SqlExplainDialog';
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import BrowseActionBar from '@/components/common/BrowseActionBar/BrowseActionBar';
@@ -33,9 +30,8 @@ export default function ActionBar({ showColumns, setShowColumns }: ActionBarProp
     driver === 'sqlite' ||
     driver === 'clickhouse' ||
     driver === 'sqlserver';
-  const [plan, setPlan] = useState<RunQueryResponseType>();
-  const [explaining, setExplaining] = useState(false);
   const selectedTab = useSelectedTab<DataTabType>();
+  const queryPlan = useQueryPlan(selectedTab?.id ?? '');
   const getQuery = useTabStore((state) => state.getQuery);
   const updateSelectedTab = useTabStore((state) => state.updateSelectedTab);
   const columns = useDataStore((state) => state.columns);
@@ -88,27 +84,14 @@ export default function ActionBar({ showColumns, setShowColumns }: ActionBarProp
   const explain = async (): Promise<void> => {
     const query = getQuery();
     const connectionId = Number(selectedTab?.connectionId);
-    if (!query || !connectionId || !selectedTab || explaining) return;
+    if (!query || !connectionId || !selectedTab) return;
     const { database, schema } = parseObjectNodeId(selectedTab.nodeId);
-    setExplaining(true);
-    try {
-      const result = await withSafeModeRetry(
-        (confirmed) =>
-          api.query.explainQuery({
-            connectionId,
-            query,
-            database: driver === 'sqlserver' ? undefined : database,
-            schema,
-            confirmed
-          }),
-        connectionId
-      );
-      if (result) setPlan(result);
-    } catch {
-      toast.error(locales.action_failed);
-    } finally {
-      setExplaining(false);
-    }
+    await queryPlan.explain({
+      connectionId,
+      query,
+      database: driver === 'sqlserver' ? undefined : database,
+      schema
+    });
   };
 
   const handleToggle = (type: 'filter' | 'query' | 'sort' | 'column'): void => {
@@ -186,7 +169,11 @@ export default function ActionBar({ showColumns, setShowColumns }: ActionBarProp
         {canExplain && (
           <Tooltip title={locales.nosql_explain}>
             <span>
-              <IconButton aria-label={locales.nosql_explain} disabled={explaining} onClick={() => void explain()}>
+              <IconButton
+                aria-label={locales.nosql_explain}
+                disabled={queryPlan.state?.loading}
+                onClick={() => void explain()}
+              >
                 <CustomIcon type='search' size='s' />
               </IconButton>
             </span>
@@ -217,7 +204,13 @@ export default function ActionBar({ showColumns, setShowColumns }: ActionBarProp
         table={showImport.table}
       />
 
-      {plan && <SqlExplainDialog plan={plan} onClose={() => setPlan(undefined)} />}
+      {queryPlan.state && (
+        <SqlExplainDialog
+          state={queryPlan.state}
+          onAnalyze={() => void queryPlan.analyze()}
+          onClose={queryPlan.close}
+        />
+      )}
       {showFilters && <Filters />}
       {showSorts && <Sorts />}
       {showQuery && <QueryPreview query={getQuery()} />}

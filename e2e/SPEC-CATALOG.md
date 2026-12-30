@@ -22,12 +22,17 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `clickhouse/host-sql.spec.ts`
 - `clickhouse/import-export.spec.ts`
 - `clickhouse/objects.spec.ts`
+- `clickhouse/editor-metadata.spec.ts`
+- `clickhouse/live-check.spec.ts`
+- `clickhouse/query-error.spec.ts`
 - `clickhouse/query-guards.spec.ts`
+- `clickhouse/query-plan.spec.ts`
 - `clickhouse/query-status-bar.spec.ts`
 - `clickhouse/questions-api.spec.ts`
 - `clickhouse/report-filters.spec.ts`
 - `clickhouse/safe-mode.spec.ts`
 - `clickhouse/saved-history.spec.ts`
+- `clickhouse/sql-scripts.spec.ts`
 - `clickhouse/storage.spec.ts`
 
 ## mongo
@@ -70,12 +75,17 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `mssql/host-sql.spec.ts`
 - `mssql/import-export.spec.ts`
 - `mssql/objects.spec.ts`
+- `mssql/editor-metadata.spec.ts`
+- `mssql/live-check.spec.ts`
+- `mssql/query-error.spec.ts`
 - `mssql/query-guards.spec.ts`
+- `mssql/query-plan.spec.ts`
 - `mssql/query-status-bar.spec.ts`
 - `mssql/questions-api.spec.ts`
 - `mssql/report-filters.spec.ts`
 - `mssql/safe-mode.spec.ts`
 - `mssql/saved-history.spec.ts`
+- `mssql/sql-scripts.spec.ts`
 
 ## mysql
 - `mysql/ai-agent-partial-apply.spec.ts`
@@ -104,11 +114,16 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `mysql/object-form-mysql-lifecycle.spec.ts`
 - `mysql/object-form-mysql-triggers-routines.spec.ts`
 - `mysql/query-crud-mysql.spec.ts`
+- `mysql/editor-metadata.spec.ts`
+- `mysql/live-check.spec.ts`
+- `mysql/query-error.spec.ts`
 - `mysql/query-guards.spec.ts`
+- `mysql/query-plan.spec.ts`
 - `mysql/query-statusbar.spec.ts`
 - `mysql/questions-api.spec.ts`
 - `mysql/report-filters.spec.ts`
 - `mysql/safe-mode.spec.ts`
+- `mysql/sql-scripts.spec.ts`
 
 ## pg
 - `pg/ai-agent-create-database.spec.ts`
@@ -146,11 +161,16 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `pg/object-form-postgres-schema-matview.spec.ts`
 - `pg/object-form-postgres-sequences-types.spec.ts`
 - `pg/query-crud.spec.ts`
+- `pg/editor-metadata.spec.ts`
+- `pg/live-check.spec.ts`
+- `pg/query-error.spec.ts`
 - `pg/query-guards.spec.ts`
+- `pg/query-plan.spec.ts`
 - `pg/query-statusbar.spec.ts`
 - `pg/questions-api.spec.ts`
 - `pg/report-filters.spec.ts`
 - `pg/schema-apply-atomic.spec.ts`
+- `pg/sql-scripts.spec.ts`
 
 ## redis
 - `redis/ai-tools.spec.ts`
@@ -260,6 +280,11 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/data-browser.spec.ts`
 - `sqlite/data-grid-context-menus.spec.ts`
 - `sqlite/editor-persistence.spec.ts`
+- `sqlite/editor-typing.spec.ts`
+- `sqlite/editor-linter.spec.ts`
+- `sqlite/editor-metadata.spec.ts`
+- `sqlite/live-check.spec.ts`
+- `sqlite/query-error.spec.ts`
 - `sqlite/empty-state-connections.spec.ts`
 - `sqlite/database-import-wizard.spec.ts`
 - `sqlite/database-roundtrip.spec.ts`
@@ -285,10 +310,12 @@ Auto-maintained inventory of Playwright specs by engine folder. Update when addi
 - `sqlite/perf-tree.spec.ts`
 - `sqlite/query-crud-sqlite.spec.ts`
 - `sqlite/query-guards.spec.ts`
+- `sqlite/query-plan.spec.ts`
 - `sqlite/query-statusbar.spec.ts`
 - `sqlite/report-filters.spec.ts`
 - `sqlite/safe-mode.spec.ts`
 - `sqlite/schema-apply-atomic.spec.ts`
+- `sqlite/sql-scripts.spec.ts`
 - `sqlite/subscription-auto-pause.spec.ts`
 - `sqlite/tree-keyboard.spec.ts`
 - `sqlite/tree-search.spec.ts`

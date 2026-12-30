@@ -65,7 +65,7 @@ export async function openNotification(
       forceNew: true
     });
     // The rows go where a normal run leaves them, then the tab loads them as it would after one.
-    await storeQueryResult(tab.id, 'raw', res);
+    await storeQueryResult(tab.id, { kind: 'raw' }, res);
     useBackgroundQueryStore.getState().deliver(tab.id);
     tabs.switchTab(tab.id);
   } catch {

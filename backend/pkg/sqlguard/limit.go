@@ -41,13 +41,13 @@ func ResolveLimitPage(limit, page *int) (int, int) {
 	return resolvedLimit, resolvedPage
 }
 
-func ApplyLimitOffset(sql string, limit, page int) LimitApplyResult {
+func ApplyLimitOffset(syntax Syntax, sql string, limit, page int) LimitApplyResult {
 	trimmed := strings.TrimSpace(sql)
 	if trimmed == "" {
 		return LimitApplyResult{Query: sql}
 	}
 
-	parts := splitStatements(trimmed)
+	parts := Split(syntax, trimmed)
 	if len(parts) != 1 {
 		return LimitApplyResult{Query: sql}
 	}
@@ -80,7 +80,7 @@ func canInjectLimit(sql string) bool {
 		return false
 	}
 
-	stmt, err := sqlparser.Parse(sql)
+	stmt, err := Parse(sql)
 	if err != nil {
 		return isWithSelect(sql)
 	}

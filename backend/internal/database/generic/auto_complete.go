@@ -47,7 +47,8 @@ func (r *Repository) AutoComplete(ctx context.Context, req *dto.AutoCompleteRequ
 	}
 
 	// A namespace is a schema (SQL Server) or a database (ClickHouse); the editor shows the matching picker.
-	resp := &dto.AutoCompleteResponse{Databases: []string{}, Schemas: []string{}, Views: views, Tables: tables, Columns: columns}
+	// An empty namespace lists as nil, which the editor would receive as null.
+	resp := &dto.AutoCompleteResponse{Databases: []string{}, Schemas: []string{}, Views: append([]string{}, views...), Tables: append([]string{}, tables...), Columns: columns}
 	if r.d.NamespaceIsSchema() {
 		resp.Schemas = namespaces
 	} else {

@@ -1,3 +1,4 @@
+import type { RanQueryType } from '@/api/query/types';
 import { create } from 'zustand';
 
 /** A query a tab sent to the background: the tab shows a waiting state until the job ends. */
@@ -5,6 +6,8 @@ export type BackgroundQuery = {
   jobId: number;
   kind: 'run' | 'raw';
   startedAt: number;
+  /** What the editor ran (raw only). */
+  ran?: RanQueryType;
 };
 
 type BackgroundQueryStore = {

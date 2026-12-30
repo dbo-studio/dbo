@@ -130,22 +130,22 @@ func previewJSON(path string) (columns []string, rows [][]string, total int, err
 }
 
 // PreviewSQLInserts reads INSERT statements for a single-table SQL import.
-func PreviewSQLInserts(path string) (columns []string, rows [][]string, total int, statements int, err error) {
-	return previewSQLInserts(path)
+func PreviewSQLInserts(syntax sqlguard.Syntax, path string) (columns []string, rows [][]string, total int, statements int, err error) {
+	return previewSQLInserts(syntax, path)
 }
 
-func previewSQLInserts(path string) (columns []string, rows [][]string, total int, statements int, err error) {
+func previewSQLInserts(syntax sqlguard.Syntax, path string) (columns []string, rows [][]string, total int, statements int, err error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
 
-	parsedRows, parsedCols, err := parseSQLFile(raw)
+	parsedRows, parsedCols, err := parseSQLFile(syntax, raw)
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
 
-	statements = len(sqlguard.Split(string(raw)))
+	statements = len(sqlguard.Split(syntax, string(raw)))
 	if len(parsedRows) > previewRows {
 		return parsedCols, parsedRows[:previewRows], len(parsedRows), statements, nil
 	}
@@ -154,11 +154,11 @@ func previewSQLInserts(path string) (columns []string, rows [][]string, total in
 }
 
 // PreviewSQLDump counts statements and lists tables named by CREATE/INSERT.
-func PreviewSQLDump(path string) (statements int, tables []string, err error) {
-	return previewSQLDump(path)
+func PreviewSQLDump(syntax sqlguard.Syntax, path string) (statements int, tables []string, err error) {
+	return previewSQLDump(syntax, path)
 }
 
-func previewSQLDump(path string) (statements int, tables []string, err error) {
+func previewSQLDump(syntax sqlguard.Syntax, path string) (statements int, tables []string, err error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return 0, nil, err
@@ -166,7 +166,7 @@ func previewSQLDump(path string) (statements int, tables []string, err error) {
 
 	seen := map[string]bool{}
 
-	for _, statement := range sqlguard.Split(string(raw)) {
+	for _, statement := range sqlguard.Split(syntax, string(raw)) {
 		stmt := stripLeadingSQLComments(statement)
 		if stmt == "" {
 			continue

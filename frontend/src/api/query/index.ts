@@ -1,5 +1,5 @@
 import { api } from '@/core/api';
-import type { AutoCompleteType } from '@/types';
+import type { AutoCompleteType, QueryPlan, TableStructure } from '@/types';
 import type {
   AutoCompleteRequestType,
   BackgroundQueryType,
@@ -14,8 +14,10 @@ import type {
 const endpoint = {
   runQuery: (): string => '/query/run',
   runRawQuery: (): string => '/query/raw',
+  checkQuery: (): string => '/query/check',
   updateQuery: (): string => '/query/update',
   autoComplete: (): string => '/query/autocomplete',
+  tableStructure: (): string => '/query/table',
   transaction: (action = ''): string => `/query/transaction${action}`
 };
 
@@ -65,6 +67,10 @@ export const autoComplete = async (data: AutoCompleteRequestType): Promise<AutoC
   return (await api.get<{ data: AutoCompleteType }>(endpoint.autoComplete(), { params: data })).data.data;
 };
 
+export const tableStructure = async (data: AutoCompleteRequestType & { table: string }): Promise<TableStructure> => {
+  return (await api.get<{ data: TableStructure }>(endpoint.tableStructure(), { params: data, silent: true })).data.data;
+};
+
 export const updateQuery = async (data: UpdateQueryRequestType): Promise<UpdateQueryResponseType> => {
   const formattedData: {
     connectionId: number;
@@ -107,6 +113,23 @@ export const transactionActive = async (data: TransactionRequestType): Promise<b
   return (await api.get<{ data: { active: boolean } }>(endpoint.transaction(), { params: data })).data.data.active;
 };
 
-export async function explainQuery(data: RunRawQueryRequestType): Promise<RunQueryResponseType> {
-  return (await api.post<{ data: RunQueryResponseType }>('/query/explain', data, { silent: true })).data.data;
+/** Asks the database whether it would accept the statement; nothing runs. */
+export const checkQuery = async (
+  data: RunRawQueryRequestType,
+  signal: AbortSignal
+): Promise<Pick<RunQueryResponseType, 'error' | 'errorAt'>> => {
+  return (
+    await api.post<{ data: Pick<RunQueryResponseType, 'error' | 'errorAt'> }>(endpoint.checkQuery(), data, {
+      signal,
+      silent: true
+    })
+  ).data.data;
+};
+
+/** The plan of one statement. `analyze` also runs it. */
+export async function explainQuery(
+  data: RunRawQueryRequestType & { analyze?: boolean },
+  signal?: AbortSignal
+): Promise<QueryPlan> {
+  return (await api.post<{ data: QueryPlan }>('/query/explain', data, { silent: true, signal })).data.data;
 }
