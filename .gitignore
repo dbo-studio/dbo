@@ -16,6 +16,10 @@ graphify-out
 .codex
 .cache/linux-packages/
 *.snap
+/snap/
+/docs/distribution/dokploy/
+/docs/distribution/winget/
+/docs/distribution/listings.md
 /parts/
 /stage/
 /prime/

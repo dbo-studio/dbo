@@ -82,4 +82,4 @@ sh ./docs/scripts/desktop_build.sh
 sh ./docs/scripts/build_snap.sh
 ```
 
-`build_snap.sh` needs `snapcraft` and a host that can pack a `core24` Snap (`ubuntu-24.04` in CI).
+The Snap config is [`docs/distribution/snapcraft.yaml`](../distribution/snapcraft.yaml). `build_snap.sh` copies it to the project root while it builds, and needs `snapcraft` and a host that can pack a `core24` Snap (`ubuntu-24.04` in CI).
