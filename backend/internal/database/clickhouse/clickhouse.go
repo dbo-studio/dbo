@@ -131,6 +131,14 @@ FROM system.columns WHERE database = ? AND table = ? ORDER BY position`, namespa
 	}), nil
 }
 
+func (clickhouse) ColumnNames(_ context.Context, db *gorm.DB, namespace string) ([]generic.TableColumn, error) {
+	var rows []generic.TableColumn
+
+	err := db.Raw("SELECT table AS table_name, name AS column_name FROM system.columns WHERE database = ? ORDER BY table, position", namespace).Scan(&rows).Error
+
+	return rows, err
+}
+
 // ClickHouse has no foreign keys.
 func (clickhouse) ForeignKeys(context.Context, *gorm.DB, string, string) ([]generic.ForeignKey, error) {
 	return nil, nil

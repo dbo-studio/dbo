@@ -5,8 +5,8 @@ import locales from '@/locales';
 import { useSettingStore } from '@/store/settingStore/setting.store';
 import { Box, Divider, Typography, useMediaQuery } from '@mui/material';
 import { type JSX, useEffect } from 'react';
-import ThemeItem from './ThemeItem/ThemeItem';
-import { ThemeSelectorStyled } from './Theme.styled';
+import ThemeModeSwitch from '../../../ThemeModeSwitch/ThemeModeSwitch';
+import { SettingRow } from '../../SettingRow/SettingRow';
 
 export default function Theme(): JSX.Element {
   const theme = useSettingStore((state) => state.theme);
@@ -19,13 +19,6 @@ export default function Theme(): JSX.Element {
     }
   }, [theme.isDark, prefersDarkMode, updateTheme]);
 
-  const handleToggle = (isDark: boolean): void => {
-    updateTheme({
-      isDark,
-      editorTheme: isDark ? 'github-dark' : 'github-light'
-    });
-  };
-
   return (
     <Box>
       <Box
@@ -36,11 +29,8 @@ export default function Theme(): JSX.Element {
         <Typography variant='body1'>{locales.application_theme}</Typography>
       </Box>
       <Divider />
-      <ThemeSelectorStyled role='radiogroup' aria-label={locales.application_theme}>
-        <ThemeItem selected={theme.isDark !== false} onClick={(): void => handleToggle(true)} isDark={true} />
-        <ThemeItem selected={!theme.isDark} onClick={(): void => handleToggle(false)} isDark={false} />
-      </ThemeSelectorStyled>
-      <Box>
+      <SettingRow label={locales.dark_mode} control={<ThemeModeSwitch />} />
+      <Box sx={{ mt: 2 }}>
         <SelectInput
           value={theme.themeName}
           options={getThemeOptions()}

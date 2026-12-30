@@ -659,7 +659,7 @@ func (r *PostgresRepository) columnsLite(ctx context.Context, database *string, 
 	return names, nil
 }
 
-// columnsLiteBatch returns column names for all tables in a schema (or all user schemas) in one query.
+// columnsLiteBatch returns column names for all tables and views in a schema (or all user schemas) in one query.
 func (r *PostgresRepository) columnsLiteBatch(ctx context.Context, database *string, schema *string) (map[string][]string, error) {
 	conn, err := r.db(ctx, database)
 	if err != nil {
@@ -676,7 +676,7 @@ func (r *PostgresRepository) columnsLiteBatch(ctx context.Context, database *str
 		Select("c.relname AS table_name, a.attname AS column_name").
 		Joins("JOIN pg_class AS c ON c.oid = a.attrelid").
 		Joins("JOIN pg_namespace AS n ON n.oid = c.relnamespace").
-		Where("c.relkind = 'r'").
+		Where("c.relkind IN ('r', 'p', 'f', 'v', 'm')").
 		Where("a.attnum > 0").
 		Where("NOT a.attisdropped").
 		Where("n.nspname NOT IN ('pg_catalog', 'information_schema')").

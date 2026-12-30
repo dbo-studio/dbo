@@ -1,3 +1,4 @@
+import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
 import Search from '@/components/base/Search/Search';
 import { canCreateConnection } from '@/core/auth/permissions';
 import { useCurrentConnection } from '@/hooks/useCurrentConnection';
@@ -68,7 +69,10 @@ export default function ConnectionSwitcherMenu({
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       slotProps={{ paper: { sx: { backgroundImage: 'none' } } }}
     >
-      <SwitcherPanelStyled data-testid='connection-switcher-panel'>
+      <SwitcherPanelStyled
+        sx={{ width: Math.max(anchor?.clientWidth ?? 0, 280) }}
+        data-testid='connection-switcher-panel'
+      >
         {connections.length > 6 && (
           <SwitcherSearchStyled>
             <Search value={query} onChange={setQuery} placeholder={locales.connection_switcher_search} />
@@ -102,7 +106,7 @@ export default function ConnectionSwitcherMenu({
                 loading={isSwitching && switchingId === c.id}
                 overlay={meta.overlay}
                 locked={locked && c.id === current?.id}
-                onMenuClosed={close}
+                onMenuAction={close}
                 onPick={() => {
                   if (draggedRef.current) return;
                   close();
@@ -116,6 +120,8 @@ export default function ConnectionSwitcherMenu({
           <SwitcherFooterStyled>
             <Button
               fullWidth
+              startIcon={<CustomIcon type='plus' size='s' />}
+              sx={{ justifyContent: 'flex-start' }}
               onClick={() => {
                 close();
                 updateUI({ showAddConnection: true, duplicateConnectionId: undefined });

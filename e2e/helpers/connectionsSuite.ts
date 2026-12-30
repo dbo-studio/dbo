@@ -331,6 +331,20 @@ export function defineConnectionsTests(engine: DbEngine): void {
             await connectionPage.closeContextMenu();
           });
 
+          await test.step("Dismissing the menu keeps the switcher open", async () => {
+            await expect(connectionPage.switcherPanel).toBeVisible();
+          });
+
+          await test.step("The row's actions button opens the same menu", async () => {
+            await page
+              .getByTestId(`connection-actions-${connectionName}`)
+              .click();
+            await expect(
+              page.getByRole("menu").getByRole("menuitem", { name: "Edit" }),
+            ).toBeVisible();
+            await connectionPage.closeContextMenu();
+          });
+
           await test.step("Cleanup", async () => {
             await connectionPage.deleteConnection(connectionName);
           });

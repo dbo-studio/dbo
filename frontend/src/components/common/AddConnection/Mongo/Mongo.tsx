@@ -3,7 +3,7 @@ import FieldInput from '@/components/base/FieldInput/FieldInput';
 import { FormError } from '@/components/base/FormError/FormError';
 import ModalFooter from '@/components/base/Modal/ModalFooter/ModalFooter';
 import locales from '@/locales';
-import { Box, Button, Checkbox, FormControlLabel, Stack } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
 import type { JSX } from 'react';
 import * as v from 'valibot';
@@ -184,21 +184,36 @@ export default function Mongo({
         <ConnectionFormTabs
           general={
             <>
-              {text('name', locales.name)}
-              <form.Field name='env'>
-                {(field): JSX.Element => (
-                  <ConnectionEnvField value={field.state.value} onChange={(next): void => field.handleChange(next)} />
-                )}
-              </form.Field>
-              <ConnectionFormSection title={locales.connection_section_server}>
-                <form.Field name='mode'>
+              <ConnectionFormRowStyled>
+                {text('name', locales.name)}
+                <form.Field name='env'>
                   {(field): JSX.Element => (
-                    <ConnectionModeSwitch
-                      value={field.state.value}
-                      onChange={(next): void => field.handleChange(next)}
-                    />
+                    <ConnectionEnvField value={field.state.value} onChange={(next): void => field.handleChange(next)} />
                   )}
                 </form.Field>
+              </ConnectionFormRowStyled>
+              <form.Subscribe selector={(state) => state.values.env}>
+                {(env): JSX.Element | null =>
+                  env === 'prod' ? (
+                    <Typography variant='caption' color='textSubdued' sx={{ mb: 1 }}>
+                      {locales.connection_env_prod_hint}
+                    </Typography>
+                  ) : null
+                }
+              </form.Subscribe>
+              <ConnectionFormSection
+                title={locales.connection_section_server}
+                action={
+                  <form.Field name='mode'>
+                    {(field): JSX.Element => (
+                      <ConnectionModeSwitch
+                        value={field.state.value}
+                        onChange={(next): void => field.handleChange(next)}
+                      />
+                    )}
+                  </form.Field>
+                }
+              >
                 <form.Subscribe selector={(state) => state.values.mode}>
                   {(mode): JSX.Element =>
                     mode === 'uri' ? (

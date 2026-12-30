@@ -138,7 +138,7 @@ export default function QueryEditorActions({
           {
             key: 'report',
             label: locales.save_as_report,
-            icon: 'save' as const,
+            icon: 'chart' as const,
             testId: 'save-as-report',
             onClick: saveAsReport
           }
@@ -161,7 +161,7 @@ export default function QueryEditorActions({
       key: 'format',
       label: locales.beatify,
       tooltip: `${locales.beatify} (${shortcuts.formatSql.command.join('+')})`,
-      icon: 'wand_sparkles',
+      icon: 'format',
       onClick: handleFormatSql
     },
     { key: 'ai', label: locales.ai_explain, icon: 'sparkles', onClick: onAiExplain },

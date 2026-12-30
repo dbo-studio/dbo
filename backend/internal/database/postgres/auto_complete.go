@@ -21,6 +21,7 @@ func (r *PostgresRepository) AutoComplete(ctx context.Context, data *dto.AutoCom
 		views     []View
 		schemas   []Schema
 		tables    []Table
+		batched   map[string][]string
 	)
 
 	// The same databases the tree shows, so the editor and the AI chat can switch between them.
@@ -68,13 +69,26 @@ func (r *PostgresRepository) AutoComplete(ctx context.Context, data *dto.AutoCom
 		return err
 	})
 
+	// Alongside the tables, so a remote server costs one round trip less. A failure falls back to one query per table.
+	g.Go(func() error {
+		batched, _ = r.columnsLiteBatch(gctx, data.Database, data.Schema)
+
+		return nil
+	})
+
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
-	columns, err := r.autoCompleteColumns(ctx, data, tables)
+	columns, err := r.autoCompleteColumns(ctx, data, tables, batched)
 	if err != nil {
 		return nil, err
+	}
+
+	for _, view := range views {
+		if cols, ok := batched[view.Name]; ok {
+			columns[view.Name] = cols
+		}
 	}
 
 	return &dto.AutoCompleteResponse{
@@ -113,13 +127,12 @@ func keepDatabases(ctx context.Context, r *PostgresRepository, databases []Datab
 	return filtered, nil
 }
 
-func (r *PostgresRepository) autoCompleteColumns(ctx context.Context, data *dto.AutoCompleteRequest, tables []Table) (map[string][]string, error) {
+func (r *PostgresRepository) autoCompleteColumns(ctx context.Context, data *dto.AutoCompleteRequest, tables []Table, batched map[string][]string) (map[string][]string, error) {
 	if len(tables) == 0 {
 		return map[string][]string{}, nil
 	}
 
-	batched, err := r.columnsLiteBatch(ctx, data.Database, data.Schema)
-	if err == nil && len(batched) > 0 {
+	if len(batched) > 0 {
 		out := make(map[string][]string, len(tables))
 		for _, table := range tables {
 			if cols, ok := batched[table.Name]; ok {

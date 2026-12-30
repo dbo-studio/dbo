@@ -37,7 +37,7 @@ export default function ChatEmptyState({ onSelectPrompt }: ChatEmptyStateProps):
   return (
     <EmptyLayoutStyled data-testid='ai-chat-empty'>
       <EmptyHeading
-        icon={<CustomIcon type='wand_sparkles' size='m' />}
+        icon={<CustomIcon type='sparkles' size='m' />}
         title={locales.ai_welcome_title}
         subtitle={locales.ai_welcome_subtitle}
       />

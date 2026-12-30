@@ -3,7 +3,7 @@ import type { CreateConnectionRequestType, MysqlOptionsType, PostgresqlOptionsTy
 import FieldInput from '@/components/base/FieldInput/FieldInput';
 import { FormError } from '@/components/base/FormError/FormError';
 import locales from '@/locales';
-import { Box, Button, Checkbox, FormControlLabel, Stack } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from '@mui/material';
 import { useForm } from '@tanstack/react-form';
 import type { JSX } from 'react';
 import { toast } from 'sonner';
@@ -156,34 +156,49 @@ export default function UriSqlForm({
         <ConnectionFormTabs
           general={
             <>
-              <form.Field name='name'>
-                {(field): JSX.Element => (
-                  <Box>
-                    <FieldInput
-                      name='name'
-                      value={field.state.value}
-                      error={field.state.meta.errors.length > 0}
-                      fullWidth={true}
-                      label={locales.name}
-                      onChange={(e): void => field.handleChange(e.target.value)}
-                    />
-                    <FormError mb={1} errors={field.state.meta.errors} />
-                  </Box>
-                )}
-              </form.Field>
-              <form.Field name='env'>
-                {(field): JSX.Element => (
-                  <ConnectionEnvField value={field.state.value} onChange={(next): void => field.handleChange(next)} />
-                )}
-              </form.Field>
+              <ConnectionFormRowStyled>
+                <form.Field name='name'>
+                  {(field): JSX.Element => (
+                    <Box>
+                      <FieldInput
+                        name='name'
+                        value={field.state.value}
+                        error={field.state.meta.errors.length > 0}
+                        fullWidth={true}
+                        label={locales.name}
+                        onChange={(e): void => field.handleChange(e.target.value)}
+                      />
+                      <FormError mb={1} errors={field.state.meta.errors} />
+                    </Box>
+                  )}
+                </form.Field>
+                <form.Field name='env'>
+                  {(field): JSX.Element => (
+                    <ConnectionEnvField value={field.state.value} onChange={(next): void => field.handleChange(next)} />
+                  )}
+                </form.Field>
+              </ConnectionFormRowStyled>
+              <form.Subscribe selector={(state) => state.values.env}>
+                {(env): JSX.Element | null =>
+                  env === 'prod' ? (
+                    <Typography variant='caption' color='textSubdued' sx={{ mb: 1 }}>
+                      {locales.connection_env_prod_hint}
+                    </Typography>
+                  ) : null
+                }
+              </form.Subscribe>
               <form.Subscribe selector={(state) => state.values.useUri}>
                 {(useUri): JSX.Element => (
                   <>
-                    <ConnectionFormSection title={locales.connection_section_server}>
-                      <ConnectionModeSwitch
-                        value={useUri ? 'uri' : 'manual'}
-                        onChange={(mode): void => changeMode(mode === 'uri')}
-                      />
+                    <ConnectionFormSection
+                      title={locales.connection_section_server}
+                      action={
+                        <ConnectionModeSwitch
+                          value={useUri ? 'uri' : 'manual'}
+                          onChange={(mode): void => changeMode(mode === 'uri')}
+                        />
+                      }
+                    >
                       {useUri ? (
                         <>
                           <form.Field name='uri'>

@@ -18,7 +18,7 @@ export type ScreenStackProps = {
 export type TabBarItem = {
   id: MobileTab;
   label: string;
-  icon: 'database' | 'code' | 'wand_sparkles';
+  icon: 'database' | 'code' | 'sparkles';
 };
 
 export type ConnectionStatus = 'idle' | 'loading' | 'error' | 'connected';

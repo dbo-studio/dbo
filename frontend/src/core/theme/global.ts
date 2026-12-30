@@ -22,6 +22,11 @@ export const globalStyles = (theme: Theme): Interpolation<Theme> => {
         border: '1px solid ButtonText'
       }
     },
+    // revealTheme draws the change itself, so the browser's default cross-fade is off.
+    '::view-transition-old(root), ::view-transition-new(root)': {
+      animation: 'none',
+      mixBlendMode: 'normal'
+    },
     '#root': {
       height: '100%'
     },

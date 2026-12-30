@@ -27,7 +27,6 @@ export default function ConnectionEnvField({ value, onChange }: Props): JSX.Elem
         const next = String((o as { value: unknown }).value);
         onChange((next === 'none' ? '' : next) as ConnectionEnv | '');
       }}
-      helpertext={value === 'prod' ? locales.connection_env_prod_hint : locales.connection_env_hint}
     />
   );
 }

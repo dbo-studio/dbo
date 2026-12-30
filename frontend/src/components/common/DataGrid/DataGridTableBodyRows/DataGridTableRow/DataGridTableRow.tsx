@@ -32,7 +32,7 @@ const DataGridTableRow = memo(
     rangeStart = -1,
     rangeEnd = -1,
     rangeEdges = 0,
-    isEdited,
+    editedValues,
     isUnsaved,
     isRemoved,
     editable,
@@ -45,6 +45,7 @@ const DataGridTableRow = memo(
     const updateSelectedRows = useDataStore((state) => state.updateSelectedRows);
     const dataStoreApi = useDataStoreApi();
 
+    const isEdited = !!editedValues;
     const hasHighlight: boolean = isRemoved || isUnsaved || isEdited || isSelected;
     const isStriped: boolean = !hasHighlight && rowIndex % 2 !== 0;
 
@@ -128,12 +129,9 @@ const DataGridTableRow = memo(
               key={`cell-${rowIndex}-${columnId}`}
               data-r={rowIndex}
               data-c={columnIndex}
-              className={cellClassName(
-                columnIndex,
-                isSelected && selectedColumn === columnId,
-                rangeStart,
-                rangeEnd,
-                rangeEdges
+              className={clsx(
+                cellClassName(columnIndex, isSelected && selectedColumn === columnId, rangeStart, rangeEnd, rangeEdges),
+                editedValues && columnId in editedValues && 'edited-cell'
               )}
               onContextMenu={(e): void => {
                 if (standalone) return;
@@ -182,7 +180,7 @@ const DataGridTableRow = memo(
       prevProps.rangeStart === nextProps.rangeStart &&
       prevProps.rangeEnd === nextProps.rangeEnd &&
       prevProps.rangeEdges === nextProps.rangeEdges &&
-      prevProps.isEdited === nextProps.isEdited &&
+      prevProps.editedValues === nextProps.editedValues &&
       prevProps.isUnsaved === nextProps.isUnsaved &&
       prevProps.isRemoved === nextProps.isRemoved &&
       prevProps.editable === nextProps.editable &&

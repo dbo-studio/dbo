@@ -36,7 +36,7 @@ export default function Boards(): JSX.Element {
     : [
         {
           label: 'New collection',
-          icon: 'plus' as const,
+          icon: 'folder' as const,
           testId: 'new-collection',
           onClick: () => setTarget({ action: 'save', name: '', id: 0, parentId: 0 })
         }

@@ -28,7 +28,6 @@ export const SwitcherTextStyled = styled(Box)(({ theme }) => ({
 export const SwitcherPanelStyled = styled(Box)({
   display: 'flex',
   flexDirection: 'column',
-  width: 320,
   maxWidth: 'calc(100vw - 32px)',
   maxHeight: 420
 });

@@ -47,18 +47,23 @@ func (r *SQLiteRepository) AutoComplete(ctx context.Context, _ *dto.AutoComplete
 
 	columns := make(map[string][]string)
 
-	if len(tables) > 0 {
+	names := append(lo.Map(tables, func(x Table, _ int) string { return x.Name }), lo.Map(views, func(x ViewBasic, _ int) string { return x.Name })...)
+
+	if len(names) > 0 {
 		gColumns, gColumnsCtx := errgroup.WithContext(ctx)
 		gColumns.SetLimit(autocompleteConcurrency)
 
 		var columnMap sync.Map
 
-		for _, table := range tables {
-			tableName := table.Name
-
+		for i, tableName := range names {
 			gColumns.Go(func() error {
 				columnResult, err := r.columnsLite(gColumnsCtx, tableName)
 				if err != nil {
+					// A view over a dropped table has no columns; it must not hide the rest.
+					if i >= len(tables) {
+						return nil
+					}
+
 					return err
 				}
 

@@ -27,13 +27,7 @@ export function useRowStateLookup() {
     return set;
   }, [unsavedRows]);
 
-  const editedRowsSet = useMemo(() => {
-    const set = new Set<number>();
-    for (const row of editedRows) {
-      set.add(row.dboIndex);
-    }
-    return set;
-  }, [editedRows]);
+  const editedRowsMap = useMemo(() => new Map(editedRows.map((row) => [row.dboIndex, row.new])), [editedRows]);
 
   const selectedRowsMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -47,7 +41,8 @@ export function useRowStateLookup() {
     () => (dboIndex: number, rowIndex: number) => ({
       isRemoved: removedRowsSet.has(dboIndex),
       isUnsaved: unsavedRowsSet.has(dboIndex),
-      isEdited: editedRowsSet.has(dboIndex),
+      isEdited: editedRowsMap.has(dboIndex),
+      editedValues: editedRowsMap.get(dboIndex),
       isSelected: selectedRowsMap.has(rowIndex),
       selectedColumn: selectedRowsMap.get(rowIndex) ?? '',
       // Only rows inside the range get range props, so a drag re-renders just those rows.
@@ -55,14 +50,14 @@ export function useRowStateLookup() {
       rangeEnd: range && rowIndex >= range.r1 && rowIndex <= range.r2 ? range.c2 : -1,
       rangeEdges: range ? (rowIndex === range.r1 ? 1 : 0) | (rowIndex === range.r2 ? 2 : 0) : 0
     }),
-    [removedRowsSet, unsavedRowsSet, editedRowsSet, selectedRowsMap, range]
+    [removedRowsSet, unsavedRowsSet, editedRowsMap, selectedRowsMap, range]
   );
 
   return {
     getRowState,
     removedRowsSet,
     unsavedRowsSet,
-    editedRowsSet,
+    editedRowsMap,
     selectedRowsMap
   };
 }

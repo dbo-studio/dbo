@@ -58,7 +58,7 @@ export default function ModelPicker({
         options={selectOptions}
         menuPlacement='auto'
         menuPortalTarget={document.body}
-        styles={SelectInputStyles(theme, !!error)}
+        styles={SelectInputStyles<false>(theme, !!error)}
         formatCreateLabel={(input) => locales.ai_model_use_custom.replace('{{model}}', input)}
         formatOptionLabel={(option, { context }) => {
           if (context !== 'menu' || option.__isNew__) return option.label;

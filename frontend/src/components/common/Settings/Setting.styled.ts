@@ -26,7 +26,7 @@ export const SettingsRailSearchStyled = styled(Box)(({ theme }) => ({
 export const SettingsSearchInputStyled = styled(InputBase)(({ theme }) => ({
   width: '100%',
   fontSize: variables.fontSize.md,
-  padding: `${theme.spacing(0.75)} ${theme.spacing(1)}`,
+  padding: theme.spacing(0, 1),
   borderRadius: variables.radius.small,
   border: `1px solid ${theme.palette.divider}`,
   background: theme.palette.background.default,

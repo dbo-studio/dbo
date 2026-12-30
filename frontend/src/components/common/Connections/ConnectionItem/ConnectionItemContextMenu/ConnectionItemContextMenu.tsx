@@ -6,9 +6,16 @@ import { useConnectionMenu } from './useConnectionMenu';
 export default function ConnectionItemContextMenu({
   connection,
   contextMenu,
-  onClose
+  onClose,
+  onAction
 }: ConnectionContextMenuProps): JSX.Element {
-  const menu = useConnectionMenu(connection);
+  const menu = useConnectionMenu(connection).map((item) => ({
+    ...item,
+    action: (): void => {
+      onAction?.();
+      item.action?.();
+    }
+  }));
 
   return <ContextMenu menu={menu} contextMenu={contextMenu} onClose={onClose} />;
 }

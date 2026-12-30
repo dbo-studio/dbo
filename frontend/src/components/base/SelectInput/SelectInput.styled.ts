@@ -3,10 +3,10 @@ import { alpha, type Theme } from '@mui/material/styles';
 import type { CSSObjectWithLabel, GroupBase, StylesConfig } from 'react-select';
 import type { SelectInputOption } from './types';
 
-export const SelectInputStyles = (
+export const SelectInputStyles = <IsMulti extends boolean = boolean>(
   theme: Theme,
   error: undefined | boolean
-): StylesConfig<SelectInputOption, boolean, GroupBase<SelectInputOption>> => ({
+): StylesConfig<SelectInputOption, IsMulti, GroupBase<SelectInputOption>> => ({
   control: (_, { isFocused }): CSSObjectWithLabel => ({
     color: theme.palette.text.text,
     display: 'flex',

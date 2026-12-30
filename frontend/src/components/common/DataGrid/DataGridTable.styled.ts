@@ -65,7 +65,7 @@ export const TableCell = styled('td')(({ theme }) => ({
     color: `${theme.palette.text.success} !important`
   },
 
-  '.edit-highlight &': {
+  '&.edited-cell': {
     backgroundColor: `${theme.palette.background.warning} !important`,
     color: `${theme.palette.text.warning} !important`
   }

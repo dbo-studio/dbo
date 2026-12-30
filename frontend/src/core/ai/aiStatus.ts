@@ -24,7 +24,7 @@ function providerGap(provider: AiProviderType): AiStatusReason {
     return 'missing_model';
   }
 
-  if (providerRequiresApiKey(provider.type) && !hasApiKey(provider)) {
+  if (providerRequiresApiKey(provider.type, provider.url) && !hasApiKey(provider)) {
     return 'missing_key';
   }
 

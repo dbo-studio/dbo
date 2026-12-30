@@ -20,6 +20,7 @@ func (r *MySQLRepository) AutoComplete(ctx context.Context, data *dto.AutoComple
 		databases []Database
 		views     []View
 		tables    []Table
+		batched   map[string][]string
 	)
 
 	g.Go(func() error {
@@ -82,6 +83,15 @@ func (r *MySQLRepository) AutoComplete(ctx context.Context, data *dto.AutoComple
 		return err
 	})
 
+	// Alongside the tables, so a remote server costs one round trip less. A failure falls back to one query per table.
+	if data.Database != nil {
+		g.Go(func() error {
+			batched, _ = r.columnsLiteBatch(gctx, data.Database)
+
+			return nil
+		})
+	}
+
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
@@ -89,8 +99,7 @@ func (r *MySQLRepository) AutoComplete(ctx context.Context, data *dto.AutoComple
 	columns := make(map[string][]string)
 
 	if data.Database != nil && len(tables) > 0 {
-		batched, err := r.columnsLiteBatch(ctx, data.Database)
-		if err == nil && len(batched) > 0 {
+		if len(batched) > 0 {
 			for _, table := range tables {
 				if cols, ok := batched[table.Name]; ok {
 					columns[table.Name] = cols
@@ -136,6 +145,12 @@ func (r *MySQLRepository) AutoComplete(ctx context.Context, data *dto.AutoComple
 
 				return true
 			})
+		}
+	}
+
+	for _, view := range views {
+		if cols, ok := batched[view.Name]; ok {
+			columns[view.Name] = cols
 		}
 	}
 

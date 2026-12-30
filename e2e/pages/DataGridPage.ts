@@ -129,6 +129,19 @@ export class DataGridPage extends BasePage {
     await this.wait(300);
   }
 
+  /** A toast must leave the status bar buttons visible and clickable. */
+  async expectToastAboveStatusBar(): Promise<void> {
+    const toast = this.page.locator('[data-sonner-toast][data-front="true"]');
+    await expect(toast).toBeVisible();
+    // Polls because the toast slides in from below.
+    await expect
+      .poll(async () => {
+        const [toastBox, buttonBox] = await Promise.all([toast.boundingBox(), this.refreshButton.boundingBox()]);
+        return toastBox && buttonBox ? buttonBox.y - (toastBox.y + toastBox.height) : -1;
+      }, { timeout: 3000 })
+      .toBeGreaterThanOrEqual(0);
+  }
+
   async refreshQuery(): Promise<void> {
     await expect(this.refreshButton).toBeVisible({ timeout: 10000 });
     await waitForResponseDuring(

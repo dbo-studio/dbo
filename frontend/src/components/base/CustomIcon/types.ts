@@ -59,7 +59,7 @@ export const IconTypes = {
   copy: 'Copy',
   ellipsisVertical: 'EllipsisVertical',
   save: 'Save',
-  wand_sparkles: 'WandSparkles',
+  format: 'AlignLeft',
   pickaxe: 'Pickaxe',
   light: 'Sun',
   dark: 'Moon',

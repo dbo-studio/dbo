@@ -2,7 +2,7 @@ import { variables } from '@/core/theme/variables';
 import { Box, ButtonBase, styled, Typography } from '@mui/material';
 
 export const CatalogRootStyled = styled(Box)(({ theme }) => ({
-  width: 240,
+  width: 220,
   flexShrink: 0,
   minHeight: 0,
   display: 'flex',
@@ -42,11 +42,10 @@ export const CatalogItemStyled = styled(ButtonBase, { shouldForwardProp: (p) => 
   justifyContent: 'flex-start',
   gap: theme.spacing(1),
   padding: theme.spacing(0.5, 1),
-  minHeight: 32,
+  minHeight: 28,
   borderRadius: variables.radius.small,
   textAlign: 'left',
   background: selected ? theme.palette.action.selected : 'transparent',
-  boxShadow: selected ? `inset 2px 0 0 ${theme.palette.primary.main}` : 'none',
   '&:hover': { background: selected ? theme.palette.action.selected : theme.palette.action.hover },
   '&.Mui-focusVisible': { outline: `1px solid ${theme.palette.primary.main}`, outlineOffset: -1 }
 }));

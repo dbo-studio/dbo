@@ -245,6 +245,7 @@ export function defineQueryStatusBarTests(engine: DbEngine): void {
             await dataGrid.selectRowByCellText("Bob");
             await dataGrid.removeRow();
             await dataGrid.saveChanges();
+            await dataGrid.expectToastAboveStatusBar();
 
             await sqlEditor.typeAndRun(
               `SELECT * FROM ${tableName} ORDER BY id;`,
@@ -257,8 +258,6 @@ export function defineQueryStatusBarTests(engine: DbEngine): void {
           await test.step("Refresh discards dirty edit and re-runs query", async () => {
             await dataGrid.editCell("Alice", "Alice Temp");
             await dataGrid.expectCellVisible("Alice Temp");
-            // A "Changes saved" toast can still cover the status bar buttons after the earlier saves.
-            await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 20000 });
             await dataGrid.refreshQuery();
             await dataGrid.waitForData("Alice");
             await dataGrid.expectCellHidden("Alice Temp");

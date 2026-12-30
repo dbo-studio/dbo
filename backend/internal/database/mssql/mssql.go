@@ -120,6 +120,14 @@ ORDER BY c.ORDINAL_POSITION`, namespace, table).Scan(&rows).Error
 	}), nil
 }
 
+func (mssql) ColumnNames(_ context.Context, db *gorm.DB, namespace string) ([]generic.TableColumn, error) {
+	var rows []generic.TableColumn
+
+	err := db.Raw(`SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION`, namespace).Scan(&rows).Error
+
+	return rows, err
+}
+
 func (mssql) ForeignKeys(_ context.Context, db *gorm.DB, namespace, table string) ([]generic.ForeignKey, error) {
 	type row struct {
 		Name      string

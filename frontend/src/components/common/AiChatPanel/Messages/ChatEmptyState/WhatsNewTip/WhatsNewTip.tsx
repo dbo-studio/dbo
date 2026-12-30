@@ -14,7 +14,7 @@ export default function WhatsNewTip(): JSX.Element | null {
     <WhatsNewAlertStyled
       severity='info'
       variant='outlined'
-      icon={<CustomIcon type='wand_sparkles' size='xs' />}
+      icon={<CustomIcon type='sparkles' size='xs' />}
       onClose={() => updateEditor({ aiWhatsNewSeen: true })}
       data-testid='ai-whats-new'
     >

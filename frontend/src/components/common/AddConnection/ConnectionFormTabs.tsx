@@ -1,5 +1,4 @@
 import CustomIcon from '@/components/base/CustomIcon/CustomIcon';
-import { variables } from '@/core/theme/variables';
 import locales from '@/locales';
 import { Box, ButtonBase, Collapse, Typography } from '@mui/material';
 import type { JSX, ReactNode } from 'react';
@@ -11,21 +10,21 @@ function Section({ id, label, children }: { id: 'ssl' | 'ssh'; label: string; ch
   const [open, setOpen] = useState(false);
 
   return (
-    <Box sx={(theme) => ({ border: `1px solid ${theme.palette.divider}`, borderRadius: variables.radius.medium })}>
+    <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
       <ButtonBase
         data-testid={`connection-tab-${id}`}
         aria-expanded={open}
         onClick={(): void => setOpen((value) => !value)}
-        sx={{ width: '100%', justifyContent: 'flex-start', gap: 1, px: 1.5, py: 1, textAlign: 'left' }}
+        sx={{ width: '100%', justifyContent: 'flex-start', gap: 0.5, py: 1, textAlign: 'left' }}
       >
         <CustomIcon type={open ? 'chevronDown' : 'chevronRight'} size='xs' />
-        <Typography variant='body2' color='textTitle' sx={{ fontWeight: 500 }}>
+        <Typography variant='body2' color='textTitle' sx={{ fontWeight: 600 }}>
           {label}
         </Typography>
       </ButtonBase>
       {/* Stays mounted when closed so the fields keep their values and tests can still reach them. */}
       <Collapse in={open}>
-        <Box sx={{ px: 1.5, pb: 1.5, display: 'flex', flexDirection: 'column' }}>{children}</Box>
+        <Box sx={{ pb: 1.5, display: 'flex', flexDirection: 'column' }}>{children}</Box>
       </Collapse>
     </Box>
   );
@@ -34,8 +33,8 @@ function Section({ id, label, children }: { id: 'ssl' | 'ssh'; label: string; ch
 /** The general fields up front; SSL and the SSH tunnel fold away until the user needs them. */
 export default function ConnectionFormTabs({ general, ssl, ssh }: ConnectionFormTabsProps): JSX.Element {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minHeight: 0 }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>{general}</Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', pb: 1.5 }}>{general}</Box>
       <Section id='ssl' label={locales.connection_section_ssl}>
         {ssl}
       </Section>

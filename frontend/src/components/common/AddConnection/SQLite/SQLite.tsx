@@ -13,7 +13,11 @@ import * as v from 'valibot';
 import { tools } from '@/core/utils';
 import ConnectionEnvField from '../ConnectionEnvField';
 import type { ConnectionSettingsProps } from '../types';
-import { ConnectionFormBodyStyled, ConnectionFormContainerStyled } from '../AddConnection.styled';
+import {
+  ConnectionFormBodyStyled,
+  ConnectionFormContainerStyled,
+  ConnectionFormRowStyled
+} from '../AddConnection.styled';
 import ConnectionFormSection from '../ConnectionFormSection';
 const formSchema = v.object({
   isPing: v.boolean(),
@@ -92,27 +96,38 @@ export default function SQLite({
       }}
     >
       <ConnectionFormBodyStyled>
-        <form.Field name='name'>
-          {(field): JSX.Element => (
-            <Box>
-              <FieldInput
-                name='name'
-                value={field.state.value}
-                error={field.state.meta.errors.length > 0}
-                fullWidth={true}
-                label={locales.name}
-                onChange={(e): void => field.handleChange(e.target.value)}
-              />
-              <FormError mb={1} errors={field.state.meta.errors} />
-            </Box>
-          )}
-        </form.Field>
+        <ConnectionFormRowStyled>
+          <form.Field name='name'>
+            {(field): JSX.Element => (
+              <Box>
+                <FieldInput
+                  name='name'
+                  value={field.state.value}
+                  error={field.state.meta.errors.length > 0}
+                  fullWidth={true}
+                  label={locales.name}
+                  onChange={(e): void => field.handleChange(e.target.value)}
+                />
+                <FormError mb={1} errors={field.state.meta.errors} />
+              </Box>
+            )}
+          </form.Field>
 
-        <form.Field name='env'>
-          {(field): JSX.Element => (
-            <ConnectionEnvField value={field.state.value} onChange={(next): void => field.handleChange(next)} />
-          )}
-        </form.Field>
+          <form.Field name='env'>
+            {(field): JSX.Element => (
+              <ConnectionEnvField value={field.state.value} onChange={(next): void => field.handleChange(next)} />
+            )}
+          </form.Field>
+        </ConnectionFormRowStyled>
+        <form.Subscribe selector={(state) => state.values.env}>
+          {(env): JSX.Element | null =>
+            env === 'prod' ? (
+              <Typography variant='caption' color='textSubdued' sx={{ mb: 1 }}>
+                {locales.connection_env_prod_hint}
+              </Typography>
+            ) : null
+          }
+        </form.Subscribe>
 
         <ConnectionFormSection title={locales.connection_section_database_file}>
           <form.Field name='path'>

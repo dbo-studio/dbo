@@ -10,7 +10,7 @@ import { TabBarButtonStyled, TabBarStyled } from './TabBar.styled';
 const items: TabBarItem[] = [
   { id: 'explore', label: locales.mobile_tab_explore, icon: 'database' },
   { id: 'query', label: locales.mobile_tab_query, icon: 'code' },
-  { id: 'ai', label: locales.mobile_tab_ai, icon: 'wand_sparkles' }
+  { id: 'ai', label: locales.mobile_tab_ai, icon: 'sparkles' }
 ];
 
 export default function TabBar(): JSX.Element {

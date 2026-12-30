@@ -3,7 +3,7 @@ import { useCurrentConnection } from '@/hooks/useCurrentConnection';
 import locales from '@/locales';
 import { Typography } from '@mui/material';
 import { type JSX, useState } from 'react';
-import { engineIconOf } from './ConnectionRow';
+import { engineIconOf, engineNameOf } from './ConnectionRow';
 import ConnectionSwitcherMenu from './ConnectionSwitcherMenu';
 import { SwitcherTextStyled, SwitcherTriggerStyled } from './ConnectionSwitcher.styled';
 
@@ -30,7 +30,7 @@ export default function ConnectionSwitcher(): JSX.Element {
                 {current.name}
               </Typography>
               <Typography variant='caption' color='textSecondary' noWrap>
-                {current.type}
+                {engineNameOf(current)}
               </Typography>
             </>
           ) : (

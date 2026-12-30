@@ -31,8 +31,7 @@ export class SettingsPage extends BasePage {
   readonly backupMenuItem: Locator;
   readonly administrationMenuItem: Locator;
 
-  readonly lightTheme: Locator;
-  readonly darkTheme: Locator;
+  readonly themeSwitch: Locator;
 
   readonly leftSidebarButton: Locator;
   readonly rightSidebarButton: Locator;
@@ -62,8 +61,7 @@ export class SettingsPage extends BasePage {
       name: "Administration",
     });
 
-    this.lightTheme = page.getByRole("img", { name: "light" });
-    this.darkTheme = page.getByRole("img", { name: "dark" });
+    this.themeSwitch = page.getByRole("switch", { name: "Dark mode" });
 
     this.leftSidebarButton = page.getByRole("button", { name: "sideLeft" });
     this.rightSidebarButton = page.getByRole("button", { name: "sideRight" });
@@ -273,14 +271,21 @@ export class SettingsPage extends BasePage {
     });
   }
 
+  // The reveal starts a frame after the click, so setChecked() would read the old state.
+  private async setDarkMode(dark: boolean): Promise<void> {
+    await expect(this.themeSwitch).toBeVisible();
+    if ((await this.themeSwitch.isChecked()) !== dark) {
+      await this.themeSwitch.click();
+    }
+    await expect(this.themeSwitch).toBeChecked({ checked: dark });
+  }
+
   async selectLightTheme(): Promise<void> {
-    await this.lightTheme.click();
-    await expect(this.lightTheme).toBeVisible();
+    await this.setDarkMode(false);
   }
 
   async selectDarkTheme(): Promise<void> {
-    await this.darkTheme.click();
-    await expect(this.darkTheme).toBeVisible();
+    await this.setDarkMode(true);
   }
 
   async toggleLeftSidebar(): Promise<void> {

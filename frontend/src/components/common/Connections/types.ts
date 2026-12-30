@@ -16,6 +16,8 @@ export type ConnectionContextMenuProps = {
   connection: ConnectionType;
   contextMenu: ContextMenuType;
   onClose: () => void;
+  /** Runs before the chosen action; not when the menu is only dismissed. */
+  onAction?: () => void;
 };
 
 export type ConnectionsProps = {

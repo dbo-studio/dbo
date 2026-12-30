@@ -55,7 +55,7 @@ export default function DataGridTableBodyRows({
             rangeStart={rowState.rangeStart}
             rangeEnd={rowState.rangeEnd}
             rangeEdges={rowState.rangeEdges}
-            isEdited={rowState.isEdited}
+            editedValues={rowState.editedValues}
             isUnsaved={rowState.isUnsaved}
             isRemoved={rowState.isRemoved}
             searchTerm={searchTerm}

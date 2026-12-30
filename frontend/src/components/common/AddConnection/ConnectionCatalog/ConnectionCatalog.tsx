@@ -61,7 +61,7 @@ export default function ConnectionCatalog({ connections, selected, onSelect }: P
         )}
         {groups.map((group) => (
           <div key={group.id}>
-            <CatalogGroupLabelStyled variant='overline'>{group.label}</CatalogGroupLabelStyled>
+            <CatalogGroupLabelStyled variant='caption'>{group.label}</CatalogGroupLabelStyled>
             {group.items.map((c) => (
               <CatalogItemStyled
                 key={c.type}

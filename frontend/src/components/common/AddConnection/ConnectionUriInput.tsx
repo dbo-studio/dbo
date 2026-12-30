@@ -38,7 +38,7 @@ export default function ConnectionUriInput({
         />
         <FormError mb={1} errors={errors} />
       </Box>
-      <Button data-testid='copy-connection-uri' onClick={onCopy}>
+      <Button data-testid='copy-connection-uri' sx={{ alignSelf: 'flex-start', ml: -1 }} onClick={onCopy}>
         {locales.copy_uri}
       </Button>
     </>

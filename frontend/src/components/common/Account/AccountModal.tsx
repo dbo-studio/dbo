@@ -1,9 +1,8 @@
 import Modal from '@/components/base/Modal/Modal';
 import { FormError } from '@/components/base/FormError/FormError';
 import locales from '@/locales';
-import { Box, Button } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import type { JSX } from 'react';
-import AccountIntro from './AccountStep/AccountIntro';
 import { ConnectWaitBody } from './AccountStep/ConnectWait';
 import { useAccountConnect } from './AccountStep/useAccountConnect';
 import { useConnectWait } from './AccountStep/useConnectWait';
@@ -58,8 +57,10 @@ export default function AccountModal({ open, onClose }: AccountModalProps): JSX.
             showTitle={false}
           />
         ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }} data-testid='account-step'>
-            <AccountIntro />
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid='account-step'>
+            <Typography variant='body2' color='text.secondary'>
+              {locales.account_connect_intro}
+            </Typography>
             {connectError ? <FormError mb={0} errors={[connectError]} /> : null}
           </Box>
         )}

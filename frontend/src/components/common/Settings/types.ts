@@ -21,16 +21,6 @@ export type MenuPanelTabType = {
   content: JSX.Element;
 };
 
-export type ThemeItemStyledProps = {
-  selected?: boolean;
-};
-
-export type ThemeItemProps = {
-  isDark: boolean;
-  selected: boolean;
-  onClick: () => void;
-};
-
 export type AiSettingsTab = 'providers' | 'mcp';
 
 export type AiPanelProps = {

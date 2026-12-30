@@ -240,16 +240,6 @@ export function useConnectionMenu(connection: ConnectionType | undefined): MenuT
       action: () => void handleCloseConnection(connection),
       closeBeforeAction: true
     },
-    ...(canDelete
-      ? [
-          {
-            name: locales.delete,
-            icon: 'delete' as const,
-            action: () => void handleOpenConfirm(connection),
-            closeBeforeAction: true
-          }
-        ]
-      : []),
     ...(canLeave
       ? [
           {
@@ -265,7 +255,18 @@ export function useConnectionMenu(connection: ConnectionType | undefined): MenuT
       icon: 'refresh',
       action: () => void handleRefresh(),
       closeBeforeAction: true
-    }
+    },
+    ...(canDelete
+      ? [
+          {
+            name: locales.delete,
+            icon: 'delete' as const,
+            destructive: true,
+            action: () => void handleOpenConfirm(connection),
+            closeBeforeAction: true
+          }
+        ]
+      : [])
   ];
 
   return menu;

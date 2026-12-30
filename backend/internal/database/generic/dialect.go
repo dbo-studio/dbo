@@ -21,6 +21,12 @@ type ColumnInfo struct {
 	Generated bool
 }
 
+// TableColumn names one column of a table or view.
+type TableColumn struct {
+	TableName  string
+	ColumnName string
+}
+
 // ColSpec is a column as the Object Form submits it, already validated.
 type ColSpec struct {
 	Name     string
@@ -57,6 +63,8 @@ type Dialect interface {
 	Tables(ctx context.Context, db *gorm.DB, namespace string) ([]string, error)
 	Views(ctx context.Context, db *gorm.DB, namespace string) ([]string, error)
 	Columns(ctx context.Context, db *gorm.DB, namespace, table string) ([]ColumnInfo, error)
+	// ColumnNames returns the column names of every table and view in the namespace, in one query.
+	ColumnNames(ctx context.Context, db *gorm.DB, namespace string) ([]TableColumn, error)
 	ForeignKeys(ctx context.Context, db *gorm.DB, namespace, table string) ([]ForeignKey, error)
 	Indexes(ctx context.Context, db *gorm.DB, namespace, table string) ([]contract.StructureIndex, error)
 	// CastText wraps a quoted column so LIKE filters work on any column type.

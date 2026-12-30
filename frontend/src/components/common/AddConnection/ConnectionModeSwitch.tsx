@@ -1,5 +1,6 @@
 import locales from '@/locales';
 import { ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { variables } from '@/core/theme/variables';
 import type { JSX } from 'react';
 
 export type ConnectionMode = 'manual' | 'uri';
@@ -14,8 +15,7 @@ export default function ConnectionModeSwitch({ value, onChange }: Props): JSX.El
   return (
     <ToggleButtonGroup
       exclusive={true}
-      fullWidth={true}
-      size='small'
+      sx={{ '& .MuiToggleButton-root': { height: variables.control, px: 1, py: 0 } }}
       value={value}
       data-testid='connection-mode'
       onChange={(_, next: ConnectionMode | null): void => {

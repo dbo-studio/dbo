@@ -2,6 +2,7 @@
 // When you add an IconTypes value that is a lucide icon, add it here too (a missing one falls back to /icons/<name>.svg).
 import type { LucideIcon } from 'lucide-react';
 import {
+  AlignLeft,
   ArrowDown,
   ArrowDownWideNarrow,
   ArrowLeft,
@@ -82,13 +83,13 @@ import {
   Undo2,
   Upload,
   User,
-  WandSparkles,
   Webhook,
   Wrench,
   X
 } from 'lucide-react';
 
 export const lucideIcons: Record<string, LucideIcon> = {
+  AlignLeft,
   ArrowDown,
   ArrowDownWideNarrow,
   ArrowLeft,
@@ -169,7 +170,6 @@ export const lucideIcons: Record<string, LucideIcon> = {
   Undo2,
   Upload,
   User,
-  WandSparkles,
   Webhook,
   Wrench,
   X

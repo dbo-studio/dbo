@@ -20,13 +20,16 @@ export async function storeQueryResult(tabId: string, kind: 'run' | 'raw', res: 
           gridEditable: !!res.editable,
           updatableNodeId: res.nodeId,
           editableReason: res.editableReason,
-          drivingTable: res.drivingTable
+          drivingTable: res.drivingTable,
+          queryError: res.error
         }
-      : { gridEditable: !!tab?.editable, updatableNodeId: tab?.nodeId, totalRows: res.total };
+      : { gridEditable: !!tab?.editable, updatableNodeId: tab?.nodeId, totalRows: res.total, queryError: res.error };
 
+  // A failed table run keeps the columns the tab already has; see runQuery in dataQuery.slice.
+  const columns = !res.error ? res.columns : kind === 'run' ? await indexedDBService.getColumns(tabId) : [];
   await Promise.all([
-    indexedDBService.saveRows(tabId, res.data),
-    indexedDBService.saveColumns(tabId, res.columns, gridMeta)
+    indexedDBService.saveRows(tabId, res.error ? [] : res.data),
+    indexedDBService.saveColumns(tabId, columns, gridMeta)
   ]);
   if (res.query) useTabStore.getState().updateQuery(res.query, tabId);
 }

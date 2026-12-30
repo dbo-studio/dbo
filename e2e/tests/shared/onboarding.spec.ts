@@ -131,7 +131,8 @@ test("the theme step switches the look right away", async ({ page }) => {
     (el) => getComputedStyle(el).backgroundColor,
   );
 
-  await page.getByTestId("onboarding-mode-dark").click();
+  await page.getByTestId("theme-mode-switch").click();
+  await expect(page.getByTestId("theme-mode-switch")).toBeChecked();
   await expect
     .poll(() => root.evaluate((el) => getComputedStyle(el).backgroundColor))
     .not.toBe(before);

@@ -2,16 +2,11 @@ package databaseGeneric
 
 import (
 	"context"
-	"sync"
 
 	"github.com/dbo-studio/dbo/internal/app/dto"
 	databaseConnection "github.com/dbo-studio/dbo/internal/database/connection"
 	databaseCore "github.com/dbo-studio/dbo/internal/database/core"
-	"github.com/samber/lo"
-	"golang.org/x/sync/errgroup"
 )
-
-const autocompleteConcurrency = 6
 
 func (r *Repository) AutoComplete(ctx context.Context, req *dto.AutoCompleteRequest) (*dto.AutoCompleteResponse, error) {
 	tables, err := r.ListTableNames(ctx, req.Database, req.Schema)
@@ -41,31 +36,14 @@ func (r *Repository) AutoComplete(ctx context.Context, req *dto.AutoCompleteRequ
 		}
 	}
 
-	var (
-		mu      sync.Mutex
-		columns = make(map[string][]string, len(tables))
-	)
-
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(autocompleteConcurrency)
-
-	for _, table := range tables {
-		g.Go(func() error {
-			cols, err := r.d.Columns(gctx, r.base.DB().WithContext(gctx), ns, table)
-			if err != nil {
-				return err
-			}
-
-			mu.Lock()
-			columns[table] = lo.Map(cols, func(c ColumnInfo, _ int) string { return c.Name })
-			mu.Unlock()
-
-			return nil
-		})
+	names, err := r.d.ColumnNames(ctx, r.base.DB().WithContext(ctx), ns)
+	if err != nil {
+		return nil, err
 	}
 
-	if err := g.Wait(); err != nil {
-		return nil, err
+	columns := make(map[string][]string, len(tables)+len(views))
+	for _, c := range names {
+		columns[c.TableName] = append(columns[c.TableName], c.ColumnName)
 	}
 
 	// A namespace is a schema (SQL Server) or a database (ClickHouse); the editor shows the matching picker.

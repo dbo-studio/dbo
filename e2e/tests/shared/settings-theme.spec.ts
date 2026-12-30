@@ -51,8 +51,7 @@ test.describe("Settings & Theme", () => {
 
         await settingsPage.open();
         await settingsPage.navigateTo("Appearance");
-        await settingsPage.expectPanelVisible("Light");
-        await settingsPage.expectPanelVisible("Dark");
+        await expect(settingsPage.themeSwitch).not.toBeChecked();
       });
 
       await test.step("Switch to Dark theme", async () => {
@@ -66,7 +65,7 @@ test.describe("Settings & Theme", () => {
 
         await settingsPage.open();
         await settingsPage.navigateTo("Appearance");
-        await settingsPage.expectPanelVisible("Dark");
+        await expect(settingsPage.themeSwitch).toBeChecked();
         await settingsPage.close();
       });
 

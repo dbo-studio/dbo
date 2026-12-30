@@ -154,7 +154,6 @@ export default function AddConnection(): JSX.Element {
     <ConnectionShell
       open={showAddConnection}
       title={locales.new_connection}
-      subtitle={sourceConnection ? undefined : locales.new_connection_hint}
       engine={connectionType ? { name: connectionType.name, logo: connectionType.logo } : undefined}
       onClose={handleClose}
       rail={

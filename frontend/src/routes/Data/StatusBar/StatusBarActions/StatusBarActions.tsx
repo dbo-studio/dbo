@@ -5,9 +5,12 @@ import { shortcuts } from '@/core/utils';
 import { useShortcut } from '@/hooks';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import locales from '@/locales';
+import { useDataStore } from '@/store/dataStore/data.store';
 import { IconButton, Tooltip } from '@mui/material';
 import type { JSX } from 'react';
 import { StatusBarActionsStackStyled } from './StatusBarActions.styled';
+
+const IDLE_SX = { opacity: 0.4 };
 
 const chordLabel = (label: string, command: string[]): string => `${label} (${command.join('+')})`;
 
@@ -17,6 +20,8 @@ export default function StatusBarActions(): JSX.Element {
     useDataGridRowActions();
 
   const { save: handleSave, saving: updateQueryPending } = useSaveGridChanges();
+
+  const hasChanges = useDataStore((s) => s.editedRows.length + s.removedRows.length + s.unSavedRows.length > 0);
 
   const editDisabled = updateQueryPending || isDataFetching;
 
@@ -65,10 +70,14 @@ export default function StatusBarActions(): JSX.Element {
               <IconButton
                 aria-label={locales.save}
                 data-testid='grid-save'
+                // Not `disabled`: the click that also commits an open cell editor must still reach the button.
+                aria-disabled={!hasChanges}
+                color={hasChanges ? 'primary' : 'default'}
+                sx={hasChanges ? undefined : IDLE_SX}
                 disabled={editDisabled}
                 onClick={() => void handleSave()}
               >
-                <CustomIcon type='check' size='s' />
+                <CustomIcon type='check' size='s' color={hasChanges ? 'currentColor' : undefined} />
               </IconButton>
             </span>
           </Tooltip>
@@ -77,6 +86,8 @@ export default function StatusBarActions(): JSX.Element {
             <span>
               <IconButton
                 aria-label={locales.discard_changes}
+                aria-disabled={!hasChanges}
+                sx={hasChanges ? undefined : IDLE_SX}
                 disabled={editDisabled}
                 onClick={() => void discardChanges()}
               >

@@ -116,7 +116,7 @@ export default React.memo(function ExplorerContainer({
 
     return (
       <>
-        {showConnectionsRail && <ConnectionSwitcher />}
+        {!fullPage && <ConnectionSwitcher />}
         <SidebarSectionTabs value={selectedTabId} onChange={setSelectedTabId} tabs={views} />
         <SidebarTabPanelStyled role='tabpanel'>{selectedTabContent}</SidebarTabPanelStyled>
       </>

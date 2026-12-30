@@ -2,7 +2,6 @@ import { FormError } from '@/components/base/FormError/FormError';
 import locales from '@/locales';
 import { Box, Button } from '@mui/material';
 import type { JSX } from 'react';
-import AccountIntro from './AccountIntro';
 import ConnectWait from './ConnectWait';
 import { useAccountConnect } from './useAccountConnect';
 
@@ -20,14 +19,15 @@ export default function AccountStep({ onDone }: AccountStepProps): JSX.Element {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%' }} data-testid='account-step'>
-      <AccountIntro
-        action={
-          <Button variant='contained' onClick={(): void => void connect()} data-testid='account-connect'>
-            {locales.account_connect_button}
-          </Button>
-        }
-      />
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }} data-testid='account-step'>
+      <Button
+        variant='outlined'
+        sx={{ alignSelf: 'flex-start' }}
+        onClick={(): void => void connect()}
+        data-testid='account-connect'
+      >
+        {locales.account_connect_button}
+      </Button>
       {error ? <FormError mb={0} errors={[error]} /> : null}
     </Box>
   );

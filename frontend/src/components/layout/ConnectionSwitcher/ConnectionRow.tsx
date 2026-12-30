@@ -5,12 +5,15 @@ import ConnectionItemContextMenu from '@/components/common/Connections/Connectio
 import { getConnectionAlias } from '@/core/db/connectionAliases';
 import { useContextMenu } from '@/hooks';
 import type { ConnectionType } from '@/types';
-import { CircularProgress, Typography } from '@mui/material';
+import { CircularProgress, IconButton, Tooltip, Typography } from '@mui/material';
 import type { JSX } from 'react';
 import { SwitcherRowStyled, SwitcherTextStyled } from './ConnectionSwitcher.styled';
 
 export const engineIconOf = (connection: ConnectionType): keyof typeof IconTypes =>
   (getConnectionAlias(connection.type)?.logo ?? connection.icon ?? connection.type) as keyof typeof IconTypes;
+
+export const engineNameOf = (connection: ConnectionType): string =>
+  getConnectionAlias(connection.type)?.name ?? connection.type;
 
 type Props = {
   connection: ConnectionType;
@@ -21,10 +24,11 @@ type Props = {
   /** The connection is waiting for its password. */
   locked?: boolean;
   onPick: () => void;
-  onMenuClosed: () => void;
+  /** An action was chosen from the row's menu. Dismissing the menu keeps the switcher open. */
+  onMenuAction: () => void;
 };
 
-/** One connection in the switcher. Right-click opens the same menu the old rail had. */
+/** One connection in the switcher. Its actions sit behind the row's own button; right-click opens the same menu. */
 export default function ConnectionRow({
   connection,
   selected,
@@ -32,7 +36,7 @@ export default function ConnectionRow({
   overlay = false,
   locked = false,
   onPick,
-  onMenuClosed
+  onMenuAction
 }: Props): JSX.Element {
   const { contextMenuPosition, handleContextMenu, handleCloseContextMenu } = useContextMenu();
 
@@ -56,7 +60,7 @@ export default function ConnectionRow({
             {connection.name}
           </Typography>
           <Typography variant='caption' color='textSecondary' noWrap>
-            {connection.type}
+            {engineNameOf(connection)}
           </Typography>
         </SwitcherTextStyled>
         {loading ? (
@@ -66,15 +70,32 @@ export default function ConnectionRow({
         ) : (
           selected && <CustomIcon type='check' size='s' />
         )}
+        {!overlay && (
+          <Tooltip title={locales.more_actions}>
+            <IconButton
+              aria-label={`${locales.more_actions}: ${connection.name}`}
+              aria-haspopup='menu'
+              data-testid={`connection-actions-${connection.name}`}
+              // The row picks the connection and starts a drag; this button does neither.
+              onPointerDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                handleContextMenu(event);
+              }}
+            >
+              <CustomIcon type='ellipsisVertical' size='s' />
+            </IconButton>
+          </Tooltip>
+        )}
       </SwitcherRowStyled>
       <ConnectionItemContextMenu
         connection={connection}
         contextMenu={contextMenuPosition}
-        onClose={() => {
-          handleCloseContextMenu();
-          // One gesture: once an action is chosen or dismissed, the switcher has done its job.
-          onMenuClosed();
-        }}
+        onClose={handleCloseContextMenu}
+        onAction={onMenuAction}
       />
     </>
   );

@@ -13,14 +13,20 @@ export function ResetFactory() {
   });
 
   const handleOpenConfirm = (): void => {
-    showModal(locales.delete_action, locales.reset_factory_confirm, () => {
-      resetFactory()
-        .then(() => {
-          localStorage.clear();
-          window.location.reload();
-        })
-        .catch(() => undefined);
-    });
+    showModal(
+      locales.reset_factory_title,
+      locales.reset_factory_confirm,
+      () => {
+        resetFactory()
+          .then(() => {
+            localStorage.clear();
+            window.location.reload();
+          })
+          .catch(() => undefined);
+      },
+      undefined,
+      locales.reset_factory_action
+    );
   };
 
   return (
@@ -30,7 +36,7 @@ export function ResetFactory() {
       description={locales.reset_factory_description}
       control={
         <Button variant='outlined' color='error' onClick={handleOpenConfirm} loading={isPending}>
-          {locales.delete}
+          {locales.reset_factory_button}
         </Button>
       }
     />

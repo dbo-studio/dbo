@@ -58,6 +58,7 @@ export default function AppFooter(): JSX.Element {
   const { data: schedules = [] } = useQuery({ queryKey: ['backup-schedules'], queryFn: api.backup.schedules });
   const { data: inbox } = useQuery({ queryKey: ['notifications'], queryFn: () => api.notification.list() });
   const failing = schedules.filter((s) => s.enabled && s.lastStatus === 'failed').length;
+  const backedUp = schedules.some((s) => s.enabled && s.lastSuccessAt);
   const unread = inbox?.unread ?? 0;
   const first = running[0];
   const { locked } = useConnectionLock();
@@ -140,9 +141,13 @@ export default function AppFooter(): JSX.Element {
         onClick={() => openBackup({ section: failing > 0 ? 'schedules' : 'backups' })}
         data-testid='status-backup'
       >
-        <StatusDotStyled tone={failing > 0 ? 'error' : 'success'} />
+        <StatusDotStyled tone={failing > 0 ? 'error' : backedUp ? 'success' : 'idle'} />
         <span>
-          {failing > 0 ? locales.status_backups_failing.replace('{n}', String(failing)) : locales.status_backups_ok}
+          {failing > 0
+            ? locales.status_backups_failing.replace('{n}', String(failing))
+            : backedUp
+              ? locales.status_backups_ok
+              : locales.status_no_backup_schedule}
         </span>
       </StatusItemStyled>
 

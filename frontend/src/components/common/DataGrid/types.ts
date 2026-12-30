@@ -36,7 +36,8 @@ export type DataGridTableRowProps = {
   rowIndex: number;
   columns: ColumnType[];
   context: (e: React.MouseEvent, columnName: string) => void;
-  isEdited: boolean;
+  /** The changed values of this row, by column; undefined when nothing changed. */
+  editedValues?: Record<string, unknown>;
   isUnsaved: boolean;
   isSelected: boolean;
   selectedColumn?: string;

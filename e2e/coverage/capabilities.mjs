@@ -22,6 +22,7 @@ export const REQUIRED = {
   defineBackupUiTests: SQL,
   defineConnectionsTests: SQL,
   defineDashboardSharingTests: SQL,
+  defineDashboardSourceTests: SQL,
   defineDataBrowserTests: SQL,
   defineDataGridContextMenuTests: SQL,
   defineExportScopeTests: SQL,
@@ -32,6 +33,8 @@ export const REQUIRED = {
   defineMultiColumnFkTests: SQL,
   defineQueryGuardsTests: SQL,
   defineQueryStatusBarTests: SQL,
+  // SQLite has its own tests/sqlite/report-builder.spec.ts.
+  defineReportBuilderTests: ["pg", "mysql", "mssql", "clickhouse"],
   defineReportFilterTests: SQL,
   defineSafeModeTests: SQL,
 };
