@@ -25,7 +25,8 @@ func (r *IConfigRepoImpl) TruncateAllTables(ctx context.Context) error {
 	var tables []Table
 	if err := r.db.WithContext(ctx).Table("sqlite_master").
 		Select("tbl_name").
-		Where("type = 'table'").
+		// The migration history describes the schema, which a reset keeps; without it the next start re-runs every migration.
+		Where("type = 'table' AND tbl_name <> 'goose_db_version'").
 		Scan(&tables).Error; err != nil {
 		return err
 	}

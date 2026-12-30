@@ -417,6 +417,34 @@ export function defineBackupTests(engine: DbEngine): void {
             });
 
             if (engine === "postgresql") {
+              await test.step("A newer pg_dump header restores; table data and the stored file stay intact", async () => {
+                const table = `e2e_bk_header_${suffix}`;
+                const line = "SET transaction_timeout = 0;";
+                const upload = await page.request.post("/api/backups/upload", {
+                  multipart: {
+                    connectionId: String(targetId),
+                    file: {
+                      name: "newer-pg-dump.sql",
+                      mimeType: "application/sql",
+                      buffer: Buffer.from(
+                        `--\n-- PostgreSQL database dump\n--\n\nSET statement_timeout = 0;\n${line}\n` +
+                          `CREATE TABLE public.${table} (note text);\n` +
+                          `COPY public.${table} (note) FROM stdin;\n${line}\n\\.\n`,
+                      ),
+                    },
+                  },
+                });
+                expect(upload.ok(), await upload.text()).toBeTruthy();
+                const uploaded = ((await upload.json()) as { data: Artifact }).data;
+                const before = await download(page, uploaded);
+                const job = await restore(uploaded.id);
+                expect(job.status, job.error).toBe("completed");
+                expect(
+                  await rawQuery(page, targetId!, `SELECT note FROM ${table}`),
+                ).toMatchObject([{ note: line }]);
+                expect((await download(page, uploaded)).equals(before)).toBe(true);
+              });
+
               await test.step("A statement error rolls back preceding writes", async () => {
                 const upload = await page.request.post("/api/backups/upload", {
                   multipart: {

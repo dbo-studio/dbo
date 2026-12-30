@@ -1,6 +1,7 @@
 package serviceBackup
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -223,7 +224,7 @@ func planNativeQuery(ctx context.Context, connection *model.Connection, password
 	if cmd.Tool == "psql" {
 		cmd.Args = []string{
 			"--host", target.host, "--port", strconv.Itoa(int(target.port)), "--username", target.user,
-			"--dbname", database, "--no-password", "--quiet", "--tuples-only", "--no-align", "--command", statement,
+			"--dbname", database, "--no-password", "--no-psqlrc", "--quiet", "--tuples-only", "--no-align", "--command", statement,
 		}
 		cmd.Env = []string{"PGPASSWORD=" + password, "PGSSLMODE=" + pgSSLMode(target.sslMode)}
 
@@ -496,7 +497,16 @@ func planNativeRestore(ctx context.Context, connection *model.Connection, passwo
 			}
 		}
 
-		cmd.Args = append(cmd.Args, "--file", artifact.FilePath)
+		replay, err := replayablePostgresDump(ctx, connection, password, database, artifact.FilePath)
+		if err != nil {
+			return nil, err
+		}
+
+		if replay != artifact.FilePath {
+			cmd.cleanup = append(cmd.cleanup, replay)
+		}
+
+		cmd.Args = append(cmd.Args, "--file", replay)
 		cmd.Env = []string{"PGPASSWORD=" + password, "PGSSLMODE=" + pgSSLMode(target.sslMode)}
 
 		return cmd, nil
@@ -511,6 +521,92 @@ func planNativeRestore(ctx context.Context, connection *model.Connection, passwo
 	cmd.StdinPath = artifact.FilePath
 
 	return cmd, nil
+}
+
+// transactionTimeoutLine is written by pg_dump 17 and newer; older servers reject the setting.
+const transactionTimeoutLine = "SET transaction_timeout = 0;"
+
+// replayablePostgresDump returns path itself, or a temporary copy without the transaction_timeout header
+// line when the target server is older than 17. The caller removes the copy.
+func replayablePostgresDump(ctx context.Context, connection *model.Connection, password, database, path string) (string, error) {
+	src, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+
+	defer func() { _ = src.Close() }()
+
+	start, end, err := findTransactionTimeout(src)
+	if err != nil || end == 0 {
+		return path, err
+	}
+
+	// Ask the server: the version stored on the connection is only set when it is created.
+	query, err := planNativeQuery(ctx, connection, password, database, "SHOW server_version_num")
+	if err != nil {
+		return "", err
+	}
+
+	out, err := query.Output(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	version, err := strconv.Atoi(out)
+	if err != nil {
+		return "", fmt.Errorf("unexpected PostgreSQL server version %q", out)
+	}
+
+	if version >= 170000 {
+		return path, nil
+	}
+
+	if _, err := src.Seek(end, io.SeekStart); err != nil {
+		return "", err
+	}
+
+	dst, err := os.CreateTemp(helper.BackupDir, "restore_*.sql")
+	if err != nil {
+		return "", err
+	}
+
+	// A file, not a pipe: psql commits what it has read when a pipe closes early.
+	_, err = io.Copy(dst, io.MultiReader(io.NewSectionReader(src, 0, start), src))
+	if err = errors.Join(err, dst.Close()); err != nil {
+		_ = os.Remove(dst.Name())
+
+		return "", err
+	}
+
+	return dst.Name(), nil
+}
+
+// findTransactionTimeout returns the byte range of the transaction_timeout line, or zeros when the dump has
+// none. It reads only the header: blank lines, comments, \restrict and SET, so table data is never matched.
+func findTransactionTimeout(r io.Reader) (start, end int64, err error) {
+	reader := bufio.NewReader(r)
+
+	for {
+		raw, err := reader.ReadSlice('\n')
+
+		line := string(bytes.TrimSpace(raw))
+		if line == transactionTimeoutLine {
+			return start, start + int64(len(raw)), nil
+		}
+
+		header := line == "" || strings.HasPrefix(line, "--") || strings.HasPrefix(line, "SET ") || strings.HasPrefix(line, `\restrict `)
+		if err == nil && header {
+			start += int64(len(raw))
+
+			continue
+		}
+
+		if errors.Is(err, io.EOF) || errors.Is(err, bufio.ErrBufferFull) {
+			return 0, 0, nil
+		}
+
+		return 0, 0, err
+	}
 }
 
 // Check in the target session before replaying a legacy dump. The standard
