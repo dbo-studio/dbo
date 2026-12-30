@@ -77,6 +77,7 @@ export type DataQuerySlice = {
   drivingTable?: string;
   queryPaginated: boolean;
   totalRows: number | undefined;
+  queryError: string | undefined;
   clearPendingEditorQueryRun: () => void;
   clearPendingTerminalCommand: () => void;
   /** Opens the terminal and puts a command on its prompt, or runs it. For connections without an editor tab (Redis). */

@@ -100,6 +100,10 @@ export default function ChatDataTable({
     setIsRerunning(true);
     try {
       const res = await api.query.runRawQuery({ connectionId: Number(connectionId), query });
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
       setRerun({
         rows: res.data,
         columns: res.columns.map((column) => column.name),

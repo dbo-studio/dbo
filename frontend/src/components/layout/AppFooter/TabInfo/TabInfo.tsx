@@ -21,13 +21,16 @@ export default function TabInfo(): JSX.Element | null {
   const tab = useSelectedTab();
   const rows = useFocusedDataStore((s) => s.rows?.length);
   const selected = useFocusedDataStore((s) => s.selectedRows.length);
+  const failed = useFocusedDataStore((s) => !!s.queryError);
+  const pending = useFocusedDataStore((s) => s.editedRows.length + s.removedRows.length + s.unSavedRows.length);
   const browse = useBrowseStatusStore();
   const { data: schedules = [] } = useQuery({ queryKey: ['backup-schedules'], queryFn: api.backup.schedules });
 
   if (tab?.mode === TabMode.Data || tab?.mode === TabMode.Query) {
-    if (rows === undefined) return null;
+    if (rows === undefined || failed) return null;
     const parts = [locales.status_rows.replace('{n}', rows.toLocaleString())];
     if (selected > 0) parts.push(locales.status_selected.replace('{n}', String(selected)));
+    if (pending > 0) parts.push(locales.status_unsaved.replace('{n}', String(pending)));
 
     return <StatusTextStyled data-testid='status-rows'>{parts.join(' · ')}</StatusTextStyled>;
   }

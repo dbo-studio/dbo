@@ -44,6 +44,9 @@ export const MobileTableDataFooterStyled = styled(Box)(({ theme }) => ({
 }));
 
 export const MobileTableDataPaginationStyled = styled(Box)({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
   flex: 1,
   minWidth: 0,
   overflowX: 'auto'

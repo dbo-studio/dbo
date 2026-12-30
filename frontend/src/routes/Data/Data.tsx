@@ -3,6 +3,7 @@ import EmptyState from '@/components/base/EmptyState/EmptyState';
 import { useDataTabLoader, useSelectedTab } from '@/hooks';
 import locales from '@/locales';
 import BackgroundQueryNotice from '@/components/common/BackgroundQueryNotice/BackgroundQueryNotice';
+import QueryError from '@/components/common/QueryError/QueryError';
 import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
 import { useDataStore } from '@/store/dataStore/data.store';
 import type { ColumnType, DataTabType, RowType } from '@/types';
@@ -26,6 +27,8 @@ export default function Data(): JSX.Element {
   const rows = useDataStore((state) => state.rows ?? EMPTY_ROWS);
   const allColumns = useDataStore((state) => state.columns ?? EMPTY_COLUMNS);
 
+  const queryError = useDataStore((state) => state.queryError);
+
   const waitingOnBackground = useBackgroundQueryStore((state) => (selectedTab ? !!state.byTab[selectedTab.id] : false));
 
   const activeColumns = useMemo(() => allColumns.filter((column) => column.isActive), [allColumns]);
@@ -37,6 +40,8 @@ export default function Data(): JSX.Element {
         {showColumns && <Columns />}
         {waitingOnBackground && selectedTab ? (
           <BackgroundQueryNotice tabId={selectedTab.id} />
+        ) : queryError && !isGridLoading ? (
+          <QueryError message={queryError} />
         ) : activeColumns.length > 0 ? (
           <DataGrid rows={rows} columns={activeColumns} loading={isGridLoading} editable={selectedTab?.editable} />
         ) : isGridLoading ? (

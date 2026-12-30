@@ -80,6 +80,7 @@ export const createDataQuerySlice: StateCreator<
     drivingTable: undefined,
     queryPaginated: false,
     totalRows: undefined,
+    queryError: undefined,
     clearPendingTerminalCommand: (): void => {
       set({ pendingTerminalCommand: undefined }, undefined, 'clearPendingTerminalCommand');
     },
@@ -128,7 +129,8 @@ export const createDataQuerySlice: StateCreator<
           updatableNodeId: meta.updatableNodeId,
           editableReason: meta.editableReason,
           drivingTable: meta.drivingTable,
-          totalRows: meta.totalRows
+          totalRows: meta.totalRows,
+          queryError: meta.queryError
         },
         undefined,
         'updateGridMeta'
@@ -207,16 +209,20 @@ export const createDataQuerySlice: StateCreator<
         await get().updateGridMeta({
           gridEditable: tab.editable,
           updatableNodeId: tab.nodeId,
-          totalRows: res.total
+          totalRows: res.total,
+          queryError: res.error
         });
 
+        // A failed run keeps the table's columns, so the filter that broke it can still be fixed.
+        const rows = res.error ? [] : res.data;
+        const columns = res.error ? (get().columns ?? []) : res.columns;
         await Promise.all([
-          get().updateRows(res.data),
-          get().updateColumns(res.columns),
+          get().updateRows(rows),
+          get().updateColumns(columns),
           // updateRows/updateColumns already persist for the selected tab; only a switched tab needs this.
           selectPaneSelectedTabId(get().paneId) === tab.id
             ? Promise.resolve()
-            : debouncedSaveToIndexedDB(tab.id, res.data, res.columns)
+            : debouncedSaveToIndexedDB(tab.id, rows, columns)
         ]);
 
         const summary = summarizeQueryResult(res);
@@ -307,16 +313,19 @@ export const createDataQuerySlice: StateCreator<
           gridEditable: !!res.editable,
           updatableNodeId: res.nodeId,
           editableReason: res.editableReason,
-          drivingTable: res.drivingTable
+          drivingTable: res.drivingTable,
+          queryError: res.error
         };
 
         await get().updateGridMeta(gridMeta);
 
+        const rows = res.error ? [] : res.data;
+        const columns = res.error ? [] : res.columns;
         await Promise.all([
-          get().updateRows(res.data),
-          get().updateColumns(res.columns),
-          indexedDBService.saveRows(selectedTabId, res.data),
-          indexedDBService.saveColumns(selectedTabId, res.columns, gridMeta)
+          get().updateRows(rows),
+          get().updateColumns(columns),
+          indexedDBService.saveRows(selectedTabId, rows),
+          indexedDBService.saveColumns(selectedTabId, columns, gridMeta)
         ]);
 
         const summary = summarizeQueryResult(res);

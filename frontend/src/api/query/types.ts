@@ -46,6 +46,8 @@ export type GridMetaType = {
   drivingTable?: string;
   /** Rows the filters match across all pages (table data only); cached so a tab switch keeps its own count. */
   totalRows?: number;
+  /** The database's message when the tab's last run failed. */
+  queryError?: string;
 };
 
 export type AutoCompleteRequestType = {
@@ -64,6 +66,8 @@ export type RunQueryResponseType = {
   nodeId?: string;
   editableReason?: string;
   drivingTable?: string;
+  /** The database's message when the statement failed; `data` then only repeats it. */
+  error?: string;
   paginated?: boolean;
   limit?: number;
   page?: number;

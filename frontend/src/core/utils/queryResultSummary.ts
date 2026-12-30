@@ -38,6 +38,8 @@ const formatSampleRowsTable = (rows: Record<string, unknown>[], maxRows = 3): st
 };
 
 export function summarizeQueryResult(res: RunQueryResponseType): string {
+  if (res.error) return `Query failed: ${res.error}`;
+
   const columns = res.columns.map((c) => c.name).join(', ');
   const rowCount = res.data.length;
   const table = formatSampleRowsTable(res.data);

@@ -8,9 +8,9 @@ import (
 )
 
 func (*BaseRepository) CommandResponseBuilder(queryResult *dto.RawQueryResponse, endTime time.Duration, err error) *dto.RawQueryResponse {
-	message := "OK"
+	message, failure := "OK", ""
 	if err != nil {
-		message = err.Error()
+		message, failure = err.Error(), err.Error()
 	}
 
 	newStructures := []dto.Column{
@@ -45,6 +45,7 @@ func (*BaseRepository) CommandResponseBuilder(queryResult *dto.RawQueryResponse,
 
 	return &dto.RawQueryResponse{
 		Query: queryResult.Query,
+		Error: failure,
 		Data: []map[string]any{
 			{
 				"Query":    queryResult.Query,

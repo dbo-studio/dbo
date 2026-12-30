@@ -38,7 +38,8 @@ const createDataStore = (paneId: PaneId | 'scoped'): StoreApi<DataState> =>
               updatableNodeId: undefined,
               editableReason: undefined,
               drivingTable: undefined,
-              totalRows: undefined
+              totalRows: undefined,
+              queryError: undefined
             },
             undefined,
             'clearGridMetaBeforeLoad'
@@ -79,13 +80,15 @@ const createDataStore = (paneId: PaneId | 'scoped'): StoreApi<DataState> =>
             }
 
             if (dbGridMeta) {
+              if (dbGridMeta.queryError) set({ columns: dbColumns }, undefined, 'restoreFailedColumns');
               set(
                 {
                   gridEditable: dbGridMeta.gridEditable,
                   updatableNodeId: dbGridMeta.updatableNodeId,
                   editableReason: dbGridMeta.editableReason,
                   drivingTable: dbGridMeta.drivingTable,
-                  totalRows: dbGridMeta.totalRows
+                  totalRows: dbGridMeta.totalRows,
+                  queryError: dbGridMeta.queryError
                 },
                 undefined,
                 'loadGridMeta'

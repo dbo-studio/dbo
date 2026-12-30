@@ -1,7 +1,7 @@
 import { shortcuts } from '@/core/utils';
 import { useShortcut } from './useShortcut';
 import { useBackgroundQueryStore } from '@/store/backgroundQuery/backgroundQuery.store';
-import { useDataStore } from '@/store/dataStore/data.store';
+import { useDataStore, useDataStoreApi } from '@/store/dataStore/data.store';
 import { useTabStore } from '@/store/tabStore/tab.store';
 import { useCallback, useEffect, useRef } from 'react';
 import { useIsMounted } from 'usehooks-ts';
@@ -19,6 +19,7 @@ export function useDataTabLoader(): boolean {
   const cancelRunningQuery = useDataStore((state) => state.cancelRunningQuery);
   const loadDataFromIndexedDB = useDataStore((state) => state.loadDataFromIndexedDB);
   const runQuery = useDataStore((state) => state.runQuery);
+  const dataStoreApi = useDataStoreApi();
 
   const previousReRunQueryRef = useRef<boolean>(reRunQuery);
 
@@ -31,13 +32,13 @@ export function useDataTabLoader(): boolean {
   const loadData = useCallback(async (): Promise<void> => {
     try {
       const result = await loadDataFromIndexedDB();
-      if (!result) {
+      if (!result && !dataStoreApi.getState().queryError) {
         await runQuery();
       }
     } catch {
       /* ignored */
     }
-  }, [loadDataFromIndexedDB, runQuery]);
+  }, [loadDataFromIndexedDB, runQuery, dataStoreApi]);
 
   // A query that ran in the background hands its rows over when it ends.
   const delivered = useBackgroundQueryStore((state) => (selectedTabId ? (state.delivered[selectedTabId] ?? 0) : 0));

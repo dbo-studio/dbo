@@ -8,6 +8,7 @@ import ScreenHeader from '@/components/base/ScreenHeader/ScreenHeader';
 import { useConnectionTabs, useDataTabLoader, usePullToRefresh, useSelectedTab } from '@/hooks';
 import locales from '@/locales';
 import StatusBarPagination from '@/routes/Data/StatusBar/StatusBarPagination/StatusBarPagination';
+import QueryError from '@/components/common/QueryError/QueryError';
 import { useDataStore } from '@/store/dataStore/data.store';
 import type { ColumnType, DataTabType, RowType } from '@/types';
 import { Badge, Button, CircularProgress, IconButton, LinearProgress, Typography, useTheme } from '@mui/material';
@@ -43,8 +44,9 @@ export default function MobileTableData(): JSX.Element {
   const loading = useDataTabLoader();
   const rows = useDataStore((state) => state.rows ?? EMPTY_ROWS);
   const allColumns = useDataStore((state) => state.columns ?? EMPTY_COLUMNS);
+  const queryError = useDataStore((state) => state.queryError);
   const columns = useMemo(() => allColumns.filter((c) => c.isActive), [allColumns]);
-  const { getRowState, editedRowsSet, removedRowsSet, unsavedRowsSet } = useRowStateLookup();
+  const { getRowState, editedRowsMap, removedRowsSet, unsavedRowsSet } = useRowStateLookup();
   const { canEditGrid, addRow, discardChanges, refreshOrStop, isDataFetching } = useDataGridRowActions();
   const { save, saving } = useSaveGridChanges();
 
@@ -54,7 +56,7 @@ export default function MobileTableData(): JSX.Element {
   // The grid view scrolls internally, so only the card list is pull-to-refresh.
   const { bind: pullBind, pull, progress } = usePullToRefresh(refreshOrStop, view === 'cards' && !isDataFetching);
 
-  const pendingCount = editedRowsSet.size + removedRowsSet.size + unsavedRowsSet.size;
+  const pendingCount = editedRowsMap.size + removedRowsSet.size + unsavedRowsSet.size;
   const filterCount =
     (selectedTab?.filters?.filter((f) => f.isActive).length ?? 0) +
     (selectedTab?.sorts?.filter((s) => s.isActive).length ?? 0);
@@ -70,6 +72,8 @@ export default function MobileTableData(): JSX.Element {
   };
 
   const renderBody = (): JSX.Element => {
+    if (queryError && !loading) return <QueryError message={queryError} />;
+
     if (columns.length === 0) {
       return loading ? (
         <ListSkeleton />

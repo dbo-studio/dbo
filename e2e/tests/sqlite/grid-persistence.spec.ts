@@ -88,11 +88,39 @@ test.describe("Grid persistence SQLite", () => {
           dbPath,
         );
 
+        await expect(dataGrid.saveButton).toBeDisabled();
         await dataGrid.editCell("beta_row", "beta_edited");
         await dataGrid.expectCellVisible("beta_edited");
+        await expect(dataGrid.saveButton).toBeEnabled();
+        await expect(page.getByTestId("status-rows")).toContainText("1 unsaved");
+        await expect(dataGrid.grid.locator("td.edited-cell")).toHaveCount(1);
         await dataGrid.discardChanges();
+        await expect(dataGrid.saveButton).toBeDisabled();
         await dataGrid.expectCellVisible("beta_row");
         await dataGrid.expectCellHidden("beta_edited");
+      } finally {
+        removeSqliteDbFile(dbPath);
+      }
+    });
+  });
+
+  test("A failed query shows the database message, not a result row", async ({ page }, testInfo) => {
+    const suffix = uniqueTestSuffix(testInfo);
+    const connectionName = `grid-error-${suffix}`;
+    const tableName = `e2e_error_${suffix}`;
+    const dbPath = `/tmp/dbo-e2e-grid-error-${suffix}.db`;
+
+    await withConnectionCleanup(page, connectionName, async () => {
+      try {
+        const { sqlEditor, dataGrid } = await setup(page, connectionName, tableName, dbPath);
+
+        await sqlEditor.typeAndRun("SELECT * FROM missing_table;");
+        await expect(page.getByTestId("query-error")).toContainText("no such table: missing_table");
+        await expect(dataGrid.grid).toHaveCount(0);
+
+        await sqlEditor.typeAndRun(`SELECT * FROM ${tableName};`);
+        await dataGrid.waitForData("gamma_row");
+        await expect(page.getByTestId("query-error")).toHaveCount(0);
       } finally {
         removeSqliteDbFile(dbPath);
       }

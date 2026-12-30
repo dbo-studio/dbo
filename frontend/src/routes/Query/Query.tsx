@@ -126,7 +126,7 @@ export default function Query(): JSX.Element {
   const applyQueryResult = useCallback(
     (res: RunQueryResponseType | undefined): void => {
       const columns = getActiveColumns(res?.columns);
-      if (columns.length > 0 && isMobile) {
+      if ((columns.length > 0 || res?.error) && isMobile) {
         setMobileView('results');
       }
     },
@@ -165,7 +165,7 @@ export default function Query(): JSX.Element {
       updateQuery(query, selectedTab?.id);
       if (!run) return;
       const res = await executeRawQuery(query);
-      if (res) {
+      if (res && !res.error) {
         toast.success(locales.run_query);
       }
     };
@@ -209,7 +209,7 @@ export default function Query(): JSX.Element {
   const displayRows = rows;
   const displayColumns = useMemo(() => getActiveColumns(allColumns), [allColumns]);
 
-  const hasResults = displayColumns.length > 0;
+  const hasResults = useDataStore((state) => !!state.queryError) || displayColumns.length > 0;
   const showMobileTabs = isMobile && hasResults;
   // Initial results panel size; container is flex-sized so this must leave room for the editor.
   const resultsPanelHeight = 320;
