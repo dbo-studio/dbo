@@ -34,7 +34,11 @@ export default defineConfig([
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: true,
+        // Typed rules follow the TypeScript 7 checker. The `typescript` package stays on 6
+        // because typescript-eslint still imports that API.
+        projectService: {
+          EXPERIMENTAL_backend: 'tsgo'
+        },
         tsconfigRootDir
       },
       globals: globals.browser

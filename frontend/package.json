@@ -3,13 +3,13 @@
   "version": "2.1.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.app.json && vite build",
+    "build": "node ./node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.app.json && vite build",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "preview": "vite preview",
     "format": "prettier --write src",
     "format:check": "prettier --check src",
-    "types": "tsc --noEmit -p tsconfig.app.json"
+    "types": "node ./node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.app.json"
   },
   "dependencies": {
     "@choochmeque/tauri-plugin-biometry-api": "^0.3.0-rc.3",
@@ -36,16 +36,16 @@
     "axios": "^1.18.0",
     "clsx": "^2.1.1",
     "deep-object-diff": "^1.1.9",
-    "html-to-image": "^1.11.13",
+    "html-to-image": "^2.3.82",
     "idb": "^8.0.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.21.0",
-    "mermaid": "12.3.0",
-    "monaco-editor": "^0.57.0",
+    "mermaid": "13.0.0",
+    "monaco-editor": "^0.58.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-grid-layout": "^2.4.0",
+    "react-grid-layout": "^3.1.0",
     "react-markdown": "^10.1.0",
     "react-select": "^5.10.2",
     "recharts": "^3.2.1",
@@ -58,7 +58,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.13",
+    "@babel/core": "^8.1.9",
     "@eslint-react/eslint-plugin": "^5.9.2",
     "@eslint/compat": "^2.1.0",
     "@eslint/js": "^10.0.1",
@@ -67,7 +67,7 @@
     "@tanstack/eslint-plugin-query": "^5.101.0",
     "@types/babel__core": "^7.20.5",
     "@types/leaflet": "^1.9.22",
-    "@types/node": "^24.10.0",
+    "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.2",
@@ -81,12 +81,13 @@
     "jiti": "^2.7.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
+    "@typescript/native": "npm:typescript@7.1.2",
     "typescript-eslint": "^8.61.1",
     "vite": "^8.0.16",
     "vite-plugin-pwa": "^2.0.0"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "*"
+    "@rollup/rollup-linux-x64-gnu": "5.2.1"
   },
   "overrides": {
     "dompurify": "^3.4.18",

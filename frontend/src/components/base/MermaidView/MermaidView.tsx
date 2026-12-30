@@ -10,8 +10,8 @@ type MermaidViewProps = {
 };
 
 /**
- * Draws a mermaid diagram. The library is large, so it loads the first time a diagram shows. Its strict
- * security level strips scripts and links from the drawn SVG.
+ * Draws a mermaid diagram. The library is large, so it loads the first time a diagram shows.
+ * `strict` blocks script callbacks. `classic` keeps the v12 palette; v13 renamed those themes.
  */
 export default function MermaidView({ code, fallback }: MermaidViewProps): JSX.Element {
   const isDark = useSettingStore((state) => state.theme.isDark);
@@ -23,8 +23,12 @@ export default function MermaidView({ code, fallback }: MermaidViewProps): JSX.E
     let cancelled = false;
     import('mermaid')
       .then(async ({ default: mermaid }) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: isDark ? 'dark' : 'default' });
-        const { svg: drawn } = await mermaid.render(id, code);
+        const { svg: drawn } = await mermaid.render(id, code, {
+          config: {
+            securityLevel: 'strict',
+            theme: isDark ? 'classic-dark' : 'classic'
+          }
+        });
         if (!cancelled) setSvg(drawn);
       })
       .catch(() => {

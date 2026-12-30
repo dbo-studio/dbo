@@ -5,6 +5,10 @@ import { loader } from '@monaco-editor/react';
 import { CssBaseline, GlobalStyles, type Interpolation, type Theme } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as monaco from 'monaco-editor';
+import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
+import HtmlWorker from 'monaco-editor/language/html/html.worker?worker';
+import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
+import TsWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import Toaster from '@/components/base/Toaster/Toaster';
@@ -18,6 +22,16 @@ const SHARE_PATH = /^\/share\/([^/]+)\/?$/;
 const shareToken = SHARE_PATH.exec(window.location.pathname)?.[1];
 // Home hides the boot splash once the app is ready; the share page has nothing to wait for.
 if (shareToken) document.getElementById('boot-splash')?.remove();
+
+// Monaco's default worker URL is a bare `new URL(..., import.meta.url)` that Vite does not bundle, so wire workers explicitly.
+self.MonacoEnvironment = {
+  getWorker: (_, label) => {
+    if (label === 'json') return new JsonWorker();
+    if (label === 'html') return new HtmlWorker();
+    if (label === 'typescript' || label === 'javascript') return new TsWorker();
+    return new EditorWorker();
+  }
+};
 
 loader.config({ monaco });
 

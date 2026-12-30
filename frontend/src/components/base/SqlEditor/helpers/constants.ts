@@ -2,10 +2,10 @@ export const themes = ['github-light', 'github-dark'];
 
 export const CompletionItemKind = {
   Function: 1,
-  Variable: 2,
-  Field: 5,
-  Keyword: 19,
-  Text: 1
+  Variable: 4,
+  Field: 3,
+  Keyword: 17,
+  Text: 18
 } as const;
 
 export const CompletionItemInsertTextRule = {
